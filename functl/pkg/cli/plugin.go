@@ -455,7 +455,7 @@ func resolvePluginID(ctx context.Context, pubClient registryv1connect.Publicatio
 var errListingNotFound = errors.New("listing not found")
 
 // createPlugin reserves the listing, seeded with the fields definition.yaml
-// owns; each approved version re-syncs them. The rest of the listing is
+// owns; the newest approved version re-syncs them. The rest of the listing is
 // authored through the developer portal. Categories are only read here:
 // changing them in definition.yaml later does not move an existing listing.
 func createPlugin(ctx context.Context, pubClient registryv1connect.PublicationServiceClient, def *pluginruntime.PluginDefinition) (string, error) {
