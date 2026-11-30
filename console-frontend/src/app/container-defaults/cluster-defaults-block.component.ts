@@ -63,6 +63,9 @@ import '@nldd/design-system/top-title-bar';
 export default class ClusterDefaultsBlockComponent implements OnInit {
   clusterId = input.required<string>();
 
+  /** Shows the stored defaults without a way to change them. */
+  readOnly = input(false);
+
   private client = inject(CLUSTER);
 
   private notificationService = inject(NotificationService);
@@ -81,7 +84,9 @@ export default class ClusterDefaultsBlockComponent implements OnInit {
 
   /** The editor starts from what is stored, so it waits until that is known:
    *  a draft seeded while loading or after a failed read would save as unset. */
-  protected canEdit = computed(() => !this.loading() && this.loadError() === null);
+  protected canEdit = computed(
+    () => !this.readOnly() && !this.loading() && this.loadError() === null,
+  );
 
   private values = signal<ContainerDefaultValues>(NO_DEFAULTS);
 

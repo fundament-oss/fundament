@@ -20,7 +20,7 @@ import '@nldd/design-system/title';
 /**
  * What is stored, not a form: you come to a detail page to look, and a page
  * full of controls invites changes nobody meant to make. Every row opens the
- * same editor, and the icon says so.
+ * same editor, and the icon says so. Read-only, the rows are plain rows.
  *
  * Shared by the cluster and the project block: the rows differ only in what
  * their values mean, which the caller has already worked out.
@@ -48,8 +48,8 @@ import '@nldd/design-system/title';
       >
         @for (row of section.rows; track row.label) {
           <nldd-list-item
-            button
-            (click)="edit.emit()"
+            [attr.button]="readOnly() ? null : ''"
+            (click)="readOnly() || edit.emit()"
           >
             <nldd-text-cell
               width="full"
@@ -62,11 +62,13 @@ import '@nldd/design-system/title';
               [attr.text]="row.value ?? 'Not set'"
               [attr.supporting-text]="row.inherited ? 'Inherited from cluster' : null"
             ></nldd-text-cell>
-            <nldd-spacer-cell size="8"></nldd-spacer-cell>
-            <nldd-icon-cell
-              icon="edit"
-              size="20"
-            ></nldd-icon-cell>
+            @if (!readOnly()) {
+              <nldd-spacer-cell size="8"></nldd-spacer-cell>
+              <nldd-icon-cell
+                icon="edit"
+                size="20"
+              ></nldd-icon-cell>
+            }
           </nldd-list-item>
         }
       </nldd-list>
@@ -78,6 +80,8 @@ import '@nldd/design-system/title';
 })
 export default class ContainerDefaultsSummaryComponent {
   sections = input.required<DefaultsSummarySection[]>();
+
+  readOnly = input(false);
 
   edit = output();
 }
