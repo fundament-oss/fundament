@@ -1,8 +1,9 @@
-# Run `astro dev` on Node instead of Bun because V8 can be told to keep its heaps small
-FROM oven/bun:1.4.3-alpine AS bun
-
-FROM node:24.22-alpine
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+# Run `astro dev` on Node instead of Bun because V8 can be told to keep its heaps small;
+# Bun still installs the dependencies and runs the docs sync. Alpine 3.24 packages Node 24.22.
+FROM oven/bun:1.4.3-alpine
+# Alpine's nodejs ships English-only ICU: pages rendered here format other locales (e.g. nl-NL)
+# in English. Add icu-data-full if the docs start formatting with a locale.
+RUN apk add --no-cache nodejs
 WORKDIR /app
 
 # Copy package files

@@ -159,12 +159,29 @@ dev-hotreload *flags:
     set -euo pipefail
     config=skaffold.yaml
     if [ -n "${FUNDAMENT_DEV_DISABLED_HOTRELOAD:-}" ]; then
-        # Drop the hotreload patches of the listed images, looked up by name
-        config=skaffold.dev-hotreload.yaml
-        yq '.build.artifacts as $a | (strenv(FUNDAMENT_DEV_DISABLED_HOTRELOAD) | split(",")) as $off
-            | (.profiles[] | select(.name == "hotreload").patches) |= map(select(((.path | capture("^/build/artifacts/(?P<i>[0-9]+)/")
-            | $a[.i | to_number].image) // "") as $img | $off | any_c(. == $img) | not))' \
-            skaffold.yaml > "$config"
+        # The images the hotreload profile patches, named by the artifact index in each patch path
+        images=$(yq '.build.artifacts as $a | [.profiles[] | select(.name == "hotreload").patches[].path
+            | select(test("^/build/artifacts/")) | sub("^/build/artifacts/([0-9]+)/.*"; "${1}") | to_number]
+            | unique | .[] as $i | $a[$i].image' skaffold.yaml)
+        # Split on commas and whitespace, so "a, b" and a trailing comma work too;
+        # set -f keeps a "*" from expanding to file names
+        disabled=""
+        set -f
+        for name in ${FUNDAMENT_DEV_DISABLED_HOTRELOAD//,/ }; do
+            if ! grep -qxF "$name" <<< "$images"; then
+                printf 'FUNDAMENT_DEV_DISABLED_HOTRELOAD: %s is not hot-reloaded; use one of:\n%s\n' "$name" "$images" >&2
+                exit 1
+            fi
+            disabled="${disabled:+$disabled,}$name"
+        done
+        if [ -n "$disabled" ]; then
+            # Drop the hotreload patches of the listed images
+            config=skaffold.dev-hotreload.yaml
+            DISABLED="$disabled" yq '.build.artifacts as $a | (strenv(DISABLED) | split(",")) as $off
+                | (.profiles[] | select(.name == "hotreload").patches) |= map(select(((.path | capture("^/build/artifacts/(?P<i>[0-9]+)/")
+                | $a[.i | to_number].image) // "") as $img | $off | any_c(. == $img) | not))' \
+                skaffold.yaml > "$config"
+        fi
     fi
     just dev --filename "$config" --profile hotreload {{ flags }}
 

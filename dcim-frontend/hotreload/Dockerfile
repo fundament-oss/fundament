@@ -1,8 +1,7 @@
-# Run `ng serve` on Node instead of Bun because V8 can be told to keep its heaps small
-FROM oven/bun:1.4.3-alpine AS bun
-
-FROM node:24.22-alpine
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+# Run `ng serve` on Node instead of Bun because V8 can be told to keep its heaps small;
+# Bun still installs the dependencies. Alpine 3.24 packages Node 24.22, as Angular CLI 22 needs.
+FROM oven/bun:1.4.3-alpine
+RUN apk add --no-cache nodejs
 WORKDIR /app
 
 # Copy package files
