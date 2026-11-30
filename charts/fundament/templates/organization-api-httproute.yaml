@@ -12,6 +12,20 @@ spec:
   hostnames:
     {{- toYaml $.Values.organizationApi.httproute.hostnames | nindent 4 }}
   rules:
+    # Server streams stay open for as long as the page is. Envoy Gateway cuts
+    # every request at 15s unless the route turns its request timeout off, so
+    # do that for the streaming RPCs only; unary calls keep the default.
+    - matches:
+        {{- range list "MetricsService/StreamOrgWorkloadMetrics" "MetricsService/StreamClusterWorkloadMetrics" "MetricsService/StreamProjectWorkloadMetrics" "LogsService/TailLogs" }}
+        - path:
+            type: Exact
+            value: /organization.v1.{{ . }}
+        {{- end }}
+      backendRefs:
+        - name: organization-api
+          port: 8080
+      timeouts:
+        request: 0s
     - backendRefs:
         - name: organization-api
           port: 8080
