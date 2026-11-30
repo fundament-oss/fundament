@@ -29,7 +29,7 @@ kern.sysv.shmmax=16777216
 
 ### Podman
 
-Put `deploy/podman/bin/docker` on your `PATH` as `docker`, e.g. `ln -s "$PWD/deploy/podman/bin/docker" ~/bin/docker`. The recipes, Skaffold and `functl` then run Podman through it, and the recipes detect Podman from `docker --version`. A plain symlink to `podman` is not enough: the stand-in drops Docker's `--provenance` and `--sbom` build flags, which Podman rejects, and prints the digest after a push, which the recipes read. Set `PODMAN` to use another Podman binary, e.g. `podman-remote`.
+Put `deploy/podman/bin/docker` on your `PATH` as `docker`, e.g. `ln -s "$PWD/deploy/podman/bin/docker" ~/bin/docker`. The recipes, Skaffold and `functl` then run Podman through it, and the recipes detect Podman from `docker --version`. A plain symlink to `podman` is not enough: the stand-in drops Docker's `--provenance` and `--sbom` build flags, which Podman rejects, and prints the digest after a push, which the recipes read. Set `PODMAN` to use another Podman binary.
 
 Podman also needs:
 
