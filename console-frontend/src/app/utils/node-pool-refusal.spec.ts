@@ -3,9 +3,9 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { GENERIC_REFUSAL, describeRefusals, refusalReason } from './node-pool-refusal';
 
 describe('refusalReason', () => {
-  it('passes a quota refusal through in the API words', () => {
-    const error = new ConnectError('the organization has no quota for machine type small in region local', Code.ResourceExhausted);
-    expect(refusalReason(error)).toBe('the organization has no quota for machine type small in region local');
+  it('passes an unavailable machine type through in the API words', () => {
+    const error = new ConnectError('machine type small is not available for this organization in region local; ask a platform operator for access', Code.FailedPrecondition);
+    expect(refusalReason(error)).toBe('machine type small is not available for this organization in region local; ask a platform operator for access');
   });
 
   it('keeps internal failures to a generic line', () => {

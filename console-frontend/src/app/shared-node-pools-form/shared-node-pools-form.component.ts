@@ -333,7 +333,7 @@ export class SharedNodePoolsFormComponent implements AfterViewInit {
   machineTypeNote(index: number, machineType: string): string | null {
     const { quotas } = this;
     if (!quotas) return null;
-    if (this.hasNoQuota(machineType)) return 'No quota in this organization';
+    if (this.hasNoQuota(machineType)) return 'Not available for this organization';
     const pools = this.poolDrafts();
     // An existing pool can always stay what it is on its own machine type.
     const original = this.originals.get(pools[index]?.name);
@@ -350,9 +350,9 @@ export class SharedNodePoolsFormComponent implements AfterViewInit {
     const control = this.nodePools.at(index).get('machineType');
     if (!control?.hasError('noQuota')) return '';
     if (this.isExistingPool(index)) {
-      return `The organization has no quota for ${control.value} nodes, so this pool can keep or lower its maximum but not raise it. Ask a platform operator to set a quota.`;
+      return `${control.value} is not available for this organization, so this pool can keep or lower its maximum but not raise it. Ask a platform operator for access.`;
     }
-    return `The organization has no quota for ${control.value} nodes. Choose another machine type, or ask a platform operator to set a quota.`;
+    return `${control.value} is not available for this organization. Choose another machine type, or ask a platform operator for access.`;
   }
 
   getAutoscaleMaxError(index: number): string {

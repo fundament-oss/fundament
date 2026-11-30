@@ -238,6 +238,11 @@ func nodePoolWriteError(err error, machineType, region, action string) error {
 		// over its node quota for this machine type in this region.
 		case pgErr.Code == pgerrcode.RaiseException && pgErr.Hint == dbconst.HintNodePoolQuotaExceeded:
 			return connect.NewError(connect.CodeResourceExhausted, errors.New(pgErr.Message))
+		// The quota trigger: the organization has no quota for this machine
+		// type in this region at all. Nothing is used up, so it is not a
+		// ResourceExhausted: only an operator can make the type available.
+		case pgErr.Code == pgerrcode.RaiseException && pgErr.Hint == dbconst.HintNodePoolMachineTypeUnavailable:
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New(pgErr.Message))
 		// A pool from before the catalog whose machine type it does not offer.
 		case pgErr.Code == pgerrcode.RaiseException && pgErr.Hint == dbconst.HintNodePoolQuotaUnresolvable:
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New(pgErr.Message))
