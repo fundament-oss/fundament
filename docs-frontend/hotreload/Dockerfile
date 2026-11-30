@@ -1,4 +1,9 @@
+# Run `astro dev` on Node instead of Bun because V8 can be told to keep its heaps small;
+# Bun still installs the dependencies and runs the docs sync. Alpine 3.24 packages Node 24.22.
 FROM oven/bun:1.4.3-alpine
+# Alpine's nodejs ships English-only ICU: pages rendered here format other locales (e.g. nl-NL)
+# in English. Add icu-data-full if the docs start formatting with a locale.
+RUN apk add --no-cache nodejs
 WORKDIR /app
 
 # Copy package files
@@ -27,4 +32,5 @@ EXPOSE 80
 
 # Start development server with hot reload
 # Configure dev server to listen on 0.0.0.0:80 for pod accessibility
-CMD ["sh", "-c", "bun scripts/sync-docs.mjs --source /tmp/docs --watch & exec bun start --host 0.0.0.0 --port 80"]
+# --optimize-for-size makes V8 grow slowly and return memory
+CMD ["sh", "-c", "bun scripts/sync-docs.mjs --source /tmp/docs --watch & exec node --optimize-for-size node_modules/astro/bin/astro.mjs dev --host 0.0.0.0 --port 80"]
