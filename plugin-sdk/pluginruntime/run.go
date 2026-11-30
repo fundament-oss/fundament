@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/fundament-oss/fundament/common/connectlimit"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	pluginerrors "github.com/fundament-oss/fundament/plugin-sdk/pluginruntime/errors"
 	"github.com/fundament-oss/fundament/plugin-sdk/pluginruntime/health"
 	"github.com/fundament-oss/fundament/plugin-sdk/pluginruntime/metadata/proto/gen/v1/pluginmetadatav1connect"
@@ -85,11 +86,7 @@ func run(plugin Plugin, opts ...RunOption) error {
 		mux.Handle("/console/", http.StripPrefix("/console/", http.FileServer(cp.ConsoleAssets())))
 	}
 
-	httpServer := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.metadataPort),
-		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpServer := httpserver.New(fmt.Sprintf(":%d", cfg.metadataPort), mux)
 
 	g, ctx := errgroup.WithContext(sigCtx)
 
