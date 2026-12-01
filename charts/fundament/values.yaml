@@ -68,11 +68,16 @@ securityTxt:
   # One or more URIs, in order of preference: mailto:, https:// or tel:.
   contact: []
   #  - mailto:security@example.com
-  # RFC 3339 timestamp, at most a year ahead. The chart refuses to render once
-  # it has passed, so an upgrade cannot publish an expired file.
+  # RFC 3339 timestamp; RFC 9116 recommends less than a year ahead. The chart
+  # refuses to render once it has passed, so an upgrade cannot publish an
+  # expired file.
   expires: "" # e.g., 2027-06-01T00:00:00Z
   preferredLanguages: "" # e.g., nl, en
   policy: "" # e.g., https://example.com/responsible-disclosure
+  # The URLs the file is served on. Empty derives https://<hostname>/.well-known/security.txt
+  # from the hostnames above; set it when the installation is not on port 443.
+  canonical: []
+  #  - https://console.example.com:8443/.well-known/security.txt
 
 # Marks a test environment (PR previews, the sandbox) as one. Each frontend
 # then shows a banner above its header saying so, linking to the same site on
