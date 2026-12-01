@@ -16,8 +16,10 @@ info:
     url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
-  - url: https://authn.fundament.localhost:8443
-    description: Local development server
+  - url: /
+    description: |
+      The host that serves this document. authn-api runs on its own
+      hostname per deployment and serves the document at /openapi.json.
 
 tags:
   - name: Authentication
@@ -168,7 +170,8 @@ paths:
         "400":
           description: |
             Sign-in failed at the provider (`error` is set), `code` or `state`
-            is missing, or the state does not match the one stored at /login
+            is missing or empty, or the state does not match the one stored at
+            /login
           content:
             application/json:
               schema:
@@ -411,6 +414,8 @@ components:
 
     LogoutResponse:
       type: object
+      required:
+        - status
       properties:
         status:
           type: string

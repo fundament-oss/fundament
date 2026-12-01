@@ -34,6 +34,10 @@ func TestHandleCallback_Rejections(t *testing.T) {
 			query:     "?state=abc",
 			wantError: "Missing authorization code",
 		},
+		"empty state": {
+			query:     "?code=xyz&state=",
+			wantError: "Missing state",
+		},
 		"no state": {
 			query:     "?code=xyz",
 			wantError: "Query argument state is required, but not found",

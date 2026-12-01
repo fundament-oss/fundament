@@ -16,8 +16,8 @@
   },
   "servers": [
     {
-      "url": "https://authn.fundament.localhost:8443",
-      "description": "Local development server"
+      "url": "/",
+      "description": "The host that serves this document. authn-api runs on its own\nhostname per deployment and serves the document at /openapi.json.\n"
     }
   ],
   "tags": [
@@ -212,7 +212,7 @@
             }
           },
           "400": {
-            "description": "Sign-in failed at the provider (`error` is set), `code` or `state`\nis missing, or the state does not match the one stored at /login\n",
+            "description": "Sign-in failed at the provider (`error` is set), `code` or `state`\nis missing or empty, or the state does not match the one stored at\n/login\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -531,6 +531,9 @@
       },
       "LogoutResponse": {
         "type": "object",
+        "required": [
+          "status"
+        ],
         "properties": {
           "status": {
             "type": "string",

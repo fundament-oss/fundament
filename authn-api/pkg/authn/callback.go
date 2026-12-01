@@ -20,6 +20,10 @@ func (s *AuthnServer) HandleCallback(w http.ResponseWriter, r *http.Request, par
 		s.writeErrorJSON(w, http.StatusBadRequest, "Missing authorization code")
 		return
 	}
+	if params.State == "" {
+		s.writeErrorJSON(w, http.StatusBadRequest, "Missing state")
+		return
+	}
 
 	state := params.State
 	code := *params.Code

@@ -321,7 +321,7 @@ func run() error {
 // public and carries its own Access-Control-Allow-Origin: *.
 func rootHandler(mux http.Handler, corsHandler *cors.Cors) http.Handler {
 	root := http.NewServeMux()
-	root.Handle(http.MethodGet+" "+authnhttp.OpenAPIPath, authnhttp.OpenAPIHandler())
+	root.Handle(authnhttp.OpenAPIPath, authnhttp.OpenAPIHandler())
 	root.Handle("/", corsHandler.Handler(mux))
 	return root
 }

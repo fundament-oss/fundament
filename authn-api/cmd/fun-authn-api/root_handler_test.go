@@ -55,7 +55,14 @@ func TestRootHandlerServesOpenAPIToAnyOrigin(t *testing.T) {
 
 	t.Run("document is read-only", func(t *testing.T) {
 		rec := request(http.MethodPost, authnhttp.OpenAPIPath, "https://viewer.example")
-		assert.Equal(t, http.StatusNotFound, rec.Code)
-		assert.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"))
+		assert.Equal(t, http.StatusMethodNotAllowed, rec.Code)
+		assert.Equal(t, "GET, HEAD", rec.Header().Get("Allow"))
+	})
+
+	t.Run("HEAD gets the headers without the document", func(t *testing.T) {
+		rec := request(http.MethodHead, authnhttp.OpenAPIPath, "https://viewer.example")
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
 	})
 }

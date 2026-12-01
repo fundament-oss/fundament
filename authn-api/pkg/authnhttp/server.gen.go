@@ -50,7 +50,7 @@ type LogoutResponse struct {
 	LogoutUrl *string `json:"logout_url,omitempty"`
 
 	// Status Examples: ok
-	Status *string `json:"status,omitempty"`
+	Status string `json:"status"`
 }
 
 // PasswordLoginRequest defines model for PasswordLoginRequest.
