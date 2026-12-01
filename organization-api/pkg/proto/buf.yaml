@@ -6,6 +6,26 @@ deps:
 lint:
   use:
     - STANDARD
+  ignore_only:
+    # The files sit in v1/ with package organization.v1. Moving them to
+    # organization/v1/ changes every import statement and the paths of all
+    # generated Go and TypeScript code, here and in the frontends, functl and
+    # the OpenTofu provider.
+    PACKAGE_DIRECTORY_MATCH:
+      - v1
+    # Methods that look up the same resource by a different key, or return the
+    # same series at a different scope, share one response message, so the Go
+    # handlers and the clients use one type for it.
+    RPC_REQUEST_RESPONSE_UNIQUE:
+      - v1/cluster.proto
+      - v1/metrics.proto
+      - v1/project.proto
+    RPC_RESPONSE_STANDARD_NAME:
+      - v1/cluster.proto
+      - v1/metrics.proto
+      - v1/project.proto
+      # TailLogs streams LogEntry messages, one per log line.
+      - v1/logs.proto
 breaking:
   use:
     - FILE

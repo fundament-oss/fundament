@@ -459,6 +459,39 @@ generate:
 lint:
     golangci-lint run --new-from-rev $(git rev-parse origin/master) ./...
 
+# buf workspaces that hold the protobuf contracts. The buf.yaml files in the
+# frontends only drive code generation from these same modules.
+buf_workspaces := ". authn-api/pkg/proto dcim-api/pkg/proto dcim-authn-api/pkg/proto organization-api/pkg/proto platform-api/pkg/proto plugin-proxy/pkg/proto plugin-sdk/pluginruntime/metadata/proto"
+
+# Lint the protobuf contracts
+buf-lint:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    status=0
+    for dir in {{ buf_workspaces }}; do
+        echo "buf lint: $dir"
+        (cd "$dir" && buf lint) || status=1
+    done
+    exit $status
+
+# Check the protobuf contracts for breaking changes against a git revision
+buf-breaking against="origin/master":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base=$(mktemp -d)
+    trap 'rm -rf "$base"' EXIT
+    git archive "{{ against }}" | tar -x -C "$base"
+    status=0
+    for dir in {{ buf_workspaces }}; do
+        if [ ! -f "$base/$dir/buf.yaml" ]; then
+            echo "buf breaking: $dir is new since {{ against }}, nothing to compare"
+            continue
+        fi
+        echo "buf breaking: $dir"
+        (cd "$dir" && buf breaking --against "$base/$dir") || status=1
+    done
+    exit $status
+
 # Apply the go fix modernizers; CI runs the same command with -diff
 fix:
     go fix -omitzero=false -embedlit=false ./...
