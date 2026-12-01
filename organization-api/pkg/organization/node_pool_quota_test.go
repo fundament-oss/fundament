@@ -64,6 +64,22 @@ func (q *quotaEnv) livePools(t *testing.T) int {
 	return n
 }
 
+// quotaAdvice ends every over-quota message: what the user can do about it.
+const quotaAdvice = "; lower a node pool's maximum or ask a platform operator for a higher quota"
+
+// requireMachineTypeUnavailable asserts the refusal for a machine type the
+// organization has no quota for at all. It is a FailedPrecondition, not a
+// ResourceExhausted: nothing is used up, an operator has to make it available.
+func requireMachineTypeUnavailable(t *testing.T, err error, machineType string) {
+	t.Helper()
+	var connectErr *connect.Error
+	require.ErrorAs(t, err, &connectErr)
+	assert.Equal(t, connect.CodeFailedPrecondition, connectErr.Code())
+	assert.Equal(t,
+		"machine type "+machineType+" is not available for this organization in region eu-west-1; ask a platform operator for access",
+		connectErr.Message())
+}
+
 func Test_NodePool_Create_NoQuotaRefusesEverything(t *testing.T) {
 	t.Parallel()
 	q := newQuotaEnv(t)
@@ -71,7 +87,7 @@ func Test_NodePool_Create_NoQuotaRefusesEverything(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = q.createNodePool(clusterID, "workers", "n1-standard-1", 1)
-	requireResourceExhausted(t, err, "the organization has no quota for machine type n1-standard-1 in region eu-west-1")
+	requireMachineTypeUnavailable(t, err, "n1-standard-1")
 	assert.Zero(t, q.livePools(t))
 }
 
@@ -96,7 +112,7 @@ func Test_NodePool_Create_NoQuotaRefusesAZeroMaximumToo(t *testing.T) {
 		AutoscaleMin: 0,
 		AutoscaleMax: 0,
 	}.Build())
-	requireResourceExhausted(t, err, "the organization has no quota for machine type n1-standard-1 in region eu-west-1")
+	requireMachineTypeUnavailable(t, err, "n1-standard-1")
 	assert.Equal(t, 1, q.livePools(t))
 }
 
@@ -112,7 +128,7 @@ func Test_NodePool_Create_SumOfMaximaStaysWithinQuota(t *testing.T) {
 
 	// 3 + 3 > 5: refused, and the message says the sum and the quota.
 	_, err = q.createNodePool(clusterID, "b", "n1-standard-1", 3)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 5")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 5"+quotaAdvice)
 	assert.Equal(t, 1, q.livePools(t))
 
 	// 3 + 2 = 5: the quota is a maximum, not a bound to stay under.
@@ -122,7 +138,7 @@ func Test_NodePool_Create_SumOfMaximaStaysWithinQuota(t *testing.T) {
 	// Another machine type has its own quota, and this organization has none
 	// for it.
 	_, err = q.createNodePool(clusterID, "big", "n1-standard-2", 1)
-	requireResourceExhausted(t, err, "the organization has no quota for machine type n1-standard-2 in region eu-west-1")
+	requireMachineTypeUnavailable(t, err, "n1-standard-2")
 	q.setNodeQuota(t, offeringN1Standard2, 1)
 	_, err = q.createNodePool(clusterID, "big", "n1-standard-2", 1)
 	require.NoError(t, err)
@@ -143,7 +159,7 @@ func Test_NodePool_Create_QuotaSpansClusters(t *testing.T) {
 	_, err = q.createNodePool(first, "workers", "n1-standard-1", 3)
 	require.NoError(t, err)
 	_, err = q.createNodePool(second, "workers", "n1-standard-1", 2)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 5 nodes, over the organization's quota of 4")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 5 nodes, over the organization's quota of 4"+quotaAdvice)
 	_, err = q.createNodePool(second, "workers", "n1-standard-1", 1)
 	require.NoError(t, err)
 }
@@ -162,7 +178,7 @@ func Test_NodePool_Delete_FreesQuota(t *testing.T) {
 	poolID, err := q.createNodePool(clusterID, "a", "n1-standard-1", 3)
 	require.NoError(t, err)
 	_, err = q.createNodePool(clusterID, "b", "n1-standard-1", 1)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3"+quotaAdvice)
 
 	_, err = q.client.DeleteNodePool(q.ctx, organizationv1.DeleteNodePoolRequest_builder{NodePoolId: poolID}.Build())
 	require.NoError(t, err)
@@ -190,7 +206,7 @@ func Test_NodePool_Create_DeletedClusterCountsUntilTornDown(t *testing.T) {
 	second, err := q.createCluster("second")
 	require.NoError(t, err)
 	_, err = q.createNodePool(second, "workers", "n1-standard-1", 1)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3"+quotaAdvice)
 
 	_, err = q.env.adminPool.Exec(t.Context(), `UPDATE tenant.clusters SET shoot_status = 'deleted' WHERE id = $1`, first)
 	require.NoError(t, err)
@@ -231,7 +247,7 @@ func Test_NodePool_Update_LegacyPoolsAreMatchedOrFrozen(t *testing.T) {
 
 	// The matched one counts: 3 + 3 > 5, growth refused like any pool's.
 	err = q.updateNodePool(matched, 1, 6)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 5")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 5"+quotaAdvice)
 	require.NoError(t, q.updateNodePool(matched, 1, 2))
 
 	// The orphan may shrink, and is refused when it would grow.
@@ -261,7 +277,7 @@ func Test_NodePool_Update_LoweredQuotaRefusesOnlyGrowth(t *testing.T) {
 	require.NoError(t, q.updateNodePool(poolID, 1, 4), "shrinking is allowed even while over the quota")
 
 	err = q.updateNodePool(poolID, 1, 6)
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 2")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 6 nodes, over the organization's quota of 2"+quotaAdvice)
 
 	var maxNodes int
 	err = q.env.adminPool.QueryRow(t.Context(), `SELECT autoscale_max FROM tenant.node_pools WHERE id = $1`, poolID).Scan(&maxNodes)

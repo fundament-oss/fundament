@@ -32,8 +32,9 @@ self-hosted on digikluster
 `apps/umami/`). The script attributes live in `src/analytics.ts`, which feeds
 both the Starlight `head` config and `src/layouts/Landing.astro`. Its
 `data-domains` attribute is what keeps the dev server and `bun run preview` from
-posting localhost hits into the live dashboard, so do not drop it. If the site
-moves to another host, update it there.
+posting localhost hits into the live dashboard, so do not drop it. It lists the
+sandbox and the PoC host; both report to the same Umami website, which tells
+them apart by hostname. If the site is published on another host, add it there.
 
 ## Writing links
 
