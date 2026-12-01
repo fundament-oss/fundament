@@ -23,13 +23,20 @@ prefix match of the route that serves the rest of a hostname.
 {{- if not (regexMatch "^https://[^\\s]+$" $cfg.policy) }}{{ fail (printf "securityTxt.policy %q must be an https:// URL without whitespace" $cfg.policy) }}{{ end }}
 {{- $lines = append $lines (printf "Policy: %s" $cfg.policy) }}
 {{- end }}
-{{- if contains "\n" $cfg.preferredLanguages }}{{ fail "securityTxt.preferredLanguages must be a single line" }}{{ end }}
+{{- if and $cfg.preferredLanguages (not (regexMatch "^[A-Za-z0-9-]+(, ?[A-Za-z0-9-]+)*$" $cfg.preferredLanguages)) }}{{ fail (printf "securityTxt.preferredLanguages %q must be a comma-separated list of language tags, e.g. nl, en" $cfg.preferredLanguages) }}{{ end }}
 {{- /* Canonical: the URLs the file is served on. Derived from the hostnames unless given, which an installation on a non-default port has to do. */}}
 {{- $canonical := $cfg.canonical }}
 {{- if not $canonical }}{{ range $cfg.httproute.hostnames }}{{ $canonical = append $canonical (printf "https://%s/.well-known/security.txt" .) }}{{ end }}{{ end }}
 {{- range $canonical }}
-{{- if not (regexMatch "^https://[^\\s]+/\\.well-known/security\\.txt$" .) }}{{ fail (printf "securityTxt.canonical %q must be an https:// URL ending in /.well-known/security.txt" .) }}{{ end }}
+{{- if not (regexMatch "^https://[^\\s/?#]+/\\.well-known/security\\.txt$" .) }}{{ fail (printf "securityTxt.canonical %q must be an https:// URL ending in /.well-known/security.txt" .) }}{{ end }}
 {{- $lines = append $lines (printf "Canonical: %s" .) }}
+{{- end }}
+{{- /* Every hostname the file is served on needs its own Canonical: a reader does not trust a file whose own URL is not listed. */}}
+{{- range $host := $cfg.httproute.hostnames }}
+{{- $pattern := printf "^https://%s(:[0-9]+)?/\\.well-known/security\\.txt$" (regexQuoteMeta $host) }}
+{{- $covered := false }}
+{{- range $canonical }}{{ if regexMatch $pattern . }}{{ $covered = true }}{{ end }}{{ end }}
+{{- if not $covered }}{{ fail (printf "securityTxt.canonical has no entry for hostname %s" $host) }}{{ end }}
 {{- end }}
 {{- $body := printf "%s\n" (join "\n" $lines) }}
 {{- /* Envoy may expand %...% command operators in a direct response body, and plain text has no escape for it. */}}
