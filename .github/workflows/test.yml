@@ -675,6 +675,12 @@ jobs:
         working-directory: docs-frontend
         run: bun run build
 
+      # Fails on a script from an origin the Content-Security-Policy does not
+      # allow, the same way the image build does.
+      - name: Hash inline scripts and styles for the CSP
+        working-directory: docs-frontend
+        run: node scripts/csp-sources.mjs --site dist --out "$RUNNER_TEMP/csp-sources.conf"
+
 
   go-fix:
     runs-on: ubuntu-24.04

@@ -36,6 +36,16 @@ posting localhost hits into the live dashboard, so do not drop it. It lists the
 sandbox and the PoC host; both report to the same Umami website, which tells
 them apart by hostname. If the site is published on another host, add it there.
 
+## Content-Security-Policy
+
+`nginx.conf` sends a Content-Security-Policy that allows inline scripts and
+`<style>` elements by their SHA-256 hash, not as a whole.
+`scripts/csp-sources.mjs` collects those hashes from the built pages, plus the
+Umami origin from `src/analytics.ts`, into an nginx snippet the Dockerfile
+copies next to the config. New inline scripts are therefore covered without
+editing the policy. A script from any other origin fails that step: allowing
+one is a change to that script, made on purpose.
+
 ## Writing links
 
 Write links in the relative form that works on GitHub. `scripts/sync-docs.mjs`
