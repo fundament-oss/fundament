@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -827,6 +828,34 @@ func (r *RealShootAccess) EnsureDeployment(ctx context.Context, clusterID uuid.U
 			}
 			mergeMeta(&existing.ObjectMeta, deployment.Labels, deployment.Annotations)
 			existing.Spec = deployment.Spec
+			return mergeUpdate
+		})
+}
+
+func (r *RealShootAccess) EnsureValidatingAdmissionPolicy(ctx context.Context, clusterID uuid.UUID, policy *admissionregistrationv1.ValidatingAdmissionPolicy) error {
+	cs, err := r.newClient(ctx, clusterID)
+	if err != nil {
+		return err
+	}
+
+	return ensureResource(ctx, cs.AdmissionregistrationV1().ValidatingAdmissionPolicies(), policy.Name, "ValidatingAdmissionPolicy "+policy.Name, policy,
+		func(existing *admissionregistrationv1.ValidatingAdmissionPolicy) mergeAction {
+			mergeMeta(&existing.ObjectMeta, policy.Labels, policy.Annotations)
+			existing.Spec = policy.Spec
+			return mergeUpdate
+		})
+}
+
+func (r *RealShootAccess) EnsureValidatingAdmissionPolicyBinding(ctx context.Context, clusterID uuid.UUID, binding *admissionregistrationv1.ValidatingAdmissionPolicyBinding) error {
+	cs, err := r.newClient(ctx, clusterID)
+	if err != nil {
+		return err
+	}
+
+	return ensureResource(ctx, cs.AdmissionregistrationV1().ValidatingAdmissionPolicyBindings(), binding.Name, "ValidatingAdmissionPolicyBinding "+binding.Name, binding,
+		func(existing *admissionregistrationv1.ValidatingAdmissionPolicyBinding) mergeAction {
+			mergeMeta(&existing.ObjectMeta, binding.Labels, binding.Annotations)
+			existing.Spec = binding.Spec
 			return mergeUpdate
 		})
 }

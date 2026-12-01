@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+
 	"github.com/fundament-oss/fundament/marketplace-catalog-api/pkg/proto/gen/install/v1/installv1connect"
 	"github.com/fundament-oss/fundament/organization-api/pkg/proto/gen/v1/organizationv1connect"
 )
@@ -23,6 +26,10 @@ type FundamentClient struct {
 	// KubeProxyURL is the base URL for the kube-api-proxy service.
 	KubeProxyURL        string
 	KubeProxyHTTPClient *http.Client
+
+	// TokenSource is what the client authenticates with; UserID reads the
+	// user from it. Nil for a client built without one, as in tests.
+	TokenSource TokenSource
 }
 
 // TokenSource provides authentication tokens.
@@ -95,7 +102,35 @@ func NewFundamentClientWithTokenManager(endpoint string, tm *TokenManager, organ
 		tokenSource: tm,
 		transport:   http.DefaultTransport,
 	}
-	return newFundamentClientWithTransport(endpoint, kubeProxyURL, installURL, transport, kubeProxyTransport)
+	client := newFundamentClientWithTransport(endpoint, kubeProxyURL, installURL, transport, kubeProxyTransport)
+	client.TokenSource = tm
+	return client
+}
+
+// UserID returns the Fundament user ID the client acts as: the subject of the
+// JWT its API key was exchanged for. It is "" for a client without a token
+// source. The token is not verified here; the services it is sent to do that.
+func (c *FundamentClient) UserID(ctx context.Context) (string, error) {
+	if c.TokenSource == nil {
+		return "", nil
+	}
+	token, err := c.TokenSource.GetToken(ctx)
+	if err != nil {
+		return "", fmt.Errorf("get token: %w", err)
+	}
+	parsed, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{})
+	if err != nil {
+		return "", fmt.Errorf("parse token: %w", err)
+	}
+	subject, err := parsed.Claims.GetSubject()
+	if err != nil {
+		return "", fmt.Errorf("read token subject: %w", err)
+	}
+	userID, err := uuid.Parse(subject)
+	if err != nil {
+		return "", fmt.Errorf("token subject %q is not a user ID: %w", subject, err)
+	}
+	return userID.String(), nil
 }
 
 func newFundamentClientWithTransport(endpoint, kubeProxyURL, installURL string, transport, kubeProxyTransport http.RoundTripper) *FundamentClient {

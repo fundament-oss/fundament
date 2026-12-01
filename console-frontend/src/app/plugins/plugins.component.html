@@ -502,9 +502,15 @@
                 [attr.text]="row.label"
               ></nldd-badge>
             </div>
-            @if (row.message) {
-              <p class="text-sm text-gray-600 dark:text-gray-300">{{ row.message }}</p>
-            }
+            <!-- Who to contact and what it says, in full: the one-line form
+                 elsewhere cuts the message off. -->
+            <app-plugin-install-details
+              [message]="row.message"
+              [installedBy]="row.installedBy"
+              [createdAt]="row.createdAt"
+              [conditions]="row.conditions"
+              [labelKey]="row.clusterId"
+            ></app-plugin-install-details>
             @if (row.configInvalid) {
               <p class="text-sm text-gray-600 dark:text-gray-300">
                 Its configuration is invalid. Uninstall the plugin and install it again with

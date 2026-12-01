@@ -131,6 +131,11 @@ export interface PluginInstallationHealth {
   ready: boolean;
   // Why the controller or the plugin set this phase; '' when nothing is said.
   message: string;
+  // The Fundament user ID of whoever installed it; '' when not recorded.
+  installedBy: string;
+  // When the installation was created (metadata.creationTimestamp); '' when
+  // unknown.
+  createdAt: string;
 }
 
 /** An installation that is not running as it should, as the console shows it. */
@@ -156,10 +161,17 @@ export interface PluginInstallationCondition {
   status: string;
   reason?: string;
   message?: string;
+  lastTransitionTime?: string;
 }
 
 export interface PluginInstallationItem {
-  metadata: { name: string; uid: string };
+  metadata: {
+    name: string;
+    uid: string;
+    // Holds plugins.fundament.io/installed-by (INSTALLED_BY_ANNOTATION).
+    annotations?: Record<string, string>;
+    creationTimestamp?: string;
+  };
   spec: {
     definitionRef: {
       organizationName: string;

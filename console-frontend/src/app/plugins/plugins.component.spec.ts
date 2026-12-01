@@ -153,6 +153,9 @@ function build(
         useValue: {
           clusterSummaries: () => (clustersLoaded ? clusters : []),
           clustersLoaded: () => clustersLoaded,
+          // The installer in the plugin details is looked up here.
+          members: () => [],
+          membersLoaded: () => true,
         } as unknown as OrganizationDataService,
       },
       {
@@ -458,10 +461,21 @@ describe('PluginsComponent on a cluster', () => {
     expect(component.pluginStatusLabel('acme', 'cert-manager')).toBe('Installed');
   });
 
-  it("shows the installation's phase, version and what it reports", async () => {
+  it("shows the installation's phase, version, what it reports and who installed it", async () => {
+    // Longer than the one-line form elsewhere keeps, over two lines: the
+    // details show it as the cluster has it.
+    const message = `webhook not reachable\n${'x'.repeat(300)}`;
+    const conditions = [
+      { type: 'ConfigValid', status: 'True', reason: 'Valid', message: 'config is valid' },
+    ];
     const degraded: PluginInstallationItem = {
       ...acmeInstall,
-      status: { phase: 'Degraded', ready: false, message: 'webhook not reachable' },
+      metadata: {
+        ...acmeInstall.metadata,
+        annotations: { 'plugins.fundament.io/installed-by': 'user-1' },
+        creationTimestamp: '2026-11-30T10:00:00Z',
+      },
+      status: { phase: 'Degraded', ready: false, message, conditions },
     };
     const component = build([acmeCertManager], [degraded], '', {}, onProduction);
     await component.ngOnInit();
@@ -473,8 +487,11 @@ describe('PluginsComponent on a cluster', () => {
         label: 'Degraded',
         badgeColor: 'warning',
         version: 'v1.0.0',
-        message: 'The installation reports: “webhook not reachable”',
+        message,
         configInvalid: false,
+        installedBy: 'user-1',
+        createdAt: '2026-11-30T10:00:00Z',
+        conditions,
       },
     ]);
   });

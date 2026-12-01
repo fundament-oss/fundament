@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 )
@@ -21,6 +22,9 @@ const (
 
 	// AnnotationUserName is the annotation key for user email.
 	AnnotationUserName = "fundament.io/user-name"
+
+	// SANamePrefix starts the name of every user's ServiceAccount (SAName).
+	SANamePrefix = "fundament-"
 
 	// LimitRangeName is the name of the managed LimitRange that materializes
 	// the effective cluster/project per-container resource defaults inside a
@@ -41,8 +45,13 @@ type ContainerDefaults struct {
 
 // SAName returns the ServiceAccount name for a user.
 func SAName(userID uuid.UUID) string {
-	return "fundament-" + userID.String()
+	return SANamePrefix + userID.String()
 }
+
+// UserSAUsernamePrefix is what the apiserver calls a request made with a user's
+// ServiceAccount token, up to the user ID: kube-api-proxy forwards a console
+// user's requests with that token, so the user ID follows this prefix.
+const UserSAUsernamePrefix = "system:serviceaccount:" + FundamentNamespace + ":" + SANamePrefix
 
 // CRBName returns the ClusterRoleBinding name for an admin user.
 func CRBName(userID uuid.UUID) string {
@@ -108,6 +117,13 @@ type ShootAccess interface {
 	// EnsureDeployment creates or updates a Deployment; the namespace is taken
 	// from the object's metadata.
 	EnsureDeployment(ctx context.Context, clusterID uuid.UUID, deployment *appsv1.Deployment) error
+
+	// EnsureValidatingAdmissionPolicy creates or updates a ValidatingAdmissionPolicy.
+	EnsureValidatingAdmissionPolicy(ctx context.Context, clusterID uuid.UUID, policy *admissionregistrationv1.ValidatingAdmissionPolicy) error
+
+	// EnsureValidatingAdmissionPolicyBinding creates or updates a
+	// ValidatingAdmissionPolicyBinding.
+	EnsureValidatingAdmissionPolicyBinding(ctx context.Context, clusterID uuid.UUID, binding *admissionregistrationv1.ValidatingAdmissionPolicyBinding) error
 
 	// DeleteServiceAccount deletes a ServiceAccount (no-op if absent).
 	DeleteServiceAccount(ctx context.Context, clusterID uuid.UUID, namespace, name string) error

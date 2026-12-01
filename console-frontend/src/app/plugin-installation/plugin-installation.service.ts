@@ -1,7 +1,10 @@
 import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 
+import AuthnApiService from '../authn-api.service';
 import { ConfigService } from '../config.service';
 import { PluginInstallationItem, PluginInstallationListResponse } from '../plugin-resources/types';
+import { INSTALLED_BY_ANNOTATION } from '../utils/plugin-install-status';
 import { RetryConfigVersionError, RetryReadError } from './retry-errors';
 
 export { RetryAbortedError, RetryConfigVersionError, RetryReadError } from './retry-errors';
@@ -33,6 +36,8 @@ export function pluginResourceName(organizationName: string, pluginName: string)
 @Injectable({ providedIn: 'root' })
 export default class PluginInstallationService {
   private configService = inject(ConfigService);
+
+  private authn = inject(AuthnApiService);
 
   private url(clusterId: string, name?: string): string {
     const { kubeApiProxyUrl } = this.configService.getConfig();
@@ -71,6 +76,9 @@ export default class PluginInstallationService {
     if (!pluginVersion || !definitionHash) {
       throw new Error(`${pluginName} has no published definition to install`);
     }
+    // Who installed it, so a project team that sees it fail knows who to ask.
+    // The cluster only accepts the ID of the user making the request.
+    const installedBy = (await firstValueFrom(this.authn.currentUser$))?.id ?? '';
     const res = await fetch(this.url(clusterId), {
       method: 'POST',
       credentials: 'include',
@@ -78,7 +86,10 @@ export default class PluginInstallationService {
       body: JSON.stringify({
         apiVersion: 'plugins.fundament.io/v1',
         kind: 'PluginInstallation',
-        metadata: { name: pluginResourceName(organizationName, pluginName) },
+        metadata: {
+          name: pluginResourceName(organizationName, pluginName),
+          ...(installedBy ? { annotations: { [INSTALLED_BY_ANNOTATION]: installedBy } } : {}),
+        },
         spec: {
           definitionRef: {
             organizationName,
@@ -101,7 +112,9 @@ export default class PluginInstallationService {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   }
 
-  // Re-creates a failed installation, preserving its spec.config.
+  // Re-creates a failed installation, preserving its spec.config. The new one
+  // is recorded as installed by whoever retried it: the cluster only accepts
+  // the requester's own ID.
   //
   // The failed install may carry config; it is read before deleting the CR so
   // the retry re-creates the installation as it was, not with defaults. A

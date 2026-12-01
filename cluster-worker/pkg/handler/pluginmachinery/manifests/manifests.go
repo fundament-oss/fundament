@@ -1,7 +1,8 @@
 // Package manifests holds everything the pluginmachinery handler applies onto
 // a shoot: an embedded copy of the PluginInstallation CRD and typed builders
 // for the plugin-controller ServiceAccount, ClusterRole, ClusterRoleBinding
-// and Deployment.
+// and Deployment, and for the admission policy guarding the installed-by
+// annotation.
 //
 // The CRD's source of truth is the chart file; the copy here is refreshed by
 // go generate and pinned byte-for-byte by TestCRDMatchesChart. The builders
@@ -15,14 +16,18 @@ package manifests
 import (
 	_ "embed"
 	"fmt"
+	"strconv"
 
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/fundament-oss/fundament/cluster-worker/pkg/client/shoot"
 	"github.com/fundament-oss/fundament/common/auth"
+	pluginsv1 "github.com/fundament-oss/fundament/plugin-controller/pkg/api/v1"
 )
 
 // CRD is the PluginInstallation CustomResourceDefinition manifest, generated
@@ -300,4 +305,100 @@ func (p *DeploymentParams) Validate() error {
 		return fmt.Errorf("authn-api URL is empty")
 	}
 	return nil
+}
+
+// InstalledByPolicyName names the ValidatingAdmissionPolicy that guards the
+// PluginInstallation installed-by annotation, and its binding.
+const InstalledByPolicyName = "fundament-plugininstallation-installed-by"
+
+// installedByAnnotation is the annotation as a CEL string literal.
+var installedByAnnotation = strconv.Quote(pluginsv1.AnnotationInstalledBy)
+
+// InstalledByPolicy makes the installed-by annotation trustworthy enough to
+// show as who to contact about an installation:
+//
+//   - On create it may be left out (an older console or Terraform provider, the
+//     sandbox), but when set it must name the user making the request. A
+//     console user's request reaches the shoot as that user's ServiceAccount,
+//     whose name carries the user ID, so a user can only name themselves, and a
+//     request that is not a user's (an admin kubeconfig) cannot name anyone.
+//   - On update it cannot change, nor be added or removed afterwards.
+//
+// It does not hold against a cluster admin. A user bound to cluster-admin may
+// impersonate another user's ServiceAccount (kubectl --as passes through
+// kube-api-proxy), and the policy then sees that user, so it lets the request
+// name them. It cannot tell: the apiserver gives admission the impersonated
+// identity. Such a user could delete the policy anyway; it keeps everyone
+// else, and every honest client, to the truth.
+//
+// The status subresource is not matched: the controller's status writes never
+// touch metadata.
+func InstalledByPolicy() *admissionregistrationv1.ValidatingAdmissionPolicy {
+	failurePolicy := admissionregistrationv1.Fail
+	return &admissionregistrationv1.ValidatingAdmissionPolicy{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   InstalledByPolicyName,
+			Labels: Labels(),
+		},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
+			FailurePolicy: &failurePolicy,
+			MatchConstraints: &admissionregistrationv1.MatchResources{
+				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{{
+					RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+						Operations: []admissionregistrationv1.OperationType{
+							admissionregistrationv1.Create,
+							admissionregistrationv1.Update,
+						},
+						Rule: admissionregistrationv1.Rule{
+							APIGroups:   []string{pluginsv1.GroupVersion.Group},
+							APIVersions: []string{"*"},
+							Resources:   []string{"plugininstallations"},
+						},
+					},
+				}},
+			},
+			Variables: []admissionregistrationv1.Variable{
+				{
+					Name: "installedBy",
+					Expression: fmt.Sprintf(
+						"has(object.metadata.annotations) && %[1]s in object.metadata.annotations ? object.metadata.annotations[%[1]s] : ''",
+						installedByAnnotation),
+				},
+				{
+					Name: "oldInstalledBy",
+					Expression: fmt.Sprintf(
+						"oldObject != null && has(oldObject.metadata.annotations) && %[1]s in oldObject.metadata.annotations ? oldObject.metadata.annotations[%[1]s] : ''",
+						installedByAnnotation),
+				},
+			},
+			Validations: []admissionregistrationv1.Validation{
+				{
+					Expression: fmt.Sprintf(
+						"request.operation != 'CREATE' || variables.installedBy == '' || request.userInfo.username == %s + variables.installedBy",
+						strconv.Quote(shoot.UserSAUsernamePrefix)),
+					Message: pluginsv1.AnnotationInstalledBy + " must be the user ID of whoever creates the installation",
+					Reason:  new(metav1.StatusReasonForbidden),
+				},
+				{
+					Expression: "request.operation != 'UPDATE' || variables.installedBy == variables.oldInstalledBy",
+					Message:    pluginsv1.AnnotationInstalledBy + " cannot be changed",
+					Reason:     new(metav1.StatusReasonForbidden),
+				},
+			},
+		},
+	}
+}
+
+// InstalledByPolicyBinding puts InstalledByPolicy into effect cluster-wide.
+func InstalledByPolicyBinding() *admissionregistrationv1.ValidatingAdmissionPolicyBinding {
+	return &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   InstalledByPolicyName,
+			Labels: Labels(),
+		},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        InstalledByPolicyName,
+			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny},
+		},
+	}
 }

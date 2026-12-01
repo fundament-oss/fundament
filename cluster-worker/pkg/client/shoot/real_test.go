@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -481,4 +482,51 @@ func TestDeleteRoleBinding_MissingIsNoop(t *testing.T) {
 	t.Parallel()
 	r := realAccessWith(t, fake.NewClientset())
 	require.NoError(t, r.DeleteRoleBinding(context.Background(), uuid.New(), "ns", "rb"))
+}
+
+func TestEnsureValidatingAdmissionPolicy_CreatesAndUpdates(t *testing.T) {
+	t.Parallel()
+	cs := fake.NewClientset()
+	r := realAccessWith(t, cs)
+
+	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
+		ObjectMeta: metav1.ObjectMeta{Name: "guard", Labels: map[string]string{"fundament.io/managed-by": "cluster-worker"}},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
+			Validations: []admissionregistrationv1.Validation{{Expression: "true"}},
+		},
+	}
+	require.NoError(t, r.EnsureValidatingAdmissionPolicy(context.Background(), uuid.New(), policy))
+
+	// A second ensure with a changed rule replaces the spec in place.
+	changed := policy.DeepCopy()
+	changed.Spec.Validations = []admissionregistrationv1.Validation{{Expression: "false"}}
+	require.NoError(t, r.EnsureValidatingAdmissionPolicy(context.Background(), uuid.New(), changed))
+
+	got, err := cs.AdmissionregistrationV1().ValidatingAdmissionPolicies().Get(context.Background(), "guard", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, changed.Spec.Validations, got.Spec.Validations)
+	assert.Equal(t, "cluster-worker", got.Labels["fundament.io/managed-by"])
+}
+
+func TestEnsureValidatingAdmissionPolicyBinding_CreatesAndUpdates(t *testing.T) {
+	t.Parallel()
+	cs := fake.NewClientset()
+	r := realAccessWith(t, cs)
+
+	binding := &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "guard"},
+		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        "guard",
+			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Audit},
+		},
+	}
+	require.NoError(t, r.EnsureValidatingAdmissionPolicyBinding(context.Background(), uuid.New(), binding))
+
+	changed := binding.DeepCopy()
+	changed.Spec.ValidationActions = []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny}
+	require.NoError(t, r.EnsureValidatingAdmissionPolicyBinding(context.Background(), uuid.New(), changed))
+
+	got, err := cs.AdmissionregistrationV1().ValidatingAdmissionPolicyBindings().Get(context.Background(), "guard", metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, changed.Spec.ValidationActions, got.Spec.ValidationActions)
 }

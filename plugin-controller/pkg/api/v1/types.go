@@ -22,6 +22,16 @@ const (
 // dev mode. Honored only together with spec.dev and Config.AllowDevMode.
 const AnnotationDevMode = "plugins.fundament.io/dev-mode"
 
+// AnnotationInstalledBy holds the Fundament user ID of whoever created the
+// PluginInstallation, so the console can tell a project team who to contact
+// about it. A Fundament user's request reaches the shoot as that user's
+// ServiceAccount, and a ValidatingAdmissionPolicy that cluster-worker installs
+// next to the CRD only lets the annotation name that user, and never lets it
+// change afterwards. A cluster admin can get around it by impersonating
+// another user (see manifests.InstalledByPolicy in cluster-worker). It is absent on installations made before it existed, and
+// on ones made by anything other than a Fundament user (the sandbox, functl).
+const AnnotationInstalledBy = "plugins.fundament.io/installed-by"
+
 // PluginInstallation represents an installed plugin.
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
 type PluginInstallation struct {

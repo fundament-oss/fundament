@@ -174,7 +174,9 @@ function sameHealth(
       other !== undefined &&
       other.phase === health.phase &&
       other.ready === health.ready &&
-      other.message === health.message
+      other.message === health.message &&
+      other.installedBy === health.installedBy &&
+      other.createdAt === health.createdAt
     );
   });
 }
@@ -183,7 +185,7 @@ function sameHealth(
 export default class PluginRegistryService {
   private plugins = signal<PluginDefinition[]>([]);
 
-  // Each installation's phase and message by installation name, from the
+  // Each installation's phase, message and installer by installation name, from the
   // latest list read. Kept apart from the definitions, which only change with
   // the installation: a phase change must not refetch them, and must still
   // redraw the sidebar's status marker.

@@ -1,8 +1,11 @@
 import {
   hasInvalidConfig,
+  healthOf,
+  installedByOf,
   installIssue,
   installPollDelay,
   installTransitionNotice,
+  reportedStatusDetail,
   reportedStatusMessage,
 } from './plugin-install-status';
 import type { PluginInstallationItem } from '../plugin-resources/types';
@@ -123,5 +126,47 @@ describe('installTransitionNotice', () => {
 
   it('says nothing for a change that needs no notice', () => {
     expect(installTransitionNotice('Running', 'Degraded', 'Ceph', 'c1')).toBeNull();
+  });
+});
+
+describe('installedByOf', () => {
+  it('reads the installer from the installed-by annotation', () => {
+    const recorded = item();
+    recorded.metadata.annotations = { 'plugins.fundament.io/installed-by': 'user-1' };
+    expect(installedByOf(recorded)).toBe('user-1');
+  });
+
+  // Installed before the console recorded it, or not by a Fundament user.
+  it('is empty without the annotation', () => {
+    expect(installedByOf(item())).toBe('');
+    const other = item();
+    other.metadata.annotations = { 'example.com/other': 'x' };
+    expect(installedByOf(other)).toBe('');
+  });
+});
+
+describe('healthOf', () => {
+  it('carries who installed it and when', () => {
+    const recorded = item();
+    recorded.metadata.annotations = { 'plugins.fundament.io/installed-by': 'user-1' };
+    recorded.metadata.creationTimestamp = '2026-11-30T10:00:00Z';
+    expect(healthOf(recorded)).toMatchObject({
+      installedBy: 'user-1',
+      createdAt: '2026-11-30T10:00:00Z',
+    });
+  });
+});
+
+describe('reportedStatusDetail', () => {
+  // The one-line form stops at 200 characters and joins the lines; the full
+  // form is what a team needs to act on the error.
+  it('keeps the whole message and its line breaks', () => {
+    const message = `connection refused\n  at pg.connect\n${'x'.repeat(500)}`;
+    expect(reportedStatusDetail(message)).toBe(message);
+  });
+
+  it('trims the blank space around it', () => {
+    expect(reportedStatusDetail('\n  failed  \n')).toBe('failed');
+    expect(reportedStatusDetail('   ')).toBe('');
   });
 });

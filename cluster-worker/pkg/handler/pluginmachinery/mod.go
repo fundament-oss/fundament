@@ -167,10 +167,21 @@ func (h *Handler) provision(ctx context.Context, clusterID uuid.UUID) error {
 		return fmt.Errorf("deployment params: %w", err)
 	}
 
+	if err := h.apply(ctx, clusterID, params); err != nil {
+		return err
+	}
+
+	h.logger.Info("provisioned plugin machinery", "cluster_id", clusterID)
+	return nil
+}
+
+// apply puts the plugin machinery on one shoot, in an order where everything
+// plugins need comes before what only guards them.
+func (h *Handler) apply(ctx context.Context, clusterID uuid.UUID, params *manifests.DeploymentParams) error {
 	labels := manifests.Labels()
 
 	// One set of shoot credentials for the whole batch: without this each verb
-	// below mints its own admin kubeconfig, six per cluster per pass.
+	// below mints its own admin kubeconfig, eight per cluster per pass.
 	ctx = shoot.WithClientCache(ctx)
 
 	if err := h.shoot.EnsureCRD(ctx, clusterID, manifests.CRD); err != nil {
@@ -191,8 +202,16 @@ func (h *Handler) provision(ctx context.Context, clusterID uuid.UUID) error {
 	if err := h.shoot.EnsureDeployment(ctx, clusterID, manifests.Deployment(params)); err != nil {
 		return fmt.Errorf("ensure Deployment: %w", err)
 	}
-
-	h.logger.Info("provisioned plugin machinery", "cluster_id", clusterID)
+	// Last: the guard on who is named as installer only makes that name
+	// trustworthy, plugins work without it. A shoot that cannot take it (a
+	// Kubernetes version before 1.30) still gets a working, up-to-date
+	// controller, and the error says why the guard is missing.
+	if err := h.shoot.EnsureValidatingAdmissionPolicy(ctx, clusterID, manifests.InstalledByPolicy()); err != nil {
+		return fmt.Errorf("ensure installed-by ValidatingAdmissionPolicy: %w", err)
+	}
+	if err := h.shoot.EnsureValidatingAdmissionPolicyBinding(ctx, clusterID, manifests.InstalledByPolicyBinding()); err != nil {
+		return fmt.Errorf("ensure installed-by ValidatingAdmissionPolicyBinding: %w", err)
+	}
 	return nil
 }
 

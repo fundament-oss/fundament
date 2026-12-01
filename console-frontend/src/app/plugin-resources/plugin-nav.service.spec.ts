@@ -62,8 +62,20 @@ describe('PluginNavService', () => {
       ],
       {},
       {
-        'system--cert-manager': { phase: 'Running', ready: true, message: 'running' },
-        'system--external-dns': { phase: 'Degraded', ready: false, message: 'CRDs missing' },
+        'system--cert-manager': {
+          phase: 'Running',
+          ready: true,
+          message: 'running',
+          installedBy: '',
+          createdAt: '',
+        },
+        'system--external-dns': {
+          phase: 'Degraded',
+          ready: false,
+          message: 'CRDs missing',
+          installedBy: '',
+          createdAt: '',
+        },
       },
     );
 

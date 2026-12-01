@@ -1,12 +1,33 @@
 import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject } from 'rxjs';
 import { vi } from 'vitest';
 import PluginInstallationService, {
   pluginResourceName,
   RetryConfigVersionError,
   RetryReadError,
 } from './plugin-installation.service';
+import AuthnApiService from '../authn-api.service';
 import { ConfigService } from '../config.service';
 import type { PluginInstallationItem } from '../plugin-resources/types';
+import type { User } from '../../generated/authn/v1/authn_pb';
+
+/** Providers for the service, signed in as `userId` ('' for nobody). */
+function serviceProviders(userId: string) {
+  return [
+    {
+      provide: ConfigService,
+      useValue: { getConfig: () => ({ kubeApiProxyUrl: '' }) } as unknown as ConfigService,
+    },
+    {
+      provide: AuthnApiService,
+      useValue: {
+        currentUser$: new BehaviorSubject<User | undefined>(
+          userId ? ({ id: userId } as User) : undefined,
+        ),
+      } as unknown as AuthnApiService,
+    },
+  ];
+}
 
 describe('pluginResourceName', () => {
   it('qualifies the plugin name with its publishing organization', () => {
@@ -28,14 +49,7 @@ describe('pluginResourceName', () => {
 
 describe('PluginInstallationService retryInstall', () => {
   function build(): PluginInstallationService {
-    TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: ConfigService,
-          useValue: { getConfig: () => ({ kubeApiProxyUrl: '' }) } as unknown as ConfigService,
-        },
-      ],
-    });
+    TestBed.configureTestingModule({ providers: serviceProviders('user-1') });
     return TestBed.inject(PluginInstallationService);
   }
 
@@ -93,9 +107,7 @@ describe('PluginInstallationService retryInstall', () => {
       ...failedInstall,
       spec: { definitionRef: failedInstall.spec.definitionRef },
     } as PluginInstallationItem;
-    vi.spyOn(service, 'getInstallation')
-      .mockResolvedValueOnce(configless)
-      .mockResolvedValue(null);
+    vi.spyOn(service, 'getInstallation').mockResolvedValueOnce(configless).mockResolvedValue(null);
     vi.spyOn(service, 'uninstallPlugin').mockResolvedValue(undefined);
     const install = vi.spyOn(service, 'installPlugin').mockResolvedValue(undefined);
 
@@ -129,5 +141,44 @@ describe('PluginInstallationService retryInstall', () => {
     await service.retryInstall('c1', 'acme', 'ceph-rook', 'v0.2.0', 'sha256:abc');
 
     expect(install).toHaveBeenCalledWith('c1', 'acme', 'ceph-rook', 'v0.2.0', 'sha256:abc', {});
+  });
+});
+
+describe('PluginInstallationService installPlugin', () => {
+  function build(userId: string): PluginInstallationService {
+    TestBed.configureTestingModule({ providers: serviceProviders(userId) });
+    return TestBed.inject(PluginInstallationService);
+  }
+
+  /** The body installPlugin POSTs, parsed. */
+  async function postedBody(service: PluginInstallationService): Promise<{
+    metadata: { name: string; annotations?: Record<string, string> };
+  }> {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      await service.installPlugin('c1', 'acme', 'cnpg', 'v1.0.0', 'sha256:abc');
+      const init = fetchSpy.mock.calls[0][1] as RequestInit;
+      return JSON.parse(init.body as string);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  }
+
+  // A project team that sees the plugin fail is shown who to contact.
+  it('records the signed-in user as the installer', async () => {
+    const body = await postedBody(build('user-1'));
+
+    expect(body.metadata).toEqual({
+      name: 'acme--cnpg',
+      annotations: { 'plugins.fundament.io/installed-by': 'user-1' },
+    });
+  });
+
+  it('leaves the installer out when nobody is signed in', async () => {
+    const body = await postedBody(build(''));
+
+    expect(body.metadata).toEqual({ name: 'acme--cnpg' });
   });
 });

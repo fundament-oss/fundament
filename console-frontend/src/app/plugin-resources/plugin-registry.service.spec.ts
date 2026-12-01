@@ -186,6 +186,8 @@ describe('PluginRegistryService', () => {
       phase: 'Running',
       ready: true,
       message: '',
+      installedBy: '',
+      createdAt: '',
     });
     // A phase change is not a new installation: the definition is not refetched.
     expect(getPluginDefinition).toHaveBeenCalledTimes(1);
