@@ -16,7 +16,7 @@ each environment adds one file on top.
 
 ## Gateway and HTTPS
 
-Each service with an `httproute` block gets an HTTPRoute attached to the Gateway in its
+Each service with an enabled `httproute` block gets an HTTPRoute attached to the Gateway in its
 `parentRefs`. The chart does not create that Gateway: its owner provides TLS, the redirect
 from HTTP and the HSTS header.
 
@@ -38,6 +38,11 @@ consoleFrontend:
 ```
 
 With one HTTPS listener per hostname, each service names its own listener.
+
+When the Gateway is in another namespace than the chart release, as in this example, its
+listeners must allow routes from the release namespace (`allowedRoutes.namespaces`). A
+listener accepts routes from its own namespace only by default, and a route it does not
+accept stays unattached.
 
 The Gateway owner provides:
 
