@@ -14,6 +14,91 @@ each environment adds one file on top.
 | `values-sandbox.yaml` | PR preview environments, see `docs/developer/fundament/preview-environments.md` |
 | `values-example-prod.yaml` | the `env-production` Skaffold profile, which has no target cluster yet |
 
+## Gateway and HTTPS
+
+Each service with an `httproute` block gets an HTTPRoute attached to the Gateway in its
+`parentRefs`. The chart does not create that Gateway: its owner provides TLS, the redirect
+from HTTP and the HSTS header.
+
+A parentRef without `sectionName` attaches to every listener of the Gateway that accepts
+the route. When the Gateway also has an HTTP listener on port 80, for example for ACME
+http-01 challenges, every service is then reachable over plain HTTP. Give each parentRef
+the name of the HTTPS listener that serves its hostname:
+
+```yaml
+consoleFrontend:
+  httproute:
+    enabled: true
+    parentRefs:
+      - name: gateway
+        namespace: gateway-ns
+        sectionName: https
+    hostnames:
+      - console.example.com
+```
+
+With one HTTPS listener per hostname, each service names its own listener.
+
+The Gateway owner provides:
+
+- a permanent redirect (301, RFC 9110 section 15.4.2) from HTTP to HTTPS on the HTTP
+  listener;
+- `Strict-Transport-Security` (RFC 6797) on HTTPS responses, at least
+  `max-age=31536000`. Add `includeSubDomains` only when every subdomain of the hostname
+  is served over HTTPS, including subdomains delegated to other clusters or parties;
+- TLS 1.2 as the minimum protocol version.
+
+With Envoy Gateway, for a Gateway `gateway` in `gateway-ns` with listeners `http` and
+`https`:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: gateway-ns
+spec:
+  parentRefs:
+    - name: gateway
+      sectionName: http
+  # No hostnames: matches every host on the listener. A route lists at most 16
+  # hostnames; listing more takes more than one route.
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: gateway
+  namespace: gateway-ns
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: gateway
+  tls:
+    minVersion: "1.2"
+  headers:
+    lateResponseHeaders:
+      set:
+        - name: Strict-Transport-Security
+          value: max-age=31536000
+```
+
+The ACME solver's HTTPRoute for `/.well-known/acme-challenge/` names its hostname and a
+longer path, so it takes precedence over the redirect. An application route still
+attached to the HTTP listener does too, so check every hostname:
+
+```sh
+curl -sI http://console.example.com/       # 301, location: https://console.example.com/
+curl -sI https://console.example.com/ | grep -i strict-transport-security
+curl -sI --tls-max 1.1 https://console.example.com/   # fails the TLS handshake
+```
+
 ## Immediate cluster deletion
 
 `clusterWorker.gardenerImmediateClusterDeletion` is off when unset. When on, deleting a

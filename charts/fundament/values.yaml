@@ -50,6 +50,7 @@ discovery:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - example.com
 
@@ -213,6 +214,7 @@ authnApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - authn.example.com
 
@@ -245,6 +247,7 @@ organizationApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - organization.example.com
 
@@ -268,6 +271,7 @@ kubeApiProxy:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - k8s-api.example.com
     # Watches, `logs -f` and exec are long-lived; Envoy Gateway cuts every
@@ -346,6 +350,7 @@ consoleFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - console.example.com
 
@@ -360,6 +365,7 @@ consoleDemoFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - console-demo.example.com
 
@@ -373,6 +379,7 @@ docsFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - docs.example.com
 
@@ -395,6 +402,7 @@ marketplaceFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - marketplace.example.com
 
@@ -527,6 +535,7 @@ pluginProxy:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - plugin-proxy.example.com
 
@@ -557,6 +566,7 @@ dcimAuthnApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dcim-authn.example.com
 
@@ -573,6 +583,7 @@ dexDcim:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dex-dcim.example.com
 
@@ -712,6 +723,7 @@ dex:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dex.example.com
 
