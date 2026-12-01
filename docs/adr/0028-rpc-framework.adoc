@@ -48,15 +48,15 @@ Protocol Buffers with Connect RPC, for every API the platform offers to its clie
 
 The contract is the set of `.proto` files in each service's `pkg/proto` directory. The major version is part of the protobuf package name (`organization.v1`) and therefore of every URL. A change that `buf breaking` reports needs a new package version next to the old one. The rules are configured in `buf.yaml` (lint `STANDARD`, breaking `FILE`).
 
-The platform has one contract and three kinds of clients. Protobuf gives all three generated, type-checked code and a machine-checked compatibility rule, and Connect makes that contract reachable with plain HTTP, which was the usual argument for REST. REST with OpenAPI would give integrators a more familiar shape at the cost of a weaker contract and a separate streaming mechanism. The translation layer doubles the API surface for a need no client has today.
+The platform has one contract and three kinds of clients. Protobuf gives all three generated, type-checked code and a machine-checked compatibility rule, and Connect makes that contract reachable with plain HTTP, which was the usual argument for REST. REST with OpenAPI would give integrators a more familiar shape at the cost of a weaker contract and a separate streaming mechanism. The translation layer doubles the API surface, and every client is served by the Connect API.
 
-The NLGov REST API Design Rules are therefore not applied to these APIs. The reasons are the ones above: a stricter contract, generated clients for every consumer, and streaming. The decision is revisited when a client needs a REST interface. An API added for that purpose is a REST API, follows the design rules and is described with OpenAPI.
+The NLGov REST API Design Rules are therefore not applied to these APIs. The reasons are the ones above: a stricter contract, generated clients for every consumer, and streaming. The platform does not offer a REST API next to the Connect API, and none is planned: an integrator who cannot use a generated client calls the Connect API with plain HTTP and JSON.
 
 The browser login flow of the authentication services (`/login`, `/callback`, `/refresh`, `/logout`) is plain HTTP with redirects and cookies, described in `authn-api/openapi.yaml`. It serves the frontends and is not an API for integrators.
 
 == Consequences
 
-* New APIs are defined in protobuf and served with Connect RPC; adding a REST API means revisiting this ADR
+* New APIs are defined in protobuf and served with Connect RPC; the platform has no REST API and does not add one
 * The API version is the protobuf package version; a breaking change means a new package next to the old one
 * `buf lint` and `buf breaking` are configured but do not run in CI yet; the versioning rule is only enforced once they do
 * Integrators get generated clients (`functl`, the OpenTofu provider) and the `.proto` files; the documentation has to show how to call a method with plain HTTP and JSON, because the URL shape is not self-explanatory
