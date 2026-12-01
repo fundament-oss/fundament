@@ -1,10 +1,19 @@
-openapi: 3.0.3
+openapi: 3.1.2
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: Fundament Authentication API
-  description: Authentication service providing OIDC-based login, JWT token management, and user information endpoints.
+  description: |
+    The HTTP endpoints of the Fundament authentication service: the browser
+    login flow (OIDC with PKCE, or password login against Dex) and the JWT
+    session cookie. The Connect RPC services of authn-api are not part of
+    this document.
   version: 1.0.0
   contact:
     name: Fundament OSS
+    url: https://github.com/fundament-oss/fundament
+  license:
+    name: AGPL-3.0
+    url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
   - url: https://authn.fundament.localhost:8443
@@ -13,8 +22,6 @@ servers:
 tags:
   - name: Authentication
     description: Browser-facing authentication flow endpoints
-  - name: User
-    description: User information endpoints (Connect RPC)
 
 paths:
   /login:
@@ -26,6 +33,7 @@ paths:
         Initiates the OIDC login flow by redirecting to the configured identity provider.
         Stores state and PKCE verifier in session cookie for security.
       operationId: handleLogin
+      security: []
       parameters:
         - name: return_to
           in: query
@@ -45,7 +53,7 @@ paths:
             Location:
               $ref: "#/components/headers/Location"
             Set-Cookie:
-              $ref: "#/components/headers/SetCookieAuth"
+              $ref: "#/components/headers/SetCookieSession"
         "400":
           $ref: "#/components/responses/BadRequest"
         "500":
@@ -61,6 +69,7 @@ paths:
         and whether to offer a button that starts /login at the identity
         provider, and what that provider is called.
       operationId: handleLoginMethods
+      security: []
       responses:
         "200":
           description: The login methods
@@ -78,6 +87,7 @@ paths:
         Authenticates a user using email and password credentials.
         Uses the OIDC provider's password grant flow.
       operationId: handlePasswordLogin
+      security: []
       requestBody:
         required: true
         content:
@@ -106,8 +116,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-        "405":
-          $ref: "#/components/responses/MethodNotAllowed"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -121,11 +129,14 @@ paths:
         Exchanges the authorization code for tokens, creates/updates the user in the database,
         and sets the authentication cookie.
       operationId: handleCallback
+      security: []
       parameters:
         - name: code
           in: query
-          description: Authorization code from OIDC provider
-          required: true
+          description: |
+            Authorization code from OIDC provider. Absent when the provider
+            redirects back with `error` instead.
+          required: false
           schema:
             type: string
         - name: state
@@ -155,7 +166,13 @@ paths:
             Set-Cookie:
               $ref: "#/components/headers/SetCookieAuth"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: |
+            Sign-in failed at the provider (`error` is set), `code` or `state`
+            is missing, or the state does not match the one stored at /login
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -187,8 +204,6 @@ paths:
                 $ref: "#/components/schemas/RefreshResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "405":
-          $ref: "#/components/responses/MethodNotAllowed"
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
@@ -205,6 +220,7 @@ paths:
         carries the URL that ends the session there, which the browser
         navigates to next.
       operationId: handleLogout
+      security: []
       responses:
         "200":
           description: Logout successful
@@ -215,13 +231,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LogoutResponse"
-        "405":
-          $ref: "#/components/responses/MethodNotAllowed"
 
 components:
   headers:
     SetCookieAuth:
-      description: Authentication cookie (fundament_auth)
+      description: |
+        Authentication cookie (fundament_auth). When the provider has an
+        end-session endpoint, sign-in also sets fundament_id_token and logout
+        clears it.
+      schema:
+        type: string
+    SetCookieSession:
+      description: |
+        OAuth state cookie (fundament_session) holding the state and PKCE
+        verifier until /callback
       schema:
         type: string
     Location:
@@ -249,13 +272,6 @@ components:
 
     Unauthorized:
       description: Unauthorized
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-
-    MethodNotAllowed:
-      description: Method not allowed
       content:
         application/json:
           schema:
@@ -298,11 +314,13 @@ components:
           description: JWT access token
         token_type:
           type: string
-          example: Bearer
+          examples:
+            - Bearer
         expires_in:
           type: integer
           description: Token expiry in seconds
-          example: 86400
+          examples:
+            - 86400
         user:
           $ref: "#/components/schemas/User"
       required:
@@ -319,11 +337,13 @@ components:
           description: New JWT access token
         token_type:
           type: string
-          example: Bearer
+          examples:
+            - Bearer
         expires_in:
           type: integer
           description: Token expiry in seconds
-          example: 86400
+          examples:
+            - 86400
       required:
         - access_token
         - token_type
@@ -369,7 +389,8 @@ components:
             Name of the identity provider. Present means the login page
             shows a "Log in" button that starts /login; absent means no
             button.
-          example: Pleio
+          examples:
+            - Pleio
 
     PasswordLoginRequest:
       type: object
@@ -381,32 +402,28 @@ components:
           type: string
           format: email
           description: User's email address
-          example: user@example.com
+          examples:
+            - user@example.com
         password:
           type: string
           format: password
           description: User's password
-
-    StatusResponse:
-      type: object
-      properties:
-        status:
-          type: string
-          example: ok
 
     LogoutResponse:
       type: object
       properties:
         status:
           type: string
-          example: ok
+          examples:
+            - ok
         logout_url:
           type: string
           description: |
             The identity provider's end-session URL, with the ID token as a
             hint and the console's login page to come back to. Absent when the
             provider has no end-session endpoint (Dex).
-          example: https://login.fundamentsso.nl/realms/fundamentsso/protocol/openid-connect/logout?client_id=fundament-poc
+          examples:
+            - https://login.fundamentsso.nl/realms/fundamentsso/protocol/openid-connect/logout?client_id=fundament-poc
 
     ErrorResponse:
       type: object
@@ -416,4 +433,5 @@ components:
         error:
           type: string
           description: Error message
-          example: Invalid request
+          examples:
+            - Invalid request

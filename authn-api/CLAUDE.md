@@ -65,6 +65,7 @@ This is a Go authentication service using:
 - `GET /callback` - Handles OIDC redirect
 - `POST /refresh` - Refreshes JWT token
 - `POST /logout` - Clears the auth cookie, and returns the identity provider's end-session URL (`logout_url`, with the ID token kept in the `fundament_id_token` cookie as `id_token_hint`) when the provider advertises one, so the provider's session ends too
+- `GET /openapi.json` - The OpenAPI 3.1 document of these HTTP endpoints, public with `Access-Control-Allow-Origin: *`. Source is `openapi.yaml`; `go generate` converts it to `pkg/authnhttp/openapi.gen.json`, which the binary embeds
 
 **RPC (Connect):**
 - `GetUserInfo` - Returns user info from valid JWT

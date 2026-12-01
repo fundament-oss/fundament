@@ -73,10 +73,6 @@ export type PasswordLoginRequest = {
     password: string;
 };
 
-export type StatusResponse = {
-    status?: string;
-};
-
 export type LogoutResponse = {
     status?: string;
     /**
@@ -167,10 +163,6 @@ export type HandlePasswordLoginErrors = {
      */
     404: ErrorResponse;
     /**
-     * Method not allowed
-     */
-    405: ErrorResponse;
-    /**
      * Internal server error
      */
     500: ErrorResponse;
@@ -192,9 +184,11 @@ export type HandleCallbackData = {
     path?: never;
     query: {
         /**
-         * Authorization code from OIDC provider
+         * Authorization code from OIDC provider. Absent when the provider
+         * redirects back with `error` instead.
+         *
          */
-        code: string;
+        code?: string;
         /**
          * State parameter for CSRF protection
          */
@@ -213,7 +207,9 @@ export type HandleCallbackData = {
 
 export type HandleCallbackErrors = {
     /**
-     * Bad request
+     * Sign-in failed at the provider (`error` is set), `code` or `state`
+     * is missing, or the state does not match the one stored at /login
+     *
      */
     400: ErrorResponse;
     /**
@@ -247,10 +243,6 @@ export type HandleRefreshErrors = {
      */
     401: ErrorResponse;
     /**
-     * Method not allowed
-     */
-    405: ErrorResponse;
-    /**
      * Internal server error
      */
     500: ErrorResponse;
@@ -279,15 +271,6 @@ export type HandleLogoutData = {
     query?: never;
     url: '/logout';
 };
-
-export type HandleLogoutErrors = {
-    /**
-     * Method not allowed
-     */
-    405: ErrorResponse;
-};
-
-export type HandleLogoutError = HandleLogoutErrors[keyof HandleLogoutErrors];
 
 export type HandleLogoutResponses = {
     /**
