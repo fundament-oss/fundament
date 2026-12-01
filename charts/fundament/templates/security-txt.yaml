@@ -23,7 +23,7 @@ prefix match of the route that serves the rest of a hostname.
 {{- if not (regexMatch "^https://[^\\s]+$" $cfg.policy) }}{{ fail (printf "securityTxt.policy %q must be an https:// URL without whitespace" $cfg.policy) }}{{ end }}
 {{- $lines = append $lines (printf "Policy: %s" $cfg.policy) }}
 {{- end }}
-{{- if and $cfg.preferredLanguages (not (regexMatch "^[A-Za-z0-9-]+(, ?[A-Za-z0-9-]+)*$" $cfg.preferredLanguages)) }}{{ fail (printf "securityTxt.preferredLanguages %q must be a comma-separated list of language tags, e.g. nl, en" $cfg.preferredLanguages) }}{{ end }}
+{{- if and $cfg.preferredLanguages (not (regexMatch "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*(, ?[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)*$" $cfg.preferredLanguages)) }}{{ fail (printf "securityTxt.preferredLanguages %q must be a comma-separated list of language tags, e.g. nl, en" $cfg.preferredLanguages) }}{{ end }}
 {{- /* Canonical: the URLs the file is served on. Derived from the hostnames unless given, which an installation on a non-default port has to do. */}}
 {{- $canonical := $cfg.canonical }}
 {{- if not $canonical }}{{ range $cfg.httproute.hostnames }}{{ $canonical = append $canonical (printf "https://%s/.well-known/security.txt" .) }}{{ end }}{{ end }}
