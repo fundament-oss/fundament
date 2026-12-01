@@ -3,6 +3,7 @@ package authnhttp
 import (
 	_ "embed"
 	"net/http"
+	"strconv"
 )
 
 // OpenAPIPath is where authn-api serves its OpenAPI document.
@@ -26,7 +27,11 @@ func OpenAPIHandler() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", strconv.Itoa(len(openAPIDocument)))
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.Method == http.MethodHead {
+			return
+		}
 		_, _ = w.Write(openAPIDocument)
 	})
 }

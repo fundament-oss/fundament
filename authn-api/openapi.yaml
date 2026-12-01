@@ -141,12 +141,14 @@ paths:
           required: false
           schema:
             type: string
+            minLength: 1
         - name: state
           in: query
           description: State parameter for CSRF protection
           required: true
           schema:
             type: string
+            minLength: 1
         - name: error
           in: query
           description: Error code from OIDC provider (if authentication failed)

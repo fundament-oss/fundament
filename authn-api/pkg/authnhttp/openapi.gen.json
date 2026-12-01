@@ -168,7 +168,8 @@
             "description": "Authorization code from OIDC provider. Absent when the provider\nredirects back with `error` instead.\n",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -177,7 +178,8 @@
             "description": "State parameter for CSRF protection",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {

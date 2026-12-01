@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/rs/cors"
@@ -59,10 +60,12 @@ func TestRootHandlerServesOpenAPIToAnyOrigin(t *testing.T) {
 		assert.Equal(t, "GET, HEAD", rec.Header().Get("Allow"))
 	})
 
-	t.Run("HEAD gets the headers without the document", func(t *testing.T) {
-		rec := request(http.MethodHead, authnhttp.OpenAPIPath, "https://viewer.example")
-		assert.Equal(t, http.StatusOK, rec.Code)
-		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
-		assert.Equal(t, "*", rec.Header().Get("Access-Control-Allow-Origin"))
+	t.Run("HEAD gets the headers of GET without the document", func(t *testing.T) {
+		get := request(http.MethodGet, authnhttp.OpenAPIPath, "https://viewer.example")
+		head := request(http.MethodHead, authnhttp.OpenAPIPath, "https://viewer.example")
+		assert.Equal(t, http.StatusOK, head.Code)
+		assert.Equal(t, get.Header(), head.Header())
+		assert.Equal(t, strconv.Itoa(get.Body.Len()), head.Header().Get("Content-Length"))
+		assert.Empty(t, head.Body.Bytes())
 	})
 }
