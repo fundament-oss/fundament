@@ -9,14 +9,21 @@
  * and the mobile menu) and the layouts add a few of their own. They are fixed
  * at build time, so the policy allows each by its SHA-256 hash instead of
  * allowing inline scripts as a whole. The same goes for inline <style>
- * elements. Every HTML page under --site is scanned, and the hashes of all of
- * them go into one policy, since nginx serves index.html for unknown paths.
+ * elements. Every HTML page under --site is scanned, and so is every SVG: the
+ * policy is sent with each response, and an SVG opened on its own is a
+ * document whose <style> it governs. The hashes of all of them go into one
+ * policy, since nginx serves index.html for unknown paths.
+ *
+ * The files are read with htmlparser2 (SVG in its XML mode), which ends a
+ * <script> or <style> where a browser does, so each hash covers the text the
+ * browser checks.
  *
  * The one script loaded from another origin is the Umami tracker
  * (src/analytics.ts), which posts its hits to that same origin, so its origin
- * is allowed for scripts and for connections. Any other external script fails
- * this script: allowing one is a decision to make here, not a side effect of
- * adding a tag.
+ * is allowed for scripts and for connections. A script whose URL is not a path
+ * on this site and not on that origin (another host, data:, blob:) fails this
+ * script: allowing one is a decision to make here, not a side effect of adding
+ * a tag.
  *
  * The output defines three nginx variables, $csp_script_src, $csp_style_src
  * and $csp_connect_src, holding the sources to add to those directives.
@@ -25,6 +32,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { Parser } from 'htmlparser2';
 import { umamiScriptAttrs } from '../src/analytics.ts';
 
 const { values } = parseArgs({
@@ -36,45 +44,66 @@ const { values } = parseArgs({
 
 const analyticsOrigin = new URL(umamiScriptAttrs.src).origin;
 
-const htmlFiles = async (dir) => {
+const documents = async (dir) => {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
   return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
+    .filter((entry) => entry.isFile() && /\.(html|svg)$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 };
 
-const hash = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+// Browsers turn CRLF and lone CR into LF before parsing, and hash the result.
+const hash = (text) =>
+  `'sha256-${createHash('sha256').update(text.replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`;
 
-// Astro's output is regular enough to match tags this way: no `>` inside
-// attribute values of <script> or <style>, and no nested closing tags. End
-// tags may carry whitespace before the `>`, as HTML allows.
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
-const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style\b[^>]*>/gi;
-const SRC = /\ssrc=["']?([^"'\s>]+)/i;
+// A URL with a scheme or starting with `//` names an origin; anything else is
+// a path on this site.
+const namesOrigin = (url) => /^([a-z][a-z\d+.-]*:|\/\/)/i.test(url.trim());
 
 const scriptHashes = new Set();
 const styleHashes = new Set();
 const foreignScripts = new Set();
 
-const files = await htmlFiles(values.site);
-if (files.length === 0) {
+const scan = (file, text) => {
+  // The element being read: 'script' or 'style' with its text so far, or null.
+  let inline = null;
+  const parser = new Parser(
+    {
+      onopentag(name, attribs) {
+        const tag = name.toLowerCase();
+        if (tag !== 'script' && tag !== 'style') return;
+        // SVG scripts name their file in href or xlink:href.
+        const src =
+          tag === 'script' ? (attribs.src ?? attribs.href ?? attribs['xlink:href']) : undefined;
+        if (src === undefined) {
+          inline = { tag, text: '' };
+        } else if (
+          namesOrigin(src) &&
+          new URL(src, 'https://site.invalid').origin !== analyticsOrigin
+        ) {
+          foreignScripts.add(`${src} (${file})`);
+        }
+      },
+      ontext(chunk) {
+        if (inline) inline.text += chunk;
+      },
+      onclosetag(name) {
+        if (!inline || name.toLowerCase() !== inline.tag) return;
+        (inline.tag === 'script' ? scriptHashes : styleHashes).add(hash(inline.text));
+        inline = null;
+      },
+    },
+    { xmlMode: file.endsWith('.svg') }
+  );
+  parser.write(text);
+  parser.end();
+};
+
+const files = await documents(values.site);
+if (!files.some((file) => file.endsWith('.html'))) {
   throw new Error(`no HTML files under ${values.site}`);
 }
-
 for (const file of files) {
-  const html = await readFile(file, 'utf8');
-  for (const [, attrs, body] of html.matchAll(SCRIPT)) {
-    const src = attrs.match(SRC)?.[1];
-    if (src === undefined) {
-      scriptHashes.add(hash(body));
-    } else if (/^(https?:)?\/\//i.test(src)) {
-      const { origin } = new URL(src, 'https://site.invalid');
-      if (origin !== analyticsOrigin) foreignScripts.add(`${src} (${file})`);
-    }
-  }
-  for (const [, body] of html.matchAll(STYLE)) {
-    styleHashes.add(hash(body));
-  }
+  scan(file, await readFile(file, 'utf8'));
 }
 
 if (foreignScripts.size > 0) {
@@ -89,7 +118,7 @@ const variable = (name, sources) =>
 await writeFile(
   values.out,
   [
-    `# Generated by docs-frontend/scripts/csp-sources.mjs from ${files.length} pages; do not edit.\n`,
+    `# Generated by docs-frontend/scripts/csp-sources.mjs from ${files.length} files; do not edit.\n`,
     variable('csp_script_src', [analyticsOrigin, ...scriptHashes]),
     variable('csp_style_src', styleHashes),
     variable('csp_connect_src', [analyticsOrigin]),
@@ -97,5 +126,5 @@ await writeFile(
 );
 
 process.stdout.write(
-  `csp-sources: ${scriptHashes.size} script and ${styleHashes.size} style hashes from ${files.length} pages -> ${values.out}\n`
+  `csp-sources: ${scriptHashes.size} script and ${styleHashes.size} style hashes from ${files.length} files -> ${values.out}\n`
 );

@@ -40,11 +40,13 @@ them apart by hostname. If the site is published on another host, add it there.
 
 `nginx.conf` sends a Content-Security-Policy that allows inline scripts and
 `<style>` elements by their SHA-256 hash, not as a whole.
-`scripts/csp-sources.mjs` collects those hashes from the built pages, plus the
-Umami origin from `src/analytics.ts`, into an nginx snippet the Dockerfile
-copies next to the config. New inline scripts are therefore covered without
-editing the policy. A script from any other origin fails that step: allowing
-one is a change to that script, made on purpose.
+`scripts/csp-sources.mjs` collects those hashes from the built pages and SVGs,
+plus the Umami origin from `src/analytics.ts`, into an nginx snippet. The
+Dockerfile copies it to `/etc/nginx/docs-csp-sources.conf`, which `nginx.conf`
+(installed as `/etc/nginx/conf.d/default.conf`) includes. New inline scripts
+are therefore covered without editing the policy. A script from any other
+origin, or from a `data:` or `blob:` URL, fails that step: allowing one is a
+change to that script, made on purpose.
 
 ## Writing links
 
