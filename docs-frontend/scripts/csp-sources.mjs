@@ -46,9 +46,10 @@ const htmlFiles = async (dir) => {
 const hash = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 
 // Astro's output is regular enough to match tags this way: no `>` inside
-// attribute values of <script> or <style>, and no nested closing tags.
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+// attribute values of <script> or <style>, and no nested closing tags. End
+// tags may carry whitespace before the `>`, as HTML allows.
+const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
+const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style\b[^>]*>/gi;
 const SRC = /\ssrc=["']?([^"'\s>]+)/i;
 
 const scriptHashes = new Set();
