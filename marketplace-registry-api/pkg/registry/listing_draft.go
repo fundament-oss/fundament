@@ -11,11 +11,13 @@ import (
 
 	"github.com/fundament-oss/fundament/common/pluginlisting"
 	marketplacev1 "github.com/fundament-oss/fundament/marketplace-api/pkg/proto/gen/marketplace/v1"
+	db "github.com/fundament-oss/fundament/marketplace-registry-api/pkg/db/gen"
 	registryv1 "github.com/fundament-oss/fundament/marketplace-registry-api/pkg/proto/gen/registry/v1"
 )
 
 // storedDraft is the listing_draft UpdatePlugin stores: the edited fields, or
-// nil when they leave the live listing as it is.
+// nil when they leave the live listing as it is. While an open round carries a
+// draft the live listing is about to change, so the edit is always kept.
 func (s *Server) storedDraft(ctx context.Context, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) ([]byte, error) {
 	draft, err := s.draftFromRequest(ctx, req, live)
 	if err != nil {
@@ -26,7 +28,13 @@ func (s *Server) storedDraft(ctx context.Context, req *registryv1.UpdatePluginRe
 		return nil, err
 	}
 	if draft.Equal(current) {
-		return nil, nil
+		inReview, err := s.queries.PluginHasOpenDraftRound(ctx, db.PluginHasOpenDraftRoundParams{PluginID: uuid.MustParse(live.GetId())})
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("checking open review rounds: %w", err))
+		}
+		if !inReview {
+			return nil, nil
+		}
 	}
 	raw, err := json.Marshal(draft)
 	if err != nil {
@@ -97,6 +105,7 @@ func (s *Server) knownCategories(ctx context.Context, requested []string) ([]uui
 			ids = append(ids, id)
 		}
 	}
+	pluginlisting.SortCategoryIDs(ids)
 	return ids, nil
 }
 
@@ -157,6 +166,7 @@ func liveDraft(live *registryv1.Plugin) (*pluginlisting.Draft, error) {
 	for _, id := range live.GetCategoryIds() {
 		categoryIDs = append(categoryIDs, uuid.MustParse(id))
 	}
+	pluginlisting.SortCategoryIDs(categoryIDs)
 	features, err := draftFeatures(live.GetFeatures(), live.GetFeatures())
 	if err != nil {
 		return nil, err

@@ -382,6 +382,32 @@ func (q *Queries) PluginGetByID(ctx context.Context, arg PluginGetByIDParams) (P
 	return i, err
 }
 
+const pluginHasOpenDraftRound = `-- name: PluginHasOpenDraftRound :one
+SELECT EXISTS (
+	SELECT 1
+	FROM appstore.submissions
+	JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
+	WHERE plugin_definitions.plugin_id = $1::uuid
+	  AND submissions.listing_draft IS NOT NULL
+	  AND submissions.closed IS NULL
+	  AND submissions.deleted IS NULL
+	  AND plugin_definitions.deleted IS NULL
+)
+`
+
+type PluginHasOpenDraftRoundParams struct {
+	PluginID uuid.UUID
+}
+
+// Whether an open round carries a frozen listing draft. Approving it changes
+// the live listing, so an edit that matches the live listing now is still one.
+func (q *Queries) PluginHasOpenDraftRound(ctx context.Context, arg PluginHasOpenDraftRoundParams) (bool, error) {
+	row := q.db.QueryRow(ctx, pluginHasOpenDraftRound, arg.PluginID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const pluginLabelsListByPluginIDs = `-- name: PluginLabelsListByPluginIDs :many
 SELECT plugin_labels.plugin_id, plugin_labels.name
 FROM appstore.plugin_labels

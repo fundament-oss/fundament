@@ -212,6 +212,14 @@ func (s *Server) decide(ctx context.Context, submissionID uuid.UUID, d decision)
 	defer rollback.Rollback(ctx, tx, s.logger)
 	qtx := s.queries.WithTx(tx)
 
+	// Plugin row before version row, the order DeletePlugin locks them in.
+	if err := pluginlisting.Lock(ctx, tx, row.PluginID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("plugin has been deleted"))
+		}
+		return nil, s.writeError(ctx, err, "locking plugin")
+	}
+
 	var updated int64
 	if d.status == dbconst.PluginDefinitionStatus_Approved {
 		updated, err = qtx.PluginVersionApprove(ctx, db.PluginVersionApproveParams{
