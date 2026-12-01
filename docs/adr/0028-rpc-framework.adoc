@@ -11,43 +11,54 @@ Depends-on:: ADR-0010
 
 == Context
 
-ADR-0010 makes the platform API-first and leaves the RPC framework and the versioning strategy to a separate decision. This is that decision. It records a choice the code already follows, so that the reasoning is written down and can be challenged.
+ADR-0010 makes the platform API-first and defers the RPC framework and the versioning strategy to a separate ADR. The code has used Protocol Buffers with Connect RPC since the first service; this ADR records that choice and the reasons for it.
 
-The API has three kinds of clients: the browser frontends, the command line and infrastructure-as-code tools (`functl`, the OpenTofu provider), and the services themselves. All of them are generated from one contract. A browser cannot speak native gRPC, so whatever is chosen has to work over plain HTTP/1.1 through an ordinary gateway.
+The API has three kinds of clients: the browser frontends, the command line and infrastructure-as-code tools (`functl`, the OpenTofu provider), and the services themselves. A browser cannot speak native gRPC, so the framework has to work over plain HTTP/1.1 through an ordinary gateway. Several methods stream: the metrics and log panels receive updates for as long as they are open.
 
-Dutch government has a standard for REST APIs, the https://gitdocumentatie.logius.nl/publicatie/api/adr/[NLGov REST API Design Rules], and REST APIs are described with OpenAPI. The design rules apply to an API that is offered as REST. They do not require an API to be REST. A choice against REST therefore has to be explained, which this ADR does.
+Dutch government has a standard for REST APIs, the https://gitdocumentatie.logius.nl/publicatie/api/adr/[NLGov REST API Design Rules], and REST APIs are described with OpenAPI. The design rules apply to an API that is offered as REST. They do not require an API to be REST, but an organisation that offers a non-REST API is expected to be able to explain the choice.
 
 == Options
 
 === Option 1: Protocol Buffers with Connect RPC
-* Pros: one `.proto` contract generates the Go servers and clients and the TypeScript clients; a method is a plain HTTP POST with a JSON or binary body, so it works through any HTTP gateway and can be called with `curl`; the same handlers also answer gRPC and gRPC-Web; `buf` lints the contract and detects breaking changes; request validation is declared in the contract (protovalidate)
-* Cons: not REST, so the NLGov REST API Design Rules and the tooling built on them (OpenAPI linters, API registers that expect an OpenAPI document) do not apply; method-style URLs (`/organization.v1.ClusterService/ListClusters`) are unfamiliar to integrators who expect resources; errors use the Connect error model, not `application/problem+json`; HTTP caching semantics are not used
+* Pros:
+** Schema-first: the `.proto` files are the contract, and the Go servers, the Go clients and the TypeScript clients are all generated from them. A field that is renamed or removed fails the build of every client, not a request at runtime.
+** Compatibility is a property of the schema language. Protobuf defines which changes are safe (adding a field) and which are not (reusing a field number), and `buf breaking` checks every change against the previous version of the contract.
+** Plain HTTP. A unary method is a POST with a JSON or binary body and an ordinary status code, so it passes any gateway, shows up readable in browser developer tools and can be called with `curl`. A method marked as free of side effects can also be served as a cacheable GET.
+** One handler, three protocols: Connect, gRPC and gRPC-Web. A client in any language with a gRPC library can call the API without a Fundament-specific SDK.
+** Server streaming over the same contract and the same connection handling, used today for live metrics and log tailing.
+** Request validation is declared next to the field it applies to (protovalidate) and enforced by an interceptor, so the contract and the validation cannot drift apart.
+** Cross-cutting behaviour is written once as interceptors: authentication, panic recovery, idempotency, logging.
+** Maintained in the open: Connect is a CNCF project, and Protocol Buffers and gRPC are the common contract language of the cloud-native ecosystem the platform is built on.
+* Cons:
+** Not REST, so the NLGov REST API Design Rules and the tooling built on them (OpenAPI linters, API registers that expect an OpenAPI document) do not apply.
+** Method-style URLs (`/organization.v1.ClusterService/ListClusters`) are unfamiliar to integrators who expect resources.
+** Errors use the Connect error model, not `application/problem+json`.
 
 === Option 2: REST with OpenAPI, following the NLGov REST API Design Rules
 * Pros: the standard for government REST APIs; familiar to every integrator; wide tooling; resource URLs, HTTP methods and `problem+json` errors as other government APIs have them
-* Cons: the platform's operations are largely actions on long-running resources (create a cluster, install a plugin, exchange a token), which map awkwardly onto resources and HTTP verbs; OpenAPI code generation for Go and TypeScript is less strict than protobuf generation, so more of the contract is enforced by hand; no streaming; service-to-service calls would use a second mechanism or pay the cost of JSON
+* Cons: many of the platform's operations are actions, not resources (exchange a token, install a plugin, request a kubeconfig), and map awkwardly onto HTTP verbs; OpenAPI describes an API but does not define which changes are compatible, so that discipline is manual; generated Go and TypeScript code is looser than protobuf's and differs per generator; streaming needs a second mechanism (server-sent events or WebSockets) outside the contract; service-to-service calls either pay for JSON or use a second framework
 
 === Option 3: gRPC with a REST translation layer (gRPC-Gateway)
-* Pros: protobuf contract for the services and a REST surface for integrators
-* Cons: two surfaces to design, document, secure and keep compatible; the REST mapping is annotation work on every method and would still have to be brought in line with the design rules by hand; browsers need a third path (gRPC-Web) or the translated REST API; more moving parts in every request
+* Pros: a protobuf contract for the services and a REST surface for integrators
+* Cons: two surfaces to design, document, secure and keep compatible; the REST mapping is annotation work on every method and would still have to be brought in line with the design rules by hand; browsers need a third path (gRPC-Web) or the translated API; more moving parts in every request
 
 == Decision
 
 Protocol Buffers with Connect RPC, for every API the platform offers to its clients and between its services.
 
-The contract is the set of `.proto` files in each service's `pkg/proto` directory. The major version is part of the protobuf package name (`organization.v1`) and therefore of every URL. A change that `buf` reports as breaking needs a new package version. The rules are configured in `buf.yaml` (lint `STANDARD`, breaking `FILE`).
+The contract is the set of `.proto` files in each service's `pkg/proto` directory. The major version is part of the protobuf package name (`organization.v1`) and therefore of every URL. A change that `buf breaking` reports needs a new package version next to the old one. The rules are configured in `buf.yaml` (lint `STANDARD`, breaking `FILE`).
 
-REST with the design rules was not chosen because the platform has one contract for three kinds of clients, and protobuf gives the strictest generated code for all of them. The translation layer was not chosen because it doubles the surface for a need no client has today.
+The platform has one contract and three kinds of clients. Protobuf gives all three generated, type-checked code and a machine-checked compatibility rule, and Connect makes that contract reachable with plain HTTP, which was the usual argument for REST. REST with OpenAPI would give integrators a more familiar shape at the cost of a weaker contract and a separate streaming mechanism. The translation layer doubles the API surface for a need no client has today.
 
-The NLGov REST API Design Rules are not applied to these APIs, because they are not REST APIs. This is a deliberate deviation with the reasons above, not an oversight. It is revisited when a client needs a REST interface: an API that is added for that purpose is a REST API, follows the design rules and is described with OpenAPI.
+The NLGov REST API Design Rules are therefore not applied to these APIs. The reasons are the ones above: a stricter contract, generated clients for every consumer, and streaming. The decision is revisited when a client needs a REST interface. An API added for that purpose is a REST API, follows the design rules and is described with OpenAPI.
 
 The browser login flow of the authentication services (`/login`, `/callback`, `/refresh`, `/logout`) is plain HTTP with redirects and cookies, described in `authn-api/openapi.yaml`. It serves the frontends and is not an API for integrators.
 
 == Consequences
 
-* New APIs are defined in protobuf and served with Connect RPC; no service adds a REST API without revisiting this ADR
+* New APIs are defined in protobuf and served with Connect RPC; adding a REST API means revisiting this ADR
 * The API version is the protobuf package version; a breaking change means a new package next to the old one
 * `buf lint` and `buf breaking` are configured but do not run in CI yet; the versioning rule is only enforced once they do
 * Integrators get generated clients (`functl`, the OpenTofu provider) and the `.proto` files; the documentation has to show how to call a method with plain HTTP and JSON, because the URL shape is not self-explanatory
 * The APIs cannot be registered where an OpenAPI document is required; an organisation that runs Fundament and has to account for the REST API standard can refer to this ADR
-* FUN-6 named gRPC-Gateway for REST translation; no such layer exists and FUN-6 is corrected to say so
+* FUN-6 named gRPC-Gateway for REST translation; no such layer exists, and FUN-6 now describes what Connect RPC does
