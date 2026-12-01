@@ -162,8 +162,9 @@ func TestApproveKeepsEditsMadeDuringReview(t *testing.T) {
 	assert.JSONEq(t, string(later), string(pendingDraft(t, env, pluginID)))
 }
 
-// Approving an older version line leaves the listing alone, draft included.
-func TestApprovingAnOlderVersionLeavesTheDraft(t *testing.T) {
+// Approving an older version line applies the reviewed draft, but leaves the
+// fields definition.yaml owns with the newest version.
+func TestApprovingAnOlderVersionAppliesTheDraft(t *testing.T) {
 	env := newTestEnv(t)
 	orgID := seedOrganization(t, env, "acme")
 	submitterID := seedUser(t, env, "dev")
@@ -173,11 +174,13 @@ func TestApprovingAnOlderVersionLeavesTheDraft(t *testing.T) {
 	approve(t, env, seedSubmission(t, env, newer, submitterID))
 
 	raw := seedDraft(t, env, pluginID, &pluginlisting.Draft{Description: "Reviewed with 1.0.1."})
-	older := seedVersionWithManifest(t, env, pluginID, "1.0.1", listingManifest("1.0.1", "Cert Manager"))
+	older := seedVersionWithManifest(t, env, pluginID, "1.0.1", listingManifest("1.0.1", "Old Name"))
 	submissionID := seedSubmission(t, env, older, submitterID)
 	freezeDraft(t, env, submissionID, raw)
 	approve(t, env, submissionID)
 
-	assert.NotEqual(t, "Reviewed with 1.0.1.", readListing(t, env, pluginID).description)
-	assert.NotNil(t, pendingDraft(t, env, pluginID))
+	listing := readListing(t, env, pluginID)
+	assert.Equal(t, "Reviewed with 1.0.1.", listing.description)
+	assert.Equal(t, "Cert Manager", listing.displayName)
+	assert.Nil(t, pendingDraft(t, env, pluginID))
 }

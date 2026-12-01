@@ -180,6 +180,11 @@ func decidePluginVersion(ctx *Context, d *pluginDecision) error {
 		return err
 	}
 
+	// Plugin row before version row, the order DeletePlugin locks them in.
+	if err := pluginlisting.Lock(bgCtx, tx, plug.id); err != nil {
+		return fmt.Errorf("failed to lock plugin %q: %w", d.plugin, err)
+	}
+
 	var updated int64
 	if d.status == dbconst.PluginDefinitionStatus_Approved {
 		updated, err = qtx.PluginVersionApprove(bgCtx, db.PluginVersionApproveParams{ID: ver.ID})

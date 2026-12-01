@@ -88,3 +88,14 @@ func TestIsNewest(t *testing.T) {
 		})
 	}
 }
+
+func TestFromDefinitionNormalizesTags(t *testing.T) {
+	def := &pluginruntime.PluginDefinition{}
+	def.Metadata.Name = "cert-manager"
+	def.Metadata.Tags = []string{"tls ", "tls", " security", " "}
+
+	fields := FromDefinition(def)
+
+	assert.Equal(t, []string{"tls", "security", ""}, fields.Tags)
+	require.Error(t, fields.Validate(), "a blank tag still fails validation")
+}

@@ -467,6 +467,9 @@ func createPlugin(ctx context.Context, pubClient registryv1connect.PublicationSe
 	}
 
 	listing := pluginlisting.FromDefinition(def)
+	if err := listing.Validate(); err != nil {
+		return "", fmt.Errorf("invalid plugin definition: %w", err)
+	}
 
 	resp, err := pubClient.CreatePlugin(ctx, registryv1.CreatePluginRequest_builder{
 		Name:             def.Metadata.Name,

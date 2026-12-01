@@ -213,3 +213,17 @@ FROM appstore.plugin_features
 WHERE plugin_id = ANY(sqlc.arg('plugin_ids')::uuid[])
   AND deleted IS NULL
 ORDER BY plugin_id ASC, position ASC, id ASC;
+
+-- name: PluginHasOpenDraftRound :one
+-- Whether an open round carries a frozen listing draft. Approving it changes
+-- the live listing, so an edit that matches the live listing now is still one.
+SELECT EXISTS (
+	SELECT 1
+	FROM appstore.submissions
+	JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
+	WHERE plugin_definitions.plugin_id = sqlc.arg('plugin_id')::uuid
+	  AND submissions.listing_draft IS NOT NULL
+	  AND submissions.closed IS NULL
+	  AND submissions.deleted IS NULL
+	  AND plugin_definitions.deleted IS NULL
+);
