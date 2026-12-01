@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	db "github.com/fundament-oss/fundament/marketplace-admin-api/pkg/db/gen"
 	adminv1 "github.com/fundament-oss/fundament/marketplace-admin-api/pkg/proto/gen/admin/v1"
 	marketplacev1 "github.com/fundament-oss/fundament/marketplace-api/pkg/proto/gen/marketplace/v1"
@@ -101,23 +102,37 @@ func (s *Server) GetPluginVersion(
 		manifestError = err.Error()
 	}
 
+	// What approval would copy onto the listing, so the reviewer sees the text
+	// before it goes live.
+	var definitionListing *adminv1.DefinitionListing
+	if fields, err := pluginlisting.FromManifest(row.Manifest); err == nil {
+		definitionListing = adminv1.DefinitionListing_builder{
+			DisplayName:      fields.DisplayName,
+			DescriptionShort: fields.DescriptionShort,
+			Tags:             fields.Tags,
+			RepositoryUrl:    fields.RepositoryURL,
+			License:          fields.License,
+		}.Build()
+	}
+
 	return adminv1.GetPluginVersionResponse_builder{
 		Version: adminv1.PluginVersion_builder{
-			Id:             row.ID.String(),
-			PluginId:       row.PluginID.String(),
-			Version:        row.PluginVersion,
-			Image:          row.Image,
-			DefinitionHash: row.Hash,
-			ReleaseNotes:   row.ReleaseNotes,
-			Status:         statusFromDB(row.Status),
-			Capabilities:   capabilities,
-			Permissions:    permissions,
-			Created:        timestamptzOrNil(row.Created),
-			Submitted:      timestamptzOrNil(row.Submitted),
-			Published:      timestamptzOrNil(row.Published),
-			ManifestError:  manifestError,
-			MenuIcons:      menuIconURIs(row.MenuIcons),
-			Manifest:       row.Manifest,
+			Id:                row.ID.String(),
+			PluginId:          row.PluginID.String(),
+			Version:           row.PluginVersion,
+			Image:             row.Image,
+			DefinitionHash:    row.Hash,
+			ReleaseNotes:      row.ReleaseNotes,
+			Status:            statusFromDB(row.Status),
+			Capabilities:      capabilities,
+			Permissions:       permissions,
+			Created:           timestamptzOrNil(row.Created),
+			Submitted:         timestamptzOrNil(row.Submitted),
+			Published:         timestamptzOrNil(row.Published),
+			ManifestError:     manifestError,
+			MenuIcons:         menuIconURIs(row.MenuIcons),
+			Manifest:          row.Manifest,
+			DefinitionListing: definitionListing,
 		}.Build(),
 	}.Build(), nil
 }

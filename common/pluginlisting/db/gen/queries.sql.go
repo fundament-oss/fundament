@@ -64,7 +64,10 @@ func (q *Queries) PluginCategoriesDelete(ctx context.Context, arg PluginCategori
 
 const pluginCategoryInsert = `-- name: PluginCategoryInsert :exec
 INSERT INTO appstore.categories_plugins (plugin_id, category_id)
-VALUES ($1::uuid, $2::uuid)
+SELECT $1::uuid, appstore.categories.id
+FROM appstore.categories
+WHERE appstore.categories.id = $2::uuid
+  AND appstore.categories.deleted IS NULL
 ON CONFLICT DO NOTHING
 `
 
@@ -73,6 +76,7 @@ type PluginCategoryInsertParams struct {
 	CategoryID uuid.UUID
 }
 
+// A category retired since the draft was saved is skipped.
 func (q *Queries) PluginCategoryInsert(ctx context.Context, arg PluginCategoryInsertParams) error {
 	_, err := q.db.Exec(ctx, pluginCategoryInsert, arg.PluginID, arg.CategoryID)
 	return err
@@ -339,8 +343,37 @@ func (q *Queries) PluginTagsDelete(ctx context.Context, arg PluginTagsDeletePara
 	return err
 }
 
+const submissionNewerDraftApplied = `-- name: SubmissionNewerDraftApplied :one
+SELECT EXISTS (
+	SELECT 1
+	FROM appstore.submissions
+	JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
+	WHERE plugin_definitions.plugin_id = $1::uuid
+	  AND submissions.submitted > $2::timestamptz
+	  AND submissions.listing_draft IS NOT NULL
+	  AND submissions.reviewed = plugin_definitions.published
+	  AND submissions.deleted IS NULL
+)
+`
+
+type SubmissionNewerDraftAppliedParams struct {
+	PluginID  uuid.UUID
+	Submitted pgtype.Timestamptz
+}
+
+// Whether a round of this plugin submitted after the given time has already
+// had its draft applied. That draft was frozen later, so it supersedes an
+// older round's. The approving round is the one decided in the transaction
+// that published its version, so reviewed equals published.
+func (q *Queries) SubmissionNewerDraftApplied(ctx context.Context, arg SubmissionNewerDraftAppliedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, submissionNewerDraftApplied, arg.PluginID, arg.Submitted)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const submissionOpenDraft = `-- name: SubmissionOpenDraft :one
-SELECT listing_draft
+SELECT submitted, listing_draft
 FROM appstore.submissions
 WHERE plugin_definition_id = $1::uuid
   AND closed IS NULL
@@ -351,12 +384,17 @@ type SubmissionOpenDraftParams struct {
 	PluginDefinitionID uuid.UUID
 }
 
+type SubmissionOpenDraftRow struct {
+	Submitted    pgtype.Timestamptz
+	ListingDraft []byte
+}
+
 // The approval runs before the round is closed, so the round is still open.
-func (q *Queries) SubmissionOpenDraft(ctx context.Context, arg SubmissionOpenDraftParams) ([]byte, error) {
+func (q *Queries) SubmissionOpenDraft(ctx context.Context, arg SubmissionOpenDraftParams) (SubmissionOpenDraftRow, error) {
 	row := q.db.QueryRow(ctx, submissionOpenDraft, arg.PluginDefinitionID)
-	var listing_draft []byte
-	err := row.Scan(&listing_draft)
-	return listing_draft, err
+	var i SubmissionOpenDraftRow
+	err := row.Scan(&i.Submitted, &i.ListingDraft)
+	return i, err
 }
 
 const tagGetByName = `-- name: TagGetByName :one

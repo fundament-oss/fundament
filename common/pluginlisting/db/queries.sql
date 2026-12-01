@@ -57,11 +57,27 @@ ON CONFLICT DO NOTHING;
 
 -- name: SubmissionOpenDraft :one
 -- The approval runs before the round is closed, so the round is still open.
-SELECT listing_draft
+SELECT submitted, listing_draft
 FROM appstore.submissions
 WHERE plugin_definition_id = sqlc.arg('plugin_definition_id')::uuid
   AND closed IS NULL
   AND deleted IS NULL;
+
+-- name: SubmissionNewerDraftApplied :one
+-- Whether a round of this plugin submitted after the given time has already
+-- had its draft applied. That draft was frozen later, so it supersedes an
+-- older round's. The approving round is the one decided in the transaction
+-- that published its version, so reviewed equals published.
+SELECT EXISTS (
+	SELECT 1
+	FROM appstore.submissions
+	JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
+	WHERE plugin_definitions.plugin_id = sqlc.arg('plugin_id')::uuid
+	  AND submissions.submitted > sqlc.arg('submitted')::timestamptz
+	  AND submissions.listing_draft IS NOT NULL
+	  AND submissions.reviewed = plugin_definitions.published
+	  AND submissions.deleted IS NULL
+);
 
 -- name: PluginApplyDraftContent :exec
 UPDATE appstore.plugins SET
@@ -87,8 +103,12 @@ DELETE FROM appstore.categories_plugins
 WHERE plugin_id = sqlc.arg('plugin_id')::uuid;
 
 -- name: PluginCategoryInsert :exec
+-- A category retired since the draft was saved is skipped.
 INSERT INTO appstore.categories_plugins (plugin_id, category_id)
-VALUES (sqlc.arg('plugin_id')::uuid, sqlc.arg('category_id')::uuid)
+SELECT sqlc.arg('plugin_id')::uuid, appstore.categories.id
+FROM appstore.categories
+WHERE appstore.categories.id = sqlc.arg('category_id')::uuid
+  AND appstore.categories.deleted IS NULL
 ON CONFLICT DO NOTHING;
 
 -- name: PluginFeaturesSoftDeleteNotIn :exec

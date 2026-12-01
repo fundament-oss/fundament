@@ -227,7 +227,20 @@ describe('AdminReviewService.getSubmission', () => {
               of({
                 plugin: { displayName: 'Cert Manager', description: '## Old', categoryIds: ['c1'] },
               }),
-            getPluginVersion: () => of({ version: { version: '1.0.0', menuIcons: [] } }),
+            getPluginVersion: () =>
+              of({
+                version: {
+                  version: '1.0.0',
+                  menuIcons: [],
+                  definitionListing: {
+                    displayName: 'Cert Manager',
+                    descriptionShort: 'Issues certificates.',
+                    tags: ['tls'],
+                    repositoryUrl: 'https://example.com/repo',
+                    license: 'Apache-2.0',
+                  },
+                },
+              }),
             listPublishers: () => of({ publishers: [] }),
             listCategories: () => of({ categories: [{ id: 'c1', name: 'Security' }] }),
             listReviewers: () => of({ reviewers: [] }),
@@ -246,6 +259,14 @@ describe('AdminReviewService.getSubmission', () => {
         categoriesChanged: false,
         authorName: 'Jetstack',
         features: [{ title: 'Issuers', body: 'Many.' }],
+      }),
+    );
+    expect(submission?.definitionListing).toEqual(
+      expect.objectContaining({
+        displayName: 'Cert Manager',
+        displayNameChanged: false,
+        descriptionShortChanged: true,
+        tagsChanged: true,
       }),
     );
   });

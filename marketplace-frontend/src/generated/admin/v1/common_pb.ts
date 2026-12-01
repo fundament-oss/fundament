@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file admin/v1/common.proto.
  */
 export const file_admin_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChVhZG1pbi92MS9jb21tb24ucHJvdG8SCGFkbWluLnYxIsQDCgpTdWJtaXNzaW9uEgoKAmlkGAogASgJEhEKCXBsdWdpbl9pZBgUIAEoCRIZChFwbHVnaW5fdmVyc2lvbl9pZBgeIAEoCRIXCg9vcmdhbml6YXRpb25faWQYKCABKAkSGQoRc3VibWl0dGVyX3VzZXJfaWQYMiABKAkSMAoGc3RhdHVzGDwgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxItCglzdWJtaXR0ZWQYRiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCHJldmlld2VkGFAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZXZpZXdlcl91c2VyX2lkGFogASgJEjMKEHJlamVjdGlvbl9yZWFzb24YZCABKA4yGS5hZG1pbi52MS5SZWplY3Rpb25SZWFzb24SEAoIZmVlZGJhY2sYbiABKAkSDAoEbG9nbxh4IAEoCRISCglsb2dvX2RhcmsYggEgASgJEjYKD2xpc3RpbmdfY2hhbmdlcxiMASABKAsyHC5tYXJrZXRwbGFjZS52MS5MaXN0aW5nRHJhZnQiuwIKBlBsdWdpbhIKCgJpZBgKIAEoCRIMCgRuYW1lGBQgASgJEhQKDGRpc3BsYXlfbmFtZRgeIAEoCRIZChFkZXNjcmlwdGlvbl9zaG9ydBgoIAEoCRITCgtkZXNjcmlwdGlvbhgyIAEoCRIXCg9vcmdhbml6YXRpb25faWQYPCABKAkSDQoFaW1hZ2UYRiABKAkSFAoMY2F0ZWdvcnlfaWRzGFAgAygJEgwKBHRhZ3MYWiADKAkSKwoHY3JlYXRlZBhkIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHdXBkYXRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoGbGFiZWxzGHggAygOMhsubWFya2V0cGxhY2UudjEuUGx1Z2luTGFiZWwiyQMKDVBsdWdpblZlcnNpb24SCgoCaWQYCiABKAkSEQoJcGx1Z2luX2lkGBQgASgJEg8KB3ZlcnNpb24YHiABKAkSDQoFaW1hZ2UYKCABKAkSFwoPZGVmaW5pdGlvbl9oYXNoGDIgASgJEhUKDXJlbGVhc2Vfbm90ZXMYPCABKAkSMAoGc3RhdHVzGEYgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxIUCgxjYXBhYmlsaXRpZXMYUCADKAkSNQoLcGVybWlzc2lvbnMYWiADKAsyIC5tYXJrZXRwbGFjZS52MS5QbHVnaW5QZXJtaXNzaW9uEisKB2NyZWF0ZWQYZCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXN1Ym1pdHRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcHVibGlzaGVkGHggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg5tYW5pZmVzdF9lcnJvchiCASABKAkSEwoKbWVudV9pY29ucxiMASADKAkSEQoIbWFuaWZlc3QYlgEgASgMIiQKCFJldmlld2VyEgoKAmlkGAogASgJEgwKBG5hbWUYFCABKAki8AEKDUltYWdlQW5hbHlzaXMSGQoRcGx1Z2luX3ZlcnNpb25faWQYCiABKAkSLQoGc3RhdHVzGBQgASgOMh0uYWRtaW4udjEuSW1hZ2VBbmFseXNpc1N0YXR1cxITCgtzdGF0dXNfaW5mbxgeIAEoCRIsCghhbmFseXplZBgoIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMaW1hZ2VfZGlnZXN0GDIgASgJEhAKCHBsYXRmb3JtGDwgASgJEhEKCXBsYXRmb3JtcxhGIAMoCRIXCg9maWxlc190cnVuY2F0ZWQYUCABKAgiUwoNQ2hhbmdlU3VtbWFyeRIRCgl1bmNoYW5nZWQYCiABKAUSDQoFYWRkZWQYFCABKAUSDwoHcmVtb3ZlZBgeIAEoBRIPCgdjaGFuZ2VkGCggASgFIpMBCgxJbWFnZVBhY2thZ2USDAoEbmFtZRgKIAEoCRIPCgd2ZXJzaW9uGBQgASgJEgwKBHR5cGUYHiABKAkSDAoEcHVybBgoIAEoCRIQCghsaWNlbnNlcxgyIAMoCRIgCgZjaGFuZ2UYPCABKA4yEC5hZG1pbi52MS5DaGFuZ2USFAoMYmFzZV92ZXJzaW9uGEYgASgJImUKCUltYWdlRmlsZRIMCgRwYXRoGAogASgJEgwKBHNpemUYFCABKAMSDAoEbW9kZRgeIAEoDRIMCgRsaW5rGCggASgJEiAKBmNoYW5nZRgyIAEoDjIQLmFkbWluLnYxLkNoYW5nZSqMAgoPUmVqZWN0aW9uUmVhc29uEiAKHFJFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIoCiRSRUpFQ1RJT05fUkVBU09OX0lOQ09NUExFVEVfTUVUQURBVEEQARIeChpSRUpFQ1RJT05fUkVBU09OX0RVUExJQ0FURRACEiYKIlJFSkVDVElPTl9SRUFTT05fU0VDVVJJVFlfQ09OQ0VSTlMQAxImCiJSRUpFQ1RJT05fUkVBU09OX05BTUlOR19HVUlERUxJTkVTEAQSIQodUkVKRUNUSU9OX1JFQVNPTl9PVVRfT0ZfU0NPUEUQBRIaChZSRUpFQ1RJT05fUkVBU09OX09USEVSEAYq7QEKE0ltYWdlQW5hbHlzaXNTdGF0dXMSJQohSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1BFTkRJTkcQARIhCh1JTUFHRV9BTkFMWVNJU19TVEFUVVNfUlVOTklORxACEiIKHklNQUdFX0FOQUxZU0lTX1NUQVRVU19SRVRSWUlORxADEiMKH0lNQUdFX0FOQUxZU0lTX1NUQVRVU19DT01QTEVURUQQBBIgChxJTUFHRV9BTkFMWVNJU19TVEFUVVNfRkFJTEVEEAUqcAoGQ2hhbmdlEhYKEkNIQU5HRV9VTlNQRUNJRklFRBAAEhQKEENIQU5HRV9VTkNIQU5HRUQQARIQCgxDSEFOR0VfQURERUQQAhISCg5DSEFOR0VfUkVNT1ZFRBADEhIKDkNIQU5HRV9DSEFOR0VEEARCY1pXZ2l0aHViLmNvbS9mdW5kYW1lbnQtb3NzL2Z1bmRhbWVudC9tYXJrZXRwbGFjZS1hZG1pbi1hcGkvcGtnL3Byb3RvL2dlbi9hZG1pbi92MTthZG1pbnYxkgMHCALSPgIQA2IIZWRpdGlvbnNw6Ac", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
+  fileDesc("ChVhZG1pbi92MS9jb21tb24ucHJvdG8SCGFkbWluLnYxIsQDCgpTdWJtaXNzaW9uEgoKAmlkGAogASgJEhEKCXBsdWdpbl9pZBgUIAEoCRIZChFwbHVnaW5fdmVyc2lvbl9pZBgeIAEoCRIXCg9vcmdhbml6YXRpb25faWQYKCABKAkSGQoRc3VibWl0dGVyX3VzZXJfaWQYMiABKAkSMAoGc3RhdHVzGDwgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxItCglzdWJtaXR0ZWQYRiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCHJldmlld2VkGFAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZXZpZXdlcl91c2VyX2lkGFogASgJEjMKEHJlamVjdGlvbl9yZWFzb24YZCABKA4yGS5hZG1pbi52MS5SZWplY3Rpb25SZWFzb24SEAoIZmVlZGJhY2sYbiABKAkSDAoEbG9nbxh4IAEoCRISCglsb2dvX2RhcmsYggEgASgJEjYKD2xpc3RpbmdfY2hhbmdlcxiMASABKAsyHC5tYXJrZXRwbGFjZS52MS5MaXN0aW5nRHJhZnQiuwIKBlBsdWdpbhIKCgJpZBgKIAEoCRIMCgRuYW1lGBQgASgJEhQKDGRpc3BsYXlfbmFtZRgeIAEoCRIZChFkZXNjcmlwdGlvbl9zaG9ydBgoIAEoCRITCgtkZXNjcmlwdGlvbhgyIAEoCRIXCg9vcmdhbml6YXRpb25faWQYPCABKAkSDQoFaW1hZ2UYRiABKAkSFAoMY2F0ZWdvcnlfaWRzGFAgAygJEgwKBHRhZ3MYWiADKAkSKwoHY3JlYXRlZBhkIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHdXBkYXRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoGbGFiZWxzGHggAygOMhsubWFya2V0cGxhY2UudjEuUGx1Z2luTGFiZWwigwQKDVBsdWdpblZlcnNpb24SCgoCaWQYCiABKAkSEQoJcGx1Z2luX2lkGBQgASgJEg8KB3ZlcnNpb24YHiABKAkSDQoFaW1hZ2UYKCABKAkSFwoPZGVmaW5pdGlvbl9oYXNoGDIgASgJEhUKDXJlbGVhc2Vfbm90ZXMYPCABKAkSMAoGc3RhdHVzGEYgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxIUCgxjYXBhYmlsaXRpZXMYUCADKAkSNQoLcGVybWlzc2lvbnMYWiADKAsyIC5tYXJrZXRwbGFjZS52MS5QbHVnaW5QZXJtaXNzaW9uEisKB2NyZWF0ZWQYZCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXN1Ym1pdHRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcHVibGlzaGVkGHggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg5tYW5pZmVzdF9lcnJvchiCASABKAkSEwoKbWVudV9pY29ucxiMASADKAkSEQoIbWFuaWZlc3QYlgEgASgMEjgKEmRlZmluaXRpb25fbGlzdGluZxigASABKAsyGy5hZG1pbi52MS5EZWZpbml0aW9uTGlzdGluZyJ7ChFEZWZpbml0aW9uTGlzdGluZxIUCgxkaXNwbGF5X25hbWUYCiABKAkSGQoRZGVzY3JpcHRpb25fc2hvcnQYFCABKAkSDAoEdGFncxgeIAMoCRIWCg5yZXBvc2l0b3J5X3VybBgoIAEoCRIPCgdsaWNlbnNlGDIgASgJIiQKCFJldmlld2VyEgoKAmlkGAogASgJEgwKBG5hbWUYFCABKAki8AEKDUltYWdlQW5hbHlzaXMSGQoRcGx1Z2luX3ZlcnNpb25faWQYCiABKAkSLQoGc3RhdHVzGBQgASgOMh0uYWRtaW4udjEuSW1hZ2VBbmFseXNpc1N0YXR1cxITCgtzdGF0dXNfaW5mbxgeIAEoCRIsCghhbmFseXplZBgoIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMaW1hZ2VfZGlnZXN0GDIgASgJEhAKCHBsYXRmb3JtGDwgASgJEhEKCXBsYXRmb3JtcxhGIAMoCRIXCg9maWxlc190cnVuY2F0ZWQYUCABKAgiUwoNQ2hhbmdlU3VtbWFyeRIRCgl1bmNoYW5nZWQYCiABKAUSDQoFYWRkZWQYFCABKAUSDwoHcmVtb3ZlZBgeIAEoBRIPCgdjaGFuZ2VkGCggASgFIpMBCgxJbWFnZVBhY2thZ2USDAoEbmFtZRgKIAEoCRIPCgd2ZXJzaW9uGBQgASgJEgwKBHR5cGUYHiABKAkSDAoEcHVybBgoIAEoCRIQCghsaWNlbnNlcxgyIAMoCRIgCgZjaGFuZ2UYPCABKA4yEC5hZG1pbi52MS5DaGFuZ2USFAoMYmFzZV92ZXJzaW9uGEYgASgJImUKCUltYWdlRmlsZRIMCgRwYXRoGAogASgJEgwKBHNpemUYFCABKAMSDAoEbW9kZRgeIAEoDRIMCgRsaW5rGCggASgJEiAKBmNoYW5nZRgyIAEoDjIQLmFkbWluLnYxLkNoYW5nZSqMAgoPUmVqZWN0aW9uUmVhc29uEiAKHFJFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIoCiRSRUpFQ1RJT05fUkVBU09OX0lOQ09NUExFVEVfTUVUQURBVEEQARIeChpSRUpFQ1RJT05fUkVBU09OX0RVUExJQ0FURRACEiYKIlJFSkVDVElPTl9SRUFTT05fU0VDVVJJVFlfQ09OQ0VSTlMQAxImCiJSRUpFQ1RJT05fUkVBU09OX05BTUlOR19HVUlERUxJTkVTEAQSIQodUkVKRUNUSU9OX1JFQVNPTl9PVVRfT0ZfU0NPUEUQBRIaChZSRUpFQ1RJT05fUkVBU09OX09USEVSEAYq7QEKE0ltYWdlQW5hbHlzaXNTdGF0dXMSJQohSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1BFTkRJTkcQARIhCh1JTUFHRV9BTkFMWVNJU19TVEFUVVNfUlVOTklORxACEiIKHklNQUdFX0FOQUxZU0lTX1NUQVRVU19SRVRSWUlORxADEiMKH0lNQUdFX0FOQUxZU0lTX1NUQVRVU19DT01QTEVURUQQBBIgChxJTUFHRV9BTkFMWVNJU19TVEFUVVNfRkFJTEVEEAUqcAoGQ2hhbmdlEhYKEkNIQU5HRV9VTlNQRUNJRklFRBAAEhQKEENIQU5HRV9VTkNIQU5HRUQQARIQCgxDSEFOR0VfQURERUQQAhISCg5DSEFOR0VfUkVNT1ZFRBADEhIKDkNIQU5HRV9DSEFOR0VEEARCY1pXZ2l0aHViLmNvbS9mdW5kYW1lbnQtb3NzL2Z1bmRhbWVudC9tYXJrZXRwbGFjZS1hZG1pbi1hcGkvcGtnL3Byb3RvL2dlbi9hZG1pbi92MTthZG1pbnYxkgMHCALSPgIQA2IIZWRpdGlvbnNw6Ac", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
 
 /**
  * A plugin version awaiting or having gone through review. Identity, decision
@@ -307,6 +307,15 @@ export type PluginVersion = Message<"admin.v1.PluginVersion"> & {
    * @generated from field: bytes manifest = 150;
    */
   manifest: Uint8Array;
+
+  /**
+   * The listing fields approving copies from this definition.yaml, when the
+   * version is the newest published one. Absent when the manifest failed to
+   * parse.
+   *
+   * @generated from field: admin.v1.DefinitionListing definition_listing = 160;
+   */
+  definitionListing?: DefinitionListing | undefined;
 };
 
 /**
@@ -315,6 +324,45 @@ export type PluginVersion = Message<"admin.v1.PluginVersion"> & {
  */
 export const PluginVersionSchema: GenMessage<PluginVersion> = /*@__PURE__*/
   messageDesc(file_admin_v1_common, 2);
+
+/**
+ * The listing fields a plugin's definition.yaml owns.
+ *
+ * @generated from message admin.v1.DefinitionListing
+ */
+export type DefinitionListing = Message<"admin.v1.DefinitionListing"> & {
+  /**
+   * @generated from field: string display_name = 10;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string description_short = 20;
+   */
+  descriptionShort: string;
+
+  /**
+   * @generated from field: repeated string tags = 30;
+   */
+  tags: string[];
+
+  /**
+   * @generated from field: string repository_url = 40;
+   */
+  repositoryUrl: string;
+
+  /**
+   * @generated from field: string license = 50;
+   */
+  license: string;
+};
+
+/**
+ * Describes the message admin.v1.DefinitionListing.
+ * Use `create(DefinitionListingSchema)` to create a new message.
+ */
+export const DefinitionListingSchema: GenMessage<DefinitionListing> = /*@__PURE__*/
+  messageDesc(file_admin_v1_common, 3);
 
 /**
  * A Fundament staff member who decided a submission (dcim.users). Name only:
@@ -339,7 +387,7 @@ export type Reviewer = Message<"admin.v1.Reviewer"> & {
  * Use `create(ReviewerSchema)` to create a new message.
  */
 export const ReviewerSchema: GenMessage<Reviewer> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 3);
+  messageDesc(file_admin_v1_common, 4);
 
 /**
  * One version's image analysis, without its lists.
@@ -400,7 +448,7 @@ export type ImageAnalysis = Message<"admin.v1.ImageAnalysis"> & {
  * Use `create(ImageAnalysisSchema)` to create a new message.
  */
 export const ImageAnalysisSchema: GenMessage<ImageAnalysis> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 4);
+  messageDesc(file_admin_v1_common, 5);
 
 /**
  * @generated from message admin.v1.ChangeSummary
@@ -432,7 +480,7 @@ export type ChangeSummary = Message<"admin.v1.ChangeSummary"> & {
  * Use `create(ChangeSummarySchema)` to create a new message.
  */
 export const ChangeSummarySchema: GenMessage<ChangeSummary> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 5);
+  messageDesc(file_admin_v1_common, 6);
 
 /**
  * @generated from message admin.v1.ImagePackage
@@ -485,7 +533,7 @@ export type ImagePackage = Message<"admin.v1.ImagePackage"> & {
  * Use `create(ImagePackageSchema)` to create a new message.
  */
 export const ImagePackageSchema: GenMessage<ImagePackage> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 6);
+  messageDesc(file_admin_v1_common, 7);
 
 /**
  * @generated from message admin.v1.ImageFile
@@ -526,7 +574,7 @@ export type ImageFile = Message<"admin.v1.ImageFile"> & {
  * Use `create(ImageFileSchema)` to create a new message.
  */
 export const ImageFileSchema: GenMessage<ImageFile> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 7);
+  messageDesc(file_admin_v1_common, 8);
 
 /**
  * Fixed set offered in the reject dialog. Backoffice reporting only: the

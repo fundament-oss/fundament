@@ -304,6 +304,80 @@
     </div>
   </nldd-card>
 
+  @if (submission.definitionListing; as fromDefinition) {
+    <!-- The listing fields approving copies from this version's definition.yaml -->
+    <nldd-card class="mb-6 block" data-testid="definition-listing">
+      <div class="p-6">
+        <h2 class="mb-1 text-lg font-semibold">Listing from definition.yaml</h2>
+        <p class="mb-6 max-w-3xl text-gray-600 dark:text-gray-300">
+          Approving copies these fields onto the listing when this is the newest published version.
+          Fields marked changed differ from the live listing.
+        </p>
+        <dl class="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+          <div>
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Display name
+              @if (fromDefinition.displayNameChanged) {
+                <span class="ml-2 font-normal tracking-normal normal-case">(changed)</span>
+              }
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ fromDefinition.displayName }}
+            </dd>
+          </div>
+          <div>
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Short description
+              @if (fromDefinition.descriptionShortChanged) {
+                <span class="ml-2 font-normal tracking-normal normal-case">(changed)</span>
+              }
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ fromDefinition.descriptionShort || 'None' }}
+            </dd>
+          </div>
+          <div>
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Tags
+              @if (fromDefinition.tagsChanged) {
+                <span class="ml-2 font-normal tracking-normal normal-case">(changed)</span>
+              }
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ fromDefinition.tags.length ? fromDefinition.tags.join(', ') : 'None' }}
+            </dd>
+          </div>
+          <div>
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              License
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ fromDefinition.license || 'None' }}
+            </dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Repository
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ fromDefinition.repositoryUrl || 'None' }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </nldd-card>
+  }
+
   @if (submission.listingChanges; as changes) {
     <!-- The listing edits submitted with this round -->
     <nldd-card class="mb-6 block" data-testid="listing-changes">

@@ -10,7 +10,11 @@ import {
   fromProtoRejectionReason,
   toProtoRejectionReason,
 } from '../status/submission-status';
-import { type Submission, type Plugin as ReviewPlugin } from '../../generated/admin/v1/common_pb';
+import {
+  type DefinitionListing as DefinitionListingMessage,
+  type Submission,
+  type Plugin as ReviewPlugin,
+} from '../../generated/admin/v1/common_pb';
 import {
   type ImageAnalysisPage,
   type ImageAnalysisQuery,
@@ -69,6 +73,21 @@ export interface PluginSubmission {
   // The listing edits submitted with this round, which approving applies.
   // description and categories above already show them.
   listingChanges?: ListingChanges;
+  // The listing fields approving copies from this version's definition.yaml.
+  // Detail page only; absent when the manifest failed to parse.
+  definitionListing?: DefinitionListing;
+}
+
+export interface DefinitionListing {
+  displayName: string;
+  descriptionShort: string;
+  tags: string[];
+  repositoryUrl: string;
+  license: string;
+  // Against the live listing; license and repository URL are not compared.
+  displayNameChanged: boolean;
+  descriptionShortChanged: boolean;
+  tagsChanged: boolean;
 }
 
 export interface ListingChanges {
@@ -196,6 +215,27 @@ export default class AdminReviewService {
       image: version.version?.image ?? '',
       definitionHash: version.version?.definitionHash ?? '',
       manifest: manifestDecoder.decode(version.version?.manifest),
+      definitionListing: AdminReviewService.toDefinitionListing(
+        version.version?.definitionListing,
+        plugin.plugin,
+      ),
+    };
+  }
+
+  private static toDefinitionListing(
+    listing: DefinitionListingMessage | undefined,
+    plugin: ReviewPlugin | undefined,
+  ): DefinitionListing | undefined {
+    if (!listing) return undefined;
+    return {
+      displayName: listing.displayName,
+      descriptionShort: listing.descriptionShort,
+      tags: [...listing.tags],
+      repositoryUrl: listing.repositoryUrl,
+      license: listing.license,
+      displayNameChanged: listing.displayName !== (plugin?.displayName ?? ''),
+      descriptionShortChanged: listing.descriptionShort !== (plugin?.descriptionShort ?? ''),
+      tagsChanged: [...listing.tags].sort().join() !== [...(plugin?.tags ?? [])].sort().join(),
     };
   }
 

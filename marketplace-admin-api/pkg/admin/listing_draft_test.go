@@ -184,3 +184,27 @@ func TestApprovingAnOlderVersionAppliesTheDraft(t *testing.T) {
 	assert.Equal(t, "Cert Manager", listing.displayName)
 	assert.Nil(t, pendingDraft(t, env, pluginID))
 }
+
+// With two rounds open, the later one froze the newer draft. Approving the
+// earlier round afterwards must not roll the listing back to its draft.
+func TestApprovingAnEarlierRoundAfterALaterOneKeepsTheLaterDraft(t *testing.T) {
+	env := newTestEnv(t)
+	orgID := seedOrganization(t, env, "acme")
+	submitterID := seedUser(t, env, "dev")
+	pluginID := seedPlugin(t, env, orgID, "cert-manager")
+
+	first := seedDraft(t, env, pluginID, &pluginlisting.Draft{Description: "First."})
+	earlier := seedVersionWithManifest(t, env, pluginID, "1.0.0", listingManifest("1.0.0", "Cert Manager"))
+	earlierRound := seedSubmission(t, env, earlier, submitterID)
+	freezeDraft(t, env, earlierRound, first)
+
+	second := seedDraft(t, env, pluginID, &pluginlisting.Draft{Description: "Second."})
+	later := seedVersionWithManifest(t, env, pluginID, "1.1.0", listingManifest("1.1.0", "Cert Manager"))
+	laterRound := seedSubmission(t, env, later, submitterID)
+	freezeDraft(t, env, laterRound, second)
+
+	approve(t, env, laterRound)
+	approve(t, env, earlierRound)
+
+	assert.Equal(t, "Second.", readListing(t, env, pluginID).description)
+}

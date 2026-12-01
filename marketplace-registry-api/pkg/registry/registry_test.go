@@ -469,9 +469,10 @@ func TestUpdatePluginDropsADocumentationLinkTheRequestOmits(t *testing.T) {
 	assert.Equal(t, keptID, after.GetDocumentationLinks()[0].GetId())
 }
 
-// An id must name one of the listing's live links, so one from somewhere else
-// is refused and nothing is stored.
-func TestUpdatePluginRejectsAnUnknownDocumentationLinkID(t *testing.T) {
+// An id that names none of the listing's live links (one removed by an
+// approval since the editor loaded it, or from somewhere else) becomes a new
+// link rather than failing the save.
+func TestUpdatePluginTreatsAnUnknownDocumentationLinkIDAsNew(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 
@@ -482,18 +483,16 @@ func TestUpdatePluginRejectsAnUnknownDocumentationLinkID(t *testing.T) {
 	}.Build())
 	require.Len(t, created.GetDocumentationLinks(), 1)
 
-	_, err := client.UpdatePlugin(context.Background(), updateLinksRequest(plugin.GetId(),
-		marketplacev1.DocumentationLink_builder{
-			Id: uuid.NewString(), Title: "Guides", UrlName: "Elsewhere", Url: "https://example.com/other",
-		}.Build()))
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
-
-	resp, err := client.GetPlugin(context.Background(), registryv1.GetPluginRequest_builder{
-		PluginId: plugin.GetId(),
+	unknownID := uuid.NewString()
+	after := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
+		Id: unknownID, Title: "Guides", UrlName: "Elsewhere", Url: "https://example.com/other",
 	}.Build())
-	require.NoError(t, err)
-	assert.Len(t, resp.GetPlugin().GetDocumentationLinks(), 1, "a rejected update must not have dropped the existing link")
+
+	require.Len(t, after.GetDocumentationLinks(), 1)
+	link := after.GetDocumentationLinks()[0]
+	assert.Equal(t, "Elsewhere", link.GetUrlName())
+	assert.NotEqual(t, unknownID, link.GetId())
+	assert.NotEqual(t, created.GetDocumentationLinks()[0].GetId(), link.GetId())
 }
 
 // A feature block carries an id for the same reason a documentation link does,
@@ -523,7 +522,7 @@ func TestUpdatePluginKeepsTheIDOfAFeatureBlockHandedBack(t *testing.T) {
 	assert.Equal(t, "Hourly.", after.GetFeatures()[0].GetBody(), "the row is edited in place")
 }
 
-func TestUpdatePluginRejectsAnUnknownFeatureBlockID(t *testing.T) {
+func TestUpdatePluginTreatsAnUnknownFeatureBlockIDAsNew(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 
@@ -533,16 +532,14 @@ func TestUpdatePluginRejectsAnUnknownFeatureBlockID(t *testing.T) {
 		marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build())
 	require.Len(t, created.GetFeatures(), 1)
 
-	_, err := client.UpdatePlugin(context.Background(), updateFeaturesRequest(plugin.GetId(),
-		marketplacev1.FeatureBlock_builder{Id: uuid.NewString(), Title: "Backups", Body: "Nightly."}.Build()))
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+	unknownID := uuid.NewString()
+	after := updateFeatures(t, env, client, plugin,
+		marketplacev1.FeatureBlock_builder{Id: unknownID, Title: "Backups", Body: "Hourly."}.Build())
 
-	resp, err := client.GetPlugin(context.Background(), registryv1.GetPluginRequest_builder{
-		PluginId: plugin.GetId(),
-	}.Build())
-	require.NoError(t, err)
-	assert.Len(t, resp.GetPlugin().GetFeatures(), 1, "a rejected update must not have dropped the existing block")
+	require.Len(t, after.GetFeatures(), 1)
+	assert.Equal(t, "Hourly.", after.GetFeatures()[0].GetBody())
+	assert.NotEqual(t, unknownID, after.GetFeatures()[0].GetId())
+	assert.NotEqual(t, created.GetFeatures()[0].GetId(), after.GetFeatures()[0].GetId())
 }
 
 // Both entries would land on the same row, and the caller would read back fewer

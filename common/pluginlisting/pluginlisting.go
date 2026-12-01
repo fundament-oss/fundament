@@ -89,10 +89,8 @@ func (f *Fields) Validate() error {
 	if n := utf8.RuneCountInString(f.License); n > MaxLicense {
 		return fmt.Errorf("metadata.license is %d characters, the maximum is %d", n, MaxLicense)
 	}
-	if f.RepositoryURL != "" {
-		if u, err := url.Parse(f.RepositoryURL); err != nil || !u.IsAbs() {
-			return fmt.Errorf("metadata.urls.repository %q is not an absolute URL", f.RepositoryURL)
-		}
+	if f.RepositoryURL != "" && !isWebURL(f.RepositoryURL) {
+		return fmt.Errorf("metadata.urls.repository %q is not an http or https URL", f.RepositoryURL)
 	}
 	if len(f.Tags) > MaxTags {
 		return fmt.Errorf("metadata.tags has %d entries, the maximum is %d", len(f.Tags), MaxTags)
@@ -103,6 +101,19 @@ func (f *Fields) Validate() error {
 		}
 	}
 	return nil
+}
+
+// isWebURL reports whether value is an absolute http(s) URL with a host. The
+// listing renders it as a link, so other schemes are refused.
+func isWebURL(value string) bool {
+	if strings.ContainsAny(value, " \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(value)
+	if err != nil {
+		return false
+	}
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // IsNewest reports whether version sorts at or above every one of others by
