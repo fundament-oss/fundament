@@ -18,7 +18,7 @@ import (
 // storedDraft is the listing_draft UpdatePlugin stores: the edited fields, or
 // nil when they leave the live listing as it is. While an open round carries a
 // draft the live listing is about to change, so the edit is always kept.
-func (s *Server) storedDraft(ctx context.Context, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) ([]byte, error) {
+func (s *Server) storedDraft(ctx context.Context, q *db.Queries, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) ([]byte, error) {
 	draft, err := s.draftFromRequest(ctx, req, live)
 	if err != nil {
 		return nil, err
@@ -28,7 +28,7 @@ func (s *Server) storedDraft(ctx context.Context, req *registryv1.UpdatePluginRe
 		return nil, err
 	}
 	if draft.Equal(current) {
-		inReview, err := s.queries.PluginHasOpenDraftRound(ctx, db.PluginHasOpenDraftRoundParams{PluginID: uuid.MustParse(live.GetId())})
+		inReview, err := q.PluginHasOpenDraftRound(ctx, db.PluginHasOpenDraftRoundParams{PluginID: uuid.MustParse(live.GetId())})
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("checking open review rounds: %w", err))
 		}
@@ -44,8 +44,8 @@ func (s *Server) storedDraft(ctx context.Context, req *registryv1.UpdatePluginRe
 }
 
 // draftFromRequest checks the request against the live listing, since the draft
-// is applied long after this call: ids must name live rows and categories must
-// exist.
+// is applied long after this call: categories must exist, and row ids are
+// matched against the live rows.
 func (s *Server) draftFromRequest(ctx context.Context, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) (*pluginlisting.Draft, error) {
 	logo, err := uploadedLogo("logo", req.GetLogo())
 	if err != nil {
@@ -134,8 +134,10 @@ func draftLinks(requested, live []*marketplacev1.DocumentationLink) ([]pluginlis
 }
 
 // draftRowIDs is the id of each requested row, uuid.Nil for a new one. An id
-// must name a live row of this listing, and at most once: two entries claiming
-// one row would collapse into it.
+// that no longer names a live row of this listing (removed by an approval
+// since the editor loaded it) becomes a new row, as it does on approval. A
+// live id may appear at most once: two entries claiming one row would collapse
+// into it.
 func draftRowIDs[T interface{ GetId() string }](requested, live []T, kind string) ([]uuid.UUID, error) {
 	liveIDs := make(map[string]bool, len(live))
 	for _, row := range live {
@@ -149,7 +151,8 @@ func draftRowIDs[T interface{ GetId() string }](requested, live []T, kind string
 			continue
 		}
 		if !liveIDs[row.GetId()] {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown %s %s", kind, row.GetId()))
+			ids = append(ids, uuid.Nil)
+			continue
 		}
 		id := uuid.MustParse(row.GetId())
 		if slices.Contains(ids, id) {

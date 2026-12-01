@@ -99,3 +99,14 @@ func TestFromDefinitionNormalizesTags(t *testing.T) {
 	assert.Equal(t, []string{"tls", "security", ""}, fields.Tags)
 	require.Error(t, fields.Validate(), "a blank tag still fails validation")
 }
+
+func TestValidateRepositoryURL(t *testing.T) {
+	for _, value := range []string{"https://github.com/example/repo", "http://example.com"} {
+		f := Fields{RepositoryURL: value}
+		require.NoError(t, f.Validate(), value)
+	}
+	for _, value := range []string{"javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://", "https://x/a b"} {
+		f := Fields{RepositoryURL: value}
+		require.ErrorContains(t, f.Validate(), "urls.repository", value)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/fundament-oss/fundament/common/authz"
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	"github.com/fundament-oss/fundament/common/rollback"
 	marketplacev1 "github.com/fundament-oss/fundament/marketplace-api/pkg/proto/gen/marketplace/v1"
 	db "github.com/fundament-oss/fundament/marketplace-registry-api/pkg/db/gen"
@@ -42,7 +43,14 @@ func (s *Server) ListPlugins(
 
 	plugins := make([]*registryv1.Plugin, 0, len(rows))
 	for i := range rows {
-		plugin, err := pluginFromRow(pluginRowFromList(&rows[i]), children)
+		row := pluginRowFromList(&rows[i])
+		// One unreadable draft must not blank the whole list: that listing is
+		// served without its pending edits.
+		if _, err := pluginlisting.ParseDraft(row.ListingDraft); err != nil {
+			s.logger.ErrorContext(ctx, "unreadable listing draft", "plugin_id", row.ID, "error", err)
+			row.ListingDraft = nil
+		}
+		plugin, err := pluginFromRow(row, children)
 		if err != nil {
 			return nil, err
 		}
@@ -158,17 +166,31 @@ func (s *Server) UpdatePlugin(
 		return nil, err
 	}
 
-	draft, err := s.storedDraft(ctx, req, live)
-	if err != nil {
-		return nil, err
-	}
-
 	tx, err := s.db.Pool.Begin(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("begin transaction: %w", err))
 	}
 	defer rollback.Rollback(ctx, tx, s.logger)
 	qtx := s.queries.WithTx(tx)
+
+	// Locked before the draft is decided, so a concurrent submit or approval
+	// cannot change the live listing or open a round in between.
+	if err := pluginlisting.Lock(ctx, tx, pluginID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("plugin not found"))
+		}
+		return nil, s.writeError(ctx, err, "locking plugin")
+	}
+	// Re-read now that the lock is held: an approval may have committed since.
+	live, err = s.loadPlugin(ctx, pluginID)
+	if err != nil {
+		return nil, err
+	}
+
+	draft, err := s.storedDraft(ctx, qtx, req, live)
+	if err != nil {
+		return nil, err
+	}
 
 	updated, err := qtx.PluginUpdate(ctx, db.PluginUpdateParams{
 		ID:           pluginID,
