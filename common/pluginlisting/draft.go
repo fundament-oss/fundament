@@ -1,6 +1,7 @@
 package pluginlisting
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -42,13 +43,19 @@ type Link struct {
 	URL     string    `json:"url"`
 }
 
+// SortCategoryIDs puts ids in a fixed order: categories are a set, and a stored
+// draft must not differ from the live listing by order alone.
+func SortCategoryIDs(ids []uuid.UUID) {
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+}
+
 // Equal reports whether two drafts would leave the listing the same.
 func (d *Draft) Equal(other *Draft) bool {
 	if d == nil || other == nil {
 		return d == other
 	}
 	return d.Description == other.Description &&
-		slices.Equal(d.CategoryIDs, other.CategoryIDs) &&
+		sameCategories(d.CategoryIDs, other.CategoryIDs) &&
 		d.Image == other.Image &&
 		d.AuthorName == other.AuthorName &&
 		d.AuthorURL == other.AuthorURL &&
@@ -56,6 +63,13 @@ func (d *Draft) Equal(other *Draft) bool {
 		d.LogoDark == other.LogoDark &&
 		slices.Equal(d.Features, other.Features) &&
 		slices.Equal(d.DocumentationLinks, other.DocumentationLinks)
+}
+
+func sameCategories(a, b []uuid.UUID) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	SortCategoryIDs(a)
+	SortCategoryIDs(b)
+	return slices.Equal(a, b)
 }
 
 // ParseDraft decodes a stored draft; nil or empty input means none.

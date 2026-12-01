@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -46,8 +47,25 @@ func FromDefinition(def *pluginruntime.PluginDefinition) Fields {
 		DescriptionShort: def.Metadata.Description,
 		RepositoryURL:    def.Metadata.URLs.Repository,
 		License:          def.Metadata.License,
-		Tags:             def.Metadata.Tags,
+		Tags:             normalizeTags(def.Metadata.Tags),
 	}
+}
+
+// normalizeTags trims each tag and drops repeats, so "tls " and "tls" do not
+// become two entries in the shared vocabulary. A blank tag stays for Validate.
+func normalizeTags(tags []string) []string {
+	if tags == nil {
+		return nil
+	}
+	out := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		if tag != "" && slices.Contains(out, tag) {
+			continue
+		}
+		out = append(out, tag)
+	}
+	return out
 }
 
 // FromManifest parses manifest and returns its listing fields.

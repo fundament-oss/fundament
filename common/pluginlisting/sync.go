@@ -14,10 +14,21 @@ import (
 // ErrInvalidDefinition marks a manifest whose listing fields cannot be synced.
 var ErrInvalidDefinition = errors.New("invalid plugin definition")
 
-// Sync updates the listing of a just-approved version, unless a newer version
-// is already published: it copies the fields definition.yaml owns from the
-// version's manifest, and applies the listing draft frozen on its open
-// submission. tx is the approving transaction, before the round is closed.
+// Lock takes the plugin row lock an approval needs. Callers take it before
+// approving the version, so approvals lock the plugin before its versions,
+// the same order DeletePlugin uses.
+func Lock(ctx context.Context, tx db.DBTX, pluginID uuid.UUID) error {
+	if _, err := db.New(tx).PluginLock(ctx, db.PluginLockParams{ID: pluginID}); err != nil {
+		return fmt.Errorf("locking plugin listing: %w", err)
+	}
+	return nil
+}
+
+// Sync updates the listing of a just-approved version. It applies the listing
+// draft frozen on the version's open submission, since the reviewer approved
+// those edits, and copies the fields definition.yaml owns from the manifest
+// unless a newer version is already published. tx is the approving
+// transaction, before the round is closed.
 func Sync(ctx context.Context, tx db.DBTX, versionID uuid.UUID) error {
 	q := db.New(tx)
 
@@ -26,27 +37,25 @@ func Sync(ctx context.Context, tx db.DBTX, versionID uuid.UUID) error {
 		return fmt.Errorf("loading approved manifest: %w", err)
 	}
 
-	if _, err := q.PluginLock(ctx, db.PluginLockParams{ID: version.PluginID}); err != nil {
-		return fmt.Errorf("locking plugin listing: %w", err)
+	if err := Lock(ctx, tx, version.PluginID); err != nil {
+		return err
 	}
 
 	others, err := q.VersionsPublishedExcept(ctx, db.VersionsPublishedExceptParams{PluginID: version.PluginID, ID: versionID})
 	if err != nil {
 		return fmt.Errorf("listing published versions: %w", err)
 	}
-	if !IsNewest(version.PluginVersion, others) {
-		return nil
-	}
-
-	fields, err := FromManifest(version.Manifest)
-	if err == nil {
-		err = fields.Validate()
-	}
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidDefinition, err)
-	}
-	if err := syncDefinitionFields(ctx, q, version.PluginID, &fields); err != nil {
-		return err
+	if IsNewest(version.PluginVersion, others) {
+		fields, err := FromManifest(version.Manifest)
+		if err == nil {
+			err = fields.Validate()
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidDefinition, err)
+		}
+		if err := syncDefinitionFields(ctx, q, version.PluginID, &fields); err != nil {
+			return err
+		}
 	}
 
 	raw, err := q.SubmissionOpenDraft(ctx, db.SubmissionOpenDraftParams{PluginDefinitionID: versionID})

@@ -199,3 +199,42 @@ func TestUpdatePluginLeavesNewRowsWithoutAnID(t *testing.T) {
 	assert.Empty(t, got.GetPendingListing().GetFeatures()[0].GetId())
 	assert.Empty(t, got.GetFeatures())
 }
+
+// Reverting to the live listing while a round with a draft is open is still an
+// edit: approving that round changes the live listing, and the revert must
+// survive it.
+func TestUpdatePluginKeepsARevertMadeDuringReview(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+	plugin := createPlugin(t, client, "postgres-operator")
+
+	describe := func(description string) *registryv1.Plugin {
+		return updatePlugin(t, client, registryv1.UpdatePluginRequest_builder{
+			PluginId:    plugin.GetId(),
+			Description: description,
+			Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+		}.Build())
+	}
+
+	describe("Submitted.")
+	versionID := pushVersion(t, client, plugin.GetId(), "1.2.3", testManifest)
+	_, err := client.SubmitPluginVersion(context.Background(), registryv1.SubmitPluginVersionRequest_builder{
+		PluginVersionId: versionID,
+	}.Build())
+	require.NoError(t, err)
+
+	reverted := describe(plugin.GetDescription())
+	require.NotNil(t, reverted.GetPendingListing(), "the revert is kept while the round is open")
+
+	tx, err := env.adminPool.Begin(context.Background())
+	require.NoError(t, err)
+	_, err = tx.Exec(context.Background(), `UPDATE appstore.plugin_definitions SET status = 'approved', published = now() WHERE id = $1`, versionID)
+	require.NoError(t, err)
+	require.NoError(t, pluginlisting.Sync(context.Background(), tx, uuid.MustParse(versionID)))
+	require.NoError(t, tx.Commit(context.Background()))
+
+	got := getPlugin(t, client, plugin.GetId())
+	assert.Equal(t, "Submitted.", got.GetDescription())
+	require.NotNil(t, got.GetPendingListing())
+	assert.Equal(t, plugin.GetDescription(), got.GetPendingListing().GetDescription())
+}
