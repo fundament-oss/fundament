@@ -480,11 +480,12 @@ buf-breaking against="origin/master":
     set -euo pipefail
     base=$(mktemp -d)
     trap 'rm -rf "$base"' EXIT
-    git archive "{{ against }}" | tar -x -C "$base"
+    against={{ quote(against) }}
+    git archive "$against" | tar -x -C "$base"
     status=0
     for dir in {{ buf_workspaces }}; do
         if [ ! -f "$base/$dir/buf.yaml" ]; then
-            echo "buf breaking: $dir is new since {{ against }}, nothing to compare"
+            echo "buf breaking: $dir is new since $against, nothing to compare"
             continue
         fi
         echo "buf breaking: $dir"

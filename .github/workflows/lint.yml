@@ -46,7 +46,7 @@ jobs:
           install_args: just aqua:bufbuild/buf
 
       - name: Run buf lint
-        run: mise exec -- just buf-lint
+        run: mise exec just aqua:bufbuild/buf -- just buf-lint
 
   buf-breaking:
     # Compares the contracts in the pull request with those on its base branch.
@@ -66,4 +66,4 @@ jobs:
       - name: Run buf breaking
         env:
           BASE_REV: origin/${{ github.base_ref }}
-        run: mise exec -- just buf-breaking "$BASE_REV"
+        run: mise exec just aqua:bufbuild/buf -- just buf-breaking "$BASE_REV"
