@@ -29,4 +29,26 @@ spec:
     - backendRefs:
         - name: organization-api
           port: 8080
+---
+# Envoy also resets a stream that carries no bytes for 5 minutes. The metrics
+# streams send every 15s, but TailLogs only sends when an entry arrives, so a
+# quiet pod or a filter that matches nothing would drop the live tail. Unary
+# calls finish long before this limit. StrategicMerge keeps the Gateway's own
+# BackendTrafficPolicy (retries, health checks) in effect for this route
+# instead of replacing it.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: {{ $.Release.Name }}-organization-api
+  labels:
+    {{- include "fundament.labels" (dict "root" $ "name" "organization-api" "component" "gateway") | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ $.Release.Name }}-organization-api
+  mergeType: StrategicMerge
+  timeout:
+    http:
+      streamIdleTimeout: 1h
 {{- end }}
