@@ -64,7 +64,7 @@ securityTxt:
     #  - name: gateway
     #    namespace: gateway-ns
     hostnames: []
-    #  - console.example.com
+    #  - console.example.com  # no wildcards: each hostname gets its own Canonical URL
   # One or more URIs, in order of preference: mailto:, https:// or tel:.
   contact: []
   #  - mailto:security@example.com
@@ -373,7 +373,7 @@ consoleFrontend:
     #  - name: gateway
     #    namespace: gateway-ns
     hostnames: []
-    #  - console.example.com
+    #  - console.example.com  # no wildcards: each hostname gets its own Canonical URL
 
 # Console walkthrough (demo build on in-memory data; no backend required).
 # Not enabled in production — see values-example-prod.yaml.

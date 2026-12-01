@@ -9,6 +9,7 @@ prefix match of the route that serves the rest of a hostname.
 {{- $cfg := $.Values.securityTxt }}
 {{- if not $cfg.httproute.parentRefs }}{{ fail "securityTxt.httproute.parentRefs is required when httproute is enabled" }}{{ end }}
 {{- if not $cfg.httproute.hostnames }}{{ fail "securityTxt.httproute.hostnames is required when httproute is enabled: a route without hostnames answers on every host of the gateway" }}{{ end }}
+{{- range $cfg.httproute.hostnames }}{{ if contains "*" . }}{{ fail (printf "securityTxt.httproute.hostnames %q is a wildcard: every Canonical URL needs a concrete hostname, so list the hostnames one by one" .) }}{{ end }}{{ end }}
 {{- if not $cfg.contact }}{{ fail "securityTxt.contact is required when securityTxt.httproute is enabled: RFC 9116 requires at least one Contact field" }}{{ end }}
 {{- range $cfg.contact }}
 {{- if not (regexMatch "^(mailto:|https://|tel:)[^\\s]+$" .) }}{{ fail (printf "securityTxt.contact %q must be a URI starting with mailto:, https:// or tel:, without whitespace" .) }}{{ end }}
