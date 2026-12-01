@@ -111,6 +111,19 @@ message PluginVersion {
   // the sha256 of exactly these bytes. Carried so the reviewer can read, and
   // diff, what the version declares.
   bytes manifest = 150;
+  // The listing fields approving copies from this definition.yaml, when the
+  // version is the newest published one. Absent when the manifest failed to
+  // parse.
+  DefinitionListing definition_listing = 160;
+}
+
+// The listing fields a plugin's definition.yaml owns.
+message DefinitionListing {
+  string display_name = 10;
+  string description_short = 20;
+  repeated string tags = 30;
+  string repository_url = 40;
+  string license = 50;
 }
 
 // A Fundament staff member who decided a submission (dcim.users). Name only:

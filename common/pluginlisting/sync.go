@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	db "github.com/fundament-oss/fundament/common/pluginlisting/db/gen"
@@ -26,7 +27,8 @@ func Lock(ctx context.Context, tx db.DBTX, pluginID uuid.UUID) error {
 
 // Sync updates the listing of a just-approved version. It applies the listing
 // draft frozen on the version's open submission, since the reviewer approved
-// those edits, and copies the fields definition.yaml owns from the manifest
+// those edits, unless a round submitted later already applied its own; and
+// copies the fields definition.yaml owns from the manifest
 // unless a newer version is already published. tx is the approving
 // transaction, before the round is closed.
 func Sync(ctx context.Context, tx db.DBTX, versionID uuid.UUID) error {
@@ -58,13 +60,27 @@ func Sync(ctx context.Context, tx db.DBTX, versionID uuid.UUID) error {
 		}
 	}
 
-	raw, err := q.SubmissionOpenDraft(ctx, db.SubmissionOpenDraftParams{PluginDefinitionID: versionID})
+	round, err := q.SubmissionOpenDraft(ctx, db.SubmissionOpenDraftParams{PluginDefinitionID: versionID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("loading listing draft: %w", err)
 	}
+	raw := round.ListingDraft
 	draft, err := ParseDraft(raw)
 	if err != nil || draft == nil {
 		return err
+	}
+	superseded, err := q.SubmissionNewerDraftApplied(ctx, db.SubmissionNewerDraftAppliedParams{
+		PluginID:  version.PluginID,
+		Submitted: round.Submitted,
+	})
+	if err != nil {
+		return fmt.Errorf("checking newer listing drafts: %w", err)
+	}
+	if superseded {
+		return nil
 	}
 	if err := apply(ctx, q, version.PluginID, draft); err != nil {
 		return err

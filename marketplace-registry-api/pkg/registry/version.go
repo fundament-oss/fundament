@@ -14,6 +14,7 @@ import (
 
 	"github.com/fundament-oss/fundament/common/authz"
 	"github.com/fundament-oss/fundament/common/dbconst"
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	"github.com/fundament-oss/fundament/common/rollback"
 	db "github.com/fundament-oss/fundament/marketplace-registry-api/pkg/db/gen"
 	"github.com/fundament-oss/fundament/marketplace-registry-api/pkg/notify"
@@ -274,6 +275,15 @@ func (s *Server) SubmitPluginVersion(
 	}
 	defer rollback.Rollback(ctx, tx, s.logger)
 	qtx := s.queries.WithTx(tx)
+
+	// The round freezes listing_draft: hold the plugin row so a concurrent
+	// UpdatePlugin cannot change the draft between its check and this copy.
+	if err := pluginlisting.Lock(ctx, tx, row.PluginID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("plugin not found"))
+		}
+		return nil, s.writeError(ctx, err, "locking plugin")
+	}
 
 	updated, err := qtx.PluginVersionSetStatus(ctx, db.PluginVersionSetStatusParams{
 		ID:             versionID,
