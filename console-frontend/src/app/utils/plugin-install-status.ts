@@ -76,27 +76,12 @@ export function shouldPollInstall(phase: string, configInvalid: boolean): boolea
   return isInstallInProgress(phase) || isInstallUnhealthy(phase);
 }
 
-/** The annotation naming the Fundament user who installed a plugin. The
- *  console sets it on install; an admission policy on the cluster only lets it
- *  name the user making the request, and never lets it change. Mirrors
- *  plugin-controller's pluginsv1.AnnotationInstalledBy. */
-export const INSTALLED_BY_ANNOTATION = 'plugins.fundament.io/installed-by';
-
-/** The user ID of whoever installed it, or '' when that was not recorded: an
- *  installation from before the console recorded it, or one not made by a
- *  Fundament user. */
-export function installedByOf(item: PluginInstallationItem): string {
-  return item.metadata.annotations?.[INSTALLED_BY_ANNOTATION] ?? '';
-}
-
-/** An installation's health as its CR reports it. */
+/** An installation's health as its CR's status reports it. */
 export function healthOf(item: PluginInstallationItem): PluginInstallationHealth {
   return {
     phase: installPhase(item.status?.phase),
     ready: item.status?.ready ?? false,
     message: item.status?.message ?? '',
-    installedBy: installedByOf(item),
-    createdAt: item.metadata.creationTimestamp ?? '',
   };
 }
 
@@ -130,7 +115,7 @@ const NOT_READY_DISPLAY: InstallStatusDisplay = {
 /**
  * An installation's status message in full, for a place that has room for it
  * and labels it as the installation's own words: line breaks kept, nothing cut
- * off, only the blank lines around it trimmed. '' for none. Shown as text,
+ * off, the whitespace around it trimmed. '' for none. Shown as text,
  * never as HTML: it can be the plugin's own words.
  */
 export function reportedStatusDetail(message: string): string {
@@ -140,7 +125,7 @@ export function reportedStatusDetail(message: string): string {
 /** What to show for an installation that is not running as it should; null for
  *  one that is, or that has no status to go by. */
 export function installIssue(
-  health: Pick<PluginInstallationHealth, 'phase' | 'ready' | 'message'> | undefined,
+  health: PluginInstallationHealth | undefined,
 ): PluginInstallIssue | null {
   if (!health) return null;
   if (isInstallRunning(health.phase)) {

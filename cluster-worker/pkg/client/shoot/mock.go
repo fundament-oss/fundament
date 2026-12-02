@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -40,10 +39,6 @@ type MockShootAccess struct {
 	RoleBindings map[uuid.UUID]map[string]ResourceInfo
 	// Roles: clusterID -> "namespace/name" -> rules + labels
 	Roles map[uuid.UUID]map[string]MockClusterRole
-	// ValidatingAdmissionPolicies: clusterID -> policy name -> the applied policy
-	ValidatingAdmissionPolicies map[uuid.UUID]map[string]*admissionregistrationv1.ValidatingAdmissionPolicy
-	// ValidatingAdmissionPolicyBindings: clusterID -> binding name -> the applied binding
-	ValidatingAdmissionPolicyBindings map[uuid.UUID]map[string]*admissionregistrationv1.ValidatingAdmissionPolicyBinding
 	// NodePools: clusterID -> worker name -> nodes. A cluster without an
 	// entry reports no nodes.
 	NodePools map[uuid.UUID]map[string][]PoolNode
@@ -69,7 +64,6 @@ type MockShootAccess struct {
 	EnsureCRDError                error
 	EnsureClusterRoleError        error
 	EnsureDeploymentError         error
-	EnsureAdmissionPolicyError    error
 	EnsureRoleBindingError        error
 	DeleteRoleBindingError        error
 	ListRoleBindingsError         error
@@ -102,9 +96,6 @@ func NewMockShootAccess(logger *slog.Logger) *MockShootAccess {
 		RoleBindings:        make(map[uuid.UUID]map[string]ResourceInfo),
 		Roles:               make(map[uuid.UUID]map[string]MockClusterRole),
 		NodePools:           make(map[uuid.UUID]map[string][]PoolNode),
-
-		ValidatingAdmissionPolicies:       make(map[uuid.UUID]map[string]*admissionregistrationv1.ValidatingAdmissionPolicy),
-		ValidatingAdmissionPolicyBindings: make(map[uuid.UUID]map[string]*admissionregistrationv1.ValidatingAdmissionPolicyBinding),
 	}
 }
 
@@ -333,38 +324,6 @@ func (m *MockShootAccess) EnsureDeployment(_ context.Context, clusterID uuid.UUI
 	}
 	m.Deployments[clusterID][deployment.Namespace+"/"+deployment.Name] = deployment.DeepCopy()
 	m.logger.Debug("MOCK: ensured Deployment", "cluster_id", clusterID, "namespace", deployment.Namespace, "name", deployment.Name)
-	return nil
-}
-
-func (m *MockShootAccess) EnsureValidatingAdmissionPolicy(_ context.Context, clusterID uuid.UUID, policy *admissionregistrationv1.ValidatingAdmissionPolicy) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.EnsureAdmissionPolicyError != nil {
-		return m.EnsureAdmissionPolicyError
-	}
-
-	if m.ValidatingAdmissionPolicies[clusterID] == nil {
-		m.ValidatingAdmissionPolicies[clusterID] = make(map[string]*admissionregistrationv1.ValidatingAdmissionPolicy)
-	}
-	m.ValidatingAdmissionPolicies[clusterID][policy.Name] = policy.DeepCopy()
-	m.logger.Debug("MOCK: ensured ValidatingAdmissionPolicy", "cluster_id", clusterID, "name", policy.Name)
-	return nil
-}
-
-func (m *MockShootAccess) EnsureValidatingAdmissionPolicyBinding(_ context.Context, clusterID uuid.UUID, binding *admissionregistrationv1.ValidatingAdmissionPolicyBinding) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.EnsureAdmissionPolicyError != nil {
-		return m.EnsureAdmissionPolicyError
-	}
-
-	if m.ValidatingAdmissionPolicyBindings[clusterID] == nil {
-		m.ValidatingAdmissionPolicyBindings[clusterID] = make(map[string]*admissionregistrationv1.ValidatingAdmissionPolicyBinding)
-	}
-	m.ValidatingAdmissionPolicyBindings[clusterID][binding.Name] = binding.DeepCopy()
-	m.logger.Debug("MOCK: ensured ValidatingAdmissionPolicyBinding", "cluster_id", clusterID, "name", binding.Name)
 	return nil
 }
 

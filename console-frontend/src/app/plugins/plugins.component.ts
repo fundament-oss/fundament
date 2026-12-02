@@ -46,7 +46,6 @@ import {
   installIssue,
   installPhase,
   isInstallInProgress,
-  installedByOf,
   isInstallTerminating,
 } from '../utils/plugin-install-status';
 import createInstallPoller from '../utils/install-poller';
@@ -150,10 +149,6 @@ interface InstallWithCluster {
   configInvalid: boolean;
   // Why the installation is in its phase (status.message).
   message: string;
-  // The user ID in its installed-by annotation; '' when not recorded.
-  installedBy: string;
-  // metadata.creationTimestamp; '' for one not read from the cluster yet.
-  createdAt: string;
   conditions: PluginInstallationCondition[];
 }
 
@@ -181,8 +176,6 @@ export interface InstallStatusRow {
   // A failure caused by configuration the controller rejected: retrying
   // replays it, so the way out is uninstalling and installing again.
   configInvalid: boolean;
-  installedBy: string;
-  createdAt: string;
   conditions: PluginInstallationCondition[];
 }
 
@@ -602,8 +595,6 @@ export default class PluginsComponent implements OnInit, OnDestroy {
               version: item.spec?.definitionRef?.pluginVersion ?? '',
               configInvalid: hasInvalidConfig(item),
               message: item.status?.message ?? '',
-              installedBy: installedByOf(item),
-              createdAt: item.metadata.creationTimestamp ?? '',
               conditions: item.status?.conditions ?? [],
             })),
           )
@@ -905,8 +896,6 @@ export default class PluginsComponent implements OnInit, OnDestroy {
           version: install.version,
           message: install.message,
           configInvalid: install.configInvalid,
-          installedBy: install.installedBy,
-          createdAt: install.createdAt,
           conditions: install.conditions,
         };
       });
@@ -1042,8 +1031,9 @@ export default class PluginsComponent implements OnInit, OnDestroy {
         install.clusterId === clusterId &&
         install.organizationName === organizationName &&
         install.pluginName === pluginName
-          ? // The message belongs to the phase the poll last read; the next poll fills it in.
-            { ...install, phase, ready: phase === 'Running', message: '' }
+          ? // The message and conditions belong to the phase the poll last read;
+            // the next poll fills them in.
+            { ...install, phase, ready: phase === 'Running', message: '', conditions: [] }
           : install,
       ),
     );
@@ -1076,8 +1066,6 @@ export default class PluginsComponent implements OnInit, OnDestroy {
         version: selection.version,
         configInvalid: false,
         message: '',
-        installedBy: '',
-        createdAt: '',
         conditions: [],
       })),
     ]);

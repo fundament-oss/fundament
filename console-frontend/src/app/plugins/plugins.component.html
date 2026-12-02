@@ -502,12 +502,10 @@
                 [attr.text]="row.label"
               ></nldd-badge>
             </div>
-            <!-- Who to contact and what it says, in full: the one-line form
-                 elsewhere cuts the message off. -->
+            <!-- What it says, in full: the one-line form elsewhere cuts the
+                 message off. -->
             <app-plugin-install-details
               [message]="row.message"
-              [installedBy]="row.installedBy"
-              [createdAt]="row.createdAt"
               [conditions]="row.conditions"
               [labelKey]="row.clusterId"
             ></app-plugin-install-details>

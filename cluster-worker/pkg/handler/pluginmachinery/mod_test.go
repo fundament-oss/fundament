@@ -2,7 +2,6 @@ package pluginmachinery
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"os"
 	"testing"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/fundament-oss/fundament/cluster-worker/pkg/client/shoot"
 	"github.com/fundament-oss/fundament/cluster-worker/pkg/handler"
-	"github.com/fundament-oss/fundament/cluster-worker/pkg/handler/pluginmachinery/manifests"
 )
 
 func testLogger() *slog.Logger {
@@ -55,48 +53,5 @@ func TestDisabledConfigNoOps(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Empty(t, mock.CRDs)
-	assert.Empty(t, mock.ValidatingAdmissionPolicies)
-	assert.Empty(t, mock.ValidatingAdmissionPolicyBindings)
 	assert.Empty(t, mock.Deployments)
-}
-
-func testDeploymentParams(clusterID uuid.UUID) *manifests.DeploymentParams {
-	return &manifests.DeploymentParams{
-		Image:          "img",
-		ClusterID:      clusterID.String(),
-		OrganizationID: uuid.New().String(),
-		CatalogAPIURL:  "url",
-		AuthnAPIURL:    "authn",
-	}
-}
-
-func TestApplyPutsMachineryAndInstalledByGuardOnShoot(t *testing.T) {
-	t.Parallel()
-	mock := shoot.NewMockShootAccess(testLogger())
-	h := &Handler{shoot: mock, logger: testLogger()}
-	clusterID := uuid.New()
-
-	err := h.apply(context.Background(), clusterID, testDeploymentParams(clusterID))
-	require.NoError(t, err)
-
-	assert.Contains(t, mock.CRDs[clusterID], "plugininstallations.plugins.fundament.io")
-	assert.Contains(t, mock.Deployments[clusterID], manifests.Namespace+"/"+manifests.DeploymentName)
-	assert.Equal(t, manifests.InstalledByPolicy(), mock.ValidatingAdmissionPolicies[clusterID][manifests.InstalledByPolicyName])
-	assert.Equal(t, manifests.InstalledByPolicyBinding(), mock.ValidatingAdmissionPolicyBindings[clusterID][manifests.InstalledByPolicyName])
-}
-
-// A shoot that cannot take the admission policy (Kubernetes before 1.30) must
-// still get a working plugin-controller: the policy only guards who is named
-// as installer, plugins do not depend on it.
-func TestApplyKeepsControllerWhenAdmissionPolicyFails(t *testing.T) {
-	t.Parallel()
-	mock := shoot.NewMockShootAccess(testLogger())
-	mock.EnsureAdmissionPolicyError = errors.New("the server could not find the requested resource")
-	h := &Handler{shoot: mock, logger: testLogger()}
-	clusterID := uuid.New()
-
-	err := h.apply(context.Background(), clusterID, testDeploymentParams(clusterID))
-	require.Error(t, err)
-
-	assert.Contains(t, mock.Deployments[clusterID], manifests.Namespace+"/"+manifests.DeploymentName)
 }

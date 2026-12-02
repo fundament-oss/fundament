@@ -5,7 +5,6 @@ import { Injectable } from '@angular/core';
 import type PluginInstallationService from '../plugin-installation/plugin-installation.service';
 import { pluginResourceName } from '../plugin-installation/plugin-installation.service';
 import { PluginInstallationItem } from '../plugin-resources/types';
-import { INSTALLED_BY_ANNOTATION } from '../utils/plugin-install-status';
 import {
   PLUGIN_INSTALLS_ENSURE_EVENT,
   PLUGIN_INSTALLS_RESET_EVENT,
@@ -32,16 +31,7 @@ interface DemoInstall {
   definitionHash: string;
   /** Wall-clock time the install was requested; null for seeded installs. */
   startedAt: number | null;
-  /** The member recorded as having installed it. */
-  installedBy: string;
 }
-
-/** Who the seeded installs were installed by: the platform engineer among the
- *  fixture's members, so the plugin details have someone to name. */
-const SEEDED_INSTALLER = 'user-sanne';
-
-/** When the seeded installs were made, for the plugin details. */
-const SEEDED_AT = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
 function toItem(install: DemoInstall): PluginInstallationItem {
   const running = install.startedAt === null || Date.now() - install.startedAt > INSTALL_MS;
@@ -49,13 +39,7 @@ function toItem(install: DemoInstall): PluginInstallationItem {
   // back through pluginResourceName(organizationName, pluginName) to find this row.
   const resourceName = pluginResourceName(install.organizationName, install.pluginName);
   return {
-    metadata: {
-      name: resourceName,
-      uid: `demo-${install.pluginName}`,
-      annotations: { [INSTALLED_BY_ANNOTATION]: install.installedBy },
-      creationTimestamp:
-        install.startedAt === null ? SEEDED_AT : new Date(install.startedAt).toISOString(),
-    },
+    metadata: { name: resourceName, uid: `demo-${install.pluginName}` },
     spec: {
       definitionRef: {
         organizationName: install.organizationName,
@@ -96,7 +80,6 @@ export default class FakePluginInstallationService implements Pick<
       pluginVersion: plugin?.pluginVersion || 'demo',
       definitionHash: plugin?.definitionHash || 'sha256:demo',
       startedAt: null,
-      installedBy: SEEDED_INSTALLER,
     };
   }
 
@@ -171,7 +154,6 @@ export default class FakePluginInstallationService implements Pick<
         pluginVersion: pluginVersion || 'demo',
         definitionHash: definitionHash || 'sha256:demo',
         startedAt: Date.now(),
-        installedBy: fx.demoUser.id,
       },
     ]);
     FakePluginInstallationService.notifyChanged();

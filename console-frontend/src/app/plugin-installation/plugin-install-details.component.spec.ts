@@ -3,54 +3,8 @@ import { vi } from 'vitest';
 
 import PluginInstallDetailsComponent, {
   conditionsToShow,
-  installerDisplay,
 } from './plugin-install-details.component';
 import { NotificationService } from '../notification.service';
-import { OrganizationDataService } from '../organization-data.service';
-
-const members = [
-  { userId: 'user-1', name: 'Sanne Bakker', email: 'sanne@example.org' },
-  { userId: 'user-2', name: 'Omar El Amrani' },
-];
-
-describe('installerDisplay', () => {
-  it('names a member, with their address', () => {
-    expect(installerDisplay('user-1', members, true)).toEqual({
-      kind: 'member',
-      name: 'Sanne Bakker',
-      email: 'sanne@example.org',
-    });
-  });
-
-  it('names a member without an address', () => {
-    expect(installerDisplay('user-2', members, true)).toEqual({
-      kind: 'member',
-      name: 'Omar El Amrani',
-      email: '',
-    });
-  });
-
-  it('keeps the ID of someone who left the organization', () => {
-    expect(installerDisplay('user-gone', members, true)).toEqual({
-      kind: 'former',
-      userId: 'user-gone',
-    });
-  });
-
-  // An empty list that has not loaded, or failed to, says nothing about who
-  // left: the team must not be told their contact is gone.
-  it('only has the ID while the member list is not in', () => {
-    expect(installerDisplay('user-1', [], false)).toEqual({
-      kind: 'unresolved',
-      userId: 'user-1',
-    });
-  });
-
-  it('is unknown when nobody was recorded', () => {
-    expect(installerDisplay('', members, true)).toEqual({ kind: 'unknown' });
-    expect(installerDisplay('', [], false)).toEqual({ kind: 'unknown' });
-  });
-});
 
 describe('conditionsToShow', () => {
   it('keeps only the conditions that say something', () => {
@@ -69,16 +23,9 @@ describe('PluginInstallDetailsComponent', () => {
   const success = vi.fn();
   const error = vi.fn();
 
-  function render(inputs: Record<string, unknown>, membersLoaded = true): HTMLElement {
+  function render(inputs: Record<string, unknown>): HTMLElement {
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: OrganizationDataService,
-          useValue: {
-            members: () => (membersLoaded ? members : []),
-            membersLoaded: () => membersLoaded,
-          } as unknown as OrganizationDataService,
-        },
         {
           provide: NotificationService,
           useValue: { success, error } as unknown as NotificationService,
@@ -94,38 +41,6 @@ describe('PluginInstallDetailsComponent', () => {
   beforeEach(() => {
     success.mockReset();
     error.mockReset();
-  });
-
-  it('says who installed the plugin, so the team knows who to contact', () => {
-    const element = render({ installedBy: 'user-1', createdAt: '2026-11-30T10:00:00Z' });
-
-    const installer = element.querySelector('[data-testid="plugin-installer"]');
-    expect(installer?.textContent).toContain('Sanne Bakker');
-    expect(installer?.querySelector('a')?.getAttribute('href')).toBe('mailto:sanne@example.org');
-    expect(installer?.textContent).toContain('November 30, 2026');
-  });
-
-  it('says when it was not recorded who installed the plugin', () => {
-    const element = render({ createdAt: '2026-11-30T10:00:00Z' });
-
-    expect(element.querySelector('[data-testid="plugin-installer"]')?.textContent).toContain(
-      'Who installed this plugin was not recorded.',
-    );
-  });
-
-  it('gives the installer ID, not "no longer a member", before the member list is in', () => {
-    const element = render({ installedBy: 'user-1', createdAt: '2026-11-30T10:00:00Z' }, false);
-
-    const text = element.querySelector('[data-testid="plugin-installer"]')?.textContent ?? '';
-    expect(text).toContain('user-1');
-    expect(text).not.toContain('no longer a member');
-  });
-
-  // An install the console has just sent, before the cluster hands it back.
-  it('says nothing about the installer of an install not read back yet', () => {
-    const element = render({ installedBy: '', createdAt: '' });
-
-    expect(element.querySelector('[data-testid="plugin-installer"]')).toBeNull();
   });
 
   it('shows the full message as text, line breaks and all', () => {
@@ -170,11 +85,9 @@ describe('PluginInstallDetailsComponent', () => {
     try {
       const element = render({ message: 'line one\nline two' });
       (element.querySelector('nldd-button') as HTMLElement).click();
-      await Promise.resolve();
-      await Promise.resolve();
 
+      await vi.waitFor(() => expect(success).toHaveBeenCalledWith('Message copied'));
       expect(writeText).toHaveBeenCalledWith('line one\nline two');
-      expect(success).toHaveBeenCalledWith('Message copied');
     } finally {
       vi.unstubAllGlobals();
     }

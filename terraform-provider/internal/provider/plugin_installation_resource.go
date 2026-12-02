@@ -28,7 +28,6 @@ import (
 
 	catalogv1 "github.com/fundament-oss/fundament/marketplace-catalog-api/pkg/proto/gen/catalog/v1"
 	organizationv1 "github.com/fundament-oss/fundament/organization-api/pkg/proto/gen/v1"
-	pluginsv1 "github.com/fundament-oss/fundament/plugin-controller/pkg/api/v1"
 	"github.com/fundament-oss/fundament/plugin-sdk/pluginruntime"
 )
 
@@ -54,9 +53,6 @@ type PluginInstallationResourceModel struct {
 
 type pluginInstallationMetadata struct {
 	Name string `json:"name"`
-	// Annotations carries plugins.fundament.io/installed-by on create, so the
-	// console can say who installed the plugin.
-	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
 // pluginDefinitionRef is the immutable, content-addressed pin to the published
@@ -147,7 +143,6 @@ func (r *PluginInstallationResource) Metadata(ctx context.Context, req resource.
 func (r *PluginInstallationResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages a plugin installation on a Fundament cluster via the kube-api-proxy. " +
-			"Create records the user the API key belongs to as the installer, so the console can tell other members who to contact about the plugin. " +
 			"Create waits up to 20 minutes for the cluster to reach RUNNING and for the plugin to reach the Running phase. " +
 			"Delete waits up to 10 minutes for the plugin to be uninstalled and the installation removed. " +
 			"If plugin-controller has not started uninstalling within 2 minutes, Delete warns and leaves the installation for the controller to remove when it runs again. " +
@@ -308,19 +303,10 @@ func (r *PluginInstallationResource) Create(ctx context.Context, req resource.Cr
 		}
 	}
 
-	metadata := pluginInstallationMetadata{Name: name}
-	// Who installed the plugin is for people to contact, not something the
-	// install depends on: a token that does not name a user leaves it out.
-	if userID, err := r.client.UserID(ctx); err != nil {
-		tflog.Warn(ctx, "Not recording who installed the plugin", map[string]any{"error": err.Error()})
-	} else if userID != "" {
-		metadata.Annotations = map[string]string{pluginsv1.AnnotationInstalledBy: userID}
-	}
-
 	crd := pluginInstallationCreatePayload{
 		APIVersion: pluginInstallationAPIVersion,
 		Kind:       "PluginInstallation",
-		Metadata:   metadata,
+		Metadata:   pluginInstallationMetadata{Name: name},
 		Spec: pluginInstallationSpec{
 			DefinitionRef: pluginDefinitionRef{
 				OrganizationName: organizationName,

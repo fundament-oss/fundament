@@ -153,9 +153,6 @@ function build(
         useValue: {
           clusterSummaries: () => (clustersLoaded ? clusters : []),
           clustersLoaded: () => clustersLoaded,
-          // The installer in the plugin details is looked up here.
-          members: () => [],
-          membersLoaded: () => true,
         } as unknown as OrganizationDataService,
       },
       {
@@ -387,19 +384,25 @@ describe('PluginsComponent retry install', () => {
     );
   });
 
-  // The message belongs to the phase the poll read; an optimistic phase change
-  // must not carry it under a phase it no longer describes.
+  // The message and conditions belong to the phase the poll read; an
+  // optimistic phase change must not carry them under a phase they no longer
+  // describe.
   it.each([
     ['a retry', 'Failed', 'ImagePullBackOff: image not found', 'Pending'],
     ['an uninstall', 'Running', 'Open the dashboard at https://example.test', 'Terminating'],
   ])(
-    'clears the status message when %s changes the phase before the next poll',
+    'clears the status message and conditions when %s changes the phase before the next poll',
     async (action, phase, message, next) => {
       const installed: PluginInstallationItem = {
         ...acmeInstall,
         metadata: { name: 'acme--ceph-rook', uid: 'uid-3' },
         spec: { definitionRef: { ...acmeInstall.spec.definitionRef, pluginName: 'ceph-rook' } },
-        status: { phase, ready: phase === 'Running', message },
+        status: {
+          phase,
+          ready: phase === 'Running',
+          message,
+          conditions: [{ type: 'Ready', status: 'False', reason: 'Failed', message }],
+        },
       };
       const installationService = {
         listInstallations: vi.fn().mockResolvedValue([installed]),
@@ -412,6 +415,7 @@ describe('PluginsComponent retry install', () => {
       component.selectedPlugin = { ...selectedPlugin };
       const row = () => component.installs().find((i) => i.pluginName === 'ceph-rook');
       expect(row()?.message).toBe(message);
+      expect(row()?.conditions).toHaveLength(1);
 
       const acting =
         action === 'a retry'
@@ -424,6 +428,7 @@ describe('PluginsComponent retry install', () => {
 
       expect(row()?.phase).toBe(next);
       expect(row()?.message).toBe('');
+      expect(row()?.conditions).toEqual([]);
       await acting;
     },
   );
@@ -461,7 +466,7 @@ describe('PluginsComponent on a cluster', () => {
     expect(component.pluginStatusLabel('acme', 'cert-manager')).toBe('Installed');
   });
 
-  it("shows the installation's phase, version, what it reports and who installed it", async () => {
+  it("shows the installation's phase, version and what it reports", async () => {
     // Longer than the one-line form elsewhere keeps, over two lines: the
     // details show it as the cluster has it.
     const message = `webhook not reachable\n${'x'.repeat(300)}`;
@@ -470,11 +475,6 @@ describe('PluginsComponent on a cluster', () => {
     ];
     const degraded: PluginInstallationItem = {
       ...acmeInstall,
-      metadata: {
-        ...acmeInstall.metadata,
-        annotations: { 'plugins.fundament.io/installed-by': 'user-1' },
-        creationTimestamp: '2026-11-30T10:00:00Z',
-      },
       status: { phase: 'Degraded', ready: false, message, conditions },
     };
     const component = build([acmeCertManager], [degraded], '', {}, onProduction);
@@ -489,8 +489,6 @@ describe('PluginsComponent on a cluster', () => {
         version: 'v1.0.0',
         message,
         configInvalid: false,
-        installedBy: 'user-1',
-        createdAt: '2026-11-30T10:00:00Z',
         conditions,
       },
     ]);

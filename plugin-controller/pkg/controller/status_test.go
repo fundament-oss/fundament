@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -12,6 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pluginsv1 "github.com/fundament-oss/fundament/plugin-controller/pkg/api/v1"
+	"github.com/fundament-oss/fundament/plugin-sdk/pluginruntime/metadata/proto/gen/v1/pluginmetadatav1connect"
 )
 
 func TestCapPluginMessage_KeepsShortMessage(t *testing.T) {
@@ -70,5 +72,29 @@ func TestStatusPoller_UnreachableMessageIsCapped(t *testing.T) {
 	assert.False(t, reachable)
 	assert.Equal(t, pluginsv1.PluginPhaseDegraded, got.Phase)
 	assert.True(t, strings.HasPrefix(got.Message, "plugin not reachable"))
+	assert.LessOrEqual(t, len(got.Message), maxPluginMessageBytes)
+}
+
+// An unknown phase is quoted in the status message, and the phase is the
+// plugin's own text: it is held to the same bound.
+func TestStatusPoller_UnknownPhaseMessageIsCapped(t *testing.T) {
+	t.Parallel()
+
+	reader := fake.NewClientBuilder().WithScheme(newTestScheme()).Build()
+	_, handler := pluginmetadatav1connect.NewPluginMetadataServiceHandler(
+		statusOnlyHandler{phase: strings.Repeat("x", 10*maxPluginMessageBytes)})
+	poller := newStatusPoller(reader).WithClient(&http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			return rec.Result(), nil
+		}),
+	})
+
+	got, reachable := poller.poll(context.Background(), testCR())
+
+	assert.True(t, reachable)
+	assert.Equal(t, pluginsv1.PluginPhaseDegraded, got.Phase)
+	assert.True(t, strings.HasPrefix(got.Message, "unknown plugin phase"))
 	assert.LessOrEqual(t, len(got.Message), maxPluginMessageBytes)
 }

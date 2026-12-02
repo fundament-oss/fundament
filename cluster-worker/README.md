@@ -514,7 +514,6 @@ What lands on each shoot:
 | Resource | Name | Notes |
 |----------|------|-------|
 | CRD | `plugininstallations.plugins.fundament.io` | Embedded copy of `charts/fundament/crds/`, refreshed by `just generate`; updates in place, so this is also the CRD upgrade channel for shoots (Helm only applies `crds/` at install) |
-| ValidatingAdmissionPolicy + Binding | `fundament-plugininstallation-installed-by` | Guards the `plugins.fundament.io/installed-by` annotation the console shows as who to contact: on create it may only name the requesting user (their `fundament-<user ID>` ServiceAccount), and it can never change afterwards. A cluster admin can get around it by impersonating another user's ServiceAccount (`kubectl --as`), since admission then sees that user. Applied last, after the Deployment: it needs Kubernetes 1.30 or later, and a shoot without it still gets a working controller |
 | Namespace | `fundament-system` | Shared with usersync |
 | ServiceAccount | `plugin-controller` | In `fundament-system` |
 | ClusterRole + Binding | `fundament:plugin-controller` | Rules mirror the chart's plugin-controller role; a unit test fails on drift |
@@ -554,11 +553,6 @@ deliberately not CI — see the repo's testing conventions):
 3. Publish a plugin to a registry the shoot can pull from
    (`PLUGIN_REGISTRY=… just plugins plugin-publish cert-manager`), install it
    from the console, and confirm the `PluginInstallation` reaches `Running`.
-   Its `plugins.fundament.io/installed-by` annotation must hold your user ID,
-   and the plugin's details in the console must name you as the installer.
-   With the admin kubeconfig,
-   `kubectl annotate plugininstallation <name> plugins.fundament.io/installed-by=<other ID> --overwrite`
-   must be refused by the `fundament-plugininstallation-installed-by` policy.
 4. Heal check: `kubectl -n fundament-system delete deploy plugin-controller`
    and confirm the reconcile loop (5 min) restores it.
 

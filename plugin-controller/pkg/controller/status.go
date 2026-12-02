@@ -57,8 +57,9 @@ func (s *statusPoller) poll(ctx context.Context, cr *pluginsv1.PluginInstallatio
 	phase, err := mapPhase(resp.GetPhase())
 	if err != nil {
 		return pluginsv1.PluginInstallationStatus{
-			Phase:              pluginsv1.PluginPhaseDegraded,
-			Message:            err.Error(),
+			Phase: pluginsv1.PluginPhaseDegraded,
+			// The error quotes the phase the plugin sent, which can be any length.
+			Message:            capPluginMessage(err.Error()),
 			ObservedGeneration: cr.Generation,
 		}, true
 	}

@@ -8,7 +8,11 @@ import {
 } from '@angular/core';
 import PluginRegistryService from './plugin-registry.service';
 import PluginInstallDetailsComponent from '../plugin-installation/plugin-install-details.component';
-import { isInstallRunning, reportedStatusMessage } from '../utils/plugin-install-status';
+import {
+  isInstallRunning,
+  reportedStatusDetail,
+  reportedStatusMessage,
+} from '../utils/plugin-install-status';
 
 import '@nldd/design-system/banner';
 import '@nldd/design-system/spacer';
@@ -24,8 +28,7 @@ interface BannerContent {
  * it should, and why. The sidebar keeps a plugin's screens whatever its state,
  * so without this a Degraded plugin's errors would read as the screen's own.
  * Its supporting text cuts the reason down to one line; the details under it
- * hold the reason in full and who installed the plugin, so the team that sees
- * it knows who to contact. Renders nothing while the plugin runs.
+ * hold the reason in full. Renders nothing while the plugin runs.
  */
 @Component({
   selector: 'app-plugin-status-banner',
@@ -39,16 +42,12 @@ interface BannerContent {
         [attr.text]="banner.text"
         [attr.supporting-text]="banner.supportingText"
       >
-        @if (health(); as health) {
+        @if (fullMessage(); as message) {
           <details class="mt-2" data-testid="plugin-status-details">
-            <summary class="cursor-pointer text-sm font-medium">
-              Show details and who installed it
-            </summary>
+            <summary class="cursor-pointer text-sm font-medium">Show full message</summary>
             <div class="mt-2">
               <app-plugin-install-details
-                [message]="health.message"
-                [installedBy]="health.installedBy"
-                [createdAt]="health.createdAt"
+                [message]="message"
                 [labelKey]="installationName()"
               ></app-plugin-install-details>
             </div>
@@ -66,6 +65,10 @@ export default class PluginStatusBannerComponent {
   installationName = input.required<string>();
 
   protected health = computed(() => this.registry.installationHealth(this.installationName()));
+
+  /** The installation's message in full; '' when it says nothing, so there is
+   *  nothing to expand. */
+  protected fullMessage = computed(() => reportedStatusDetail(this.health()?.message ?? ''));
 
   protected content = computed<BannerContent | null>(() => {
     const health = this.health();
