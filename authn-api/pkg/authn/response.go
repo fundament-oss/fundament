@@ -24,3 +24,10 @@ func (s *AuthnServer) writeErrorJSON(w http.ResponseWriter, status int, message 
 		s.logger.Error("failed to write JSON response", "error", err)
 	}
 }
+
+// HandleRequestError answers a request whose parameters do not bind to the
+// OpenAPI operation (a required query parameter missing, for instance) with a
+// 400 and an ErrorResponse body, like the handlers' own errors.
+func (s *AuthnServer) HandleRequestError(w http.ResponseWriter, _ *http.Request, err error) {
+	s.writeErrorJSON(w, http.StatusBadRequest, err.Error())
+}

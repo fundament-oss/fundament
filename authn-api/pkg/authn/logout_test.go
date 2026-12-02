@@ -66,7 +66,7 @@ func TestHandleLogout_ClearsBothCookies(t *testing.T) {
 func TestHandleLogout_WithoutEndSessionEndpoint(t *testing.T) {
 	_, body := logout(t, logoutServer(""), idTokenCookie())
 
-	assert.Equal(t, "ok", *body.Status)
+	assert.Equal(t, "ok", body.Status)
 	assert.Nil(t, body.LogoutUrl, "Dex has no end-session endpoint, so there is nowhere to send the browser")
 }
 

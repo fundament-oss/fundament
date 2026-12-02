@@ -38,7 +38,7 @@ const maxIDTokenCookieBytes = 4096
 func (s *AuthnServer) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	s.logger.Debug("user logged out")
 
-	response := authnhttp.LogoutResponse{Status: new("ok")}
+	response := authnhttp.LogoutResponse{Status: "ok"}
 	if logoutURL := s.providerLogoutURL(r); logoutURL != "" {
 		response.LogoutUrl = &logoutURL
 	}

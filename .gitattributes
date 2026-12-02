@@ -14,6 +14,7 @@
 # Files in generated/gen dirs without conventional naming
 console-frontend/src/generated/authn-api/index.ts -diff linguist-generated=true
 common/authz/gen/main.go -diff linguist-generated=true
+authn-api/pkg/authnhttp/openapi.gen.json -diff linguist-generated=true
 
 # CSS / TailwindCSS generated files
 *.generated.css -diff linguist-generated=true

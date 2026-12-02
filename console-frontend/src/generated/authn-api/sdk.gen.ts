@@ -3,7 +3,7 @@
 import type { Client, Options as Options2, TDataShape } from '@hey-api/client-fetch';
 
 import { client } from './client.gen';
-import type { HandleCallbackData, HandleCallbackErrors, HandleLoginData, HandleLoginErrors, HandleLoginMethodsData, HandleLoginMethodsResponses, HandleLogoutData, HandleLogoutErrors, HandleLogoutResponses, HandlePasswordLoginData, HandlePasswordLoginErrors, HandlePasswordLoginResponses, HandleRefreshData, HandleRefreshErrors, HandleRefreshResponses } from './types.gen';
+import type { HandleCallbackData, HandleCallbackErrors, HandleLoginData, HandleLoginErrors, HandleLoginMethodsData, HandleLoginMethodsResponses, HandleLogoutData, HandleLogoutResponses, HandlePasswordLoginData, HandlePasswordLoginErrors, HandlePasswordLoginResponses, HandleRefreshData, HandleRefreshErrors, HandleRefreshResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean> = Options2<TData, ThrowOnError> & {
     /**
@@ -90,4 +90,4 @@ export const handleRefresh = <ThrowOnError extends boolean = false>(options?: Op
  * navigates to next.
  *
  */
-export const handleLogout = <ThrowOnError extends boolean = false>(options?: Options<HandleLogoutData, ThrowOnError>) => (options?.client ?? client).post<HandleLogoutResponses, HandleLogoutErrors, ThrowOnError>({ url: '/logout', ...options });
+export const handleLogout = <ThrowOnError extends boolean = false>(options?: Options<HandleLogoutData, ThrowOnError>) => (options?.client ?? client).post<HandleLogoutResponses, unknown, ThrowOnError>({ url: '/logout', ...options });

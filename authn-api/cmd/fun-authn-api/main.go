@@ -285,7 +285,10 @@ func run() error {
 	registerRPCHandlers(mux, server, logger)
 
 	// HTTP endpoints for authentication flow (registers routes on mux)
-	_ = authnhttp.HandlerFromMux(server, mux)
+	_ = authnhttp.HandlerWithOptions(server, authnhttp.StdHTTPServerOptions{
+		BaseRouter:       mux,
+		ErrorHandlerFunc: server.HandleRequestError,
+	})
 
 	corsHandler := cors.New(cors.Options{
 		AllowedOrigins:   cfg.CORSAllowedOrigins,
@@ -300,7 +303,7 @@ func run() error {
 
 	httpServer := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           corsHandler.Handler(mux),
+		Handler:           rootHandler(mux, corsHandler),
 		Protocols:         protocols,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -311,6 +314,16 @@ func run() error {
 	}
 
 	return nil
+}
+
+// rootHandler puts the CORS policy for the console origins in front of mux and
+// serves the OpenAPI document next to it, outside that policy: the document is
+// public and carries its own Access-Control-Allow-Origin: *.
+func rootHandler(mux http.Handler, corsHandler *cors.Cors) http.Handler {
+	root := http.NewServeMux()
+	root.Handle(authnhttp.OpenAPIPath, authnhttp.OpenAPIHandler())
+	root.Handle("/", corsHandler.Handler(mux))
+	return root
 }
 
 // registerRPCHandlers mounts the Connect services and gRPC reflection on mux.

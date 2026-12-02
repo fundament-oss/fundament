@@ -1,0 +1,572 @@
+{
+  "openapi": "3.1.2",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Fundament Authentication API",
+    "description": "The HTTP endpoints of the Fundament authentication service: the browser\nlogin flow (OIDC with PKCE, or password login against Dex) and the JWT\nsession cookie. The Connect RPC services of authn-api are not part of\nthis document.\n",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Fundament OSS",
+      "url": "https://github.com/fundament-oss/fundament"
+    },
+    "license": {
+      "name": "AGPL-3.0",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "The host that serves this document. authn-api runs on its own\nhostname per deployment and serves the document at /openapi.json.\n"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Browser-facing authentication flow endpoints"
+    }
+  ],
+  "paths": {
+    "/login": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Initiate OIDC login flow",
+        "description": "Initiates the OIDC login flow by redirecting to the configured identity provider.\nStores state and PKCE verifier in session cookie for security.\n",
+        "operationId": "handleLogin",
+        "security": [],
+        "parameters": [
+          {
+            "name": "return_to",
+            "in": "query",
+            "description": "Absolute URL to redirect to after successful login. Its origin must be\none this deployment serves (the CORS origin list plus FRONTEND_URL),\nso that a login cannot be used as an open redirect; anything else is\nrefused with 400. Omitted means FRONTEND_URL.\n",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Redirect to OIDC provider",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              },
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SetCookieSession"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/login/methods": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "How this deployment signs people in",
+        "description": "Tells the login page whether to show the password form (/login/password)\nand whether to offer a button that starts /login at the identity\nprovider, and what that provider is called.\n",
+        "operationId": "handleLoginMethods",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The login methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethodsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/password": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Password-based login",
+        "description": "Authenticates a user using email and password credentials.\nUses the OIDC provider's password grant flow.\n",
+        "operationId": "handlePasswordLogin",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SetCookieAuth"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LoginRefused"
+          },
+          "404": {
+            "description": "Password login is not enabled (the identity provider is not Dex)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/callback": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "OIDC callback handler",
+        "description": "Handles the redirect from the OIDC provider after authentication.\nExchanges the authorization code for tokens, creates/updates the user in the database,\nand sets the authentication cookie.\n",
+        "operationId": "handleCallback",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Authorization code from OIDC provider. Absent when the provider\nredirects back with `error` instead.\n",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "State parameter for CSRF protection",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "Error code from OIDC provider (if authentication failed)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_description",
+            "in": "query",
+            "description": "Human-readable error description",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Redirect to frontend or return_to URL",
+            "headers": {
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              },
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SetCookieAuth"
+              }
+            }
+          },
+          "400": {
+            "description": "Sign-in failed at the provider (`error` is set), `code` or `state`\nis missing or empty, or the state does not match the one stored at\n/login\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LoginRefused"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/refresh": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Refresh JWT token",
+        "description": "Refreshes the JWT token using the current valid token from cookie or Authorization header.\nReturns a new token with extended expiry.\n",
+        "operationId": "handleRefresh",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token refreshed successfully",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SetCookieAuth"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Logout user",
+        "description": "Clears the authentication cookie to log out the user. When the\nidentity provider supports RP-initiated logout, the response also\ncarries the URL that ends the session there, which the browser\nnavigates to next.\n",
+        "operationId": "handleLogout",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Logout successful",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/SetCookieAuth"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "headers": {
+      "SetCookieAuth": {
+        "description": "Authentication cookie (fundament_auth). When the provider has an\nend-session endpoint, sign-in also sets fundament_id_token and logout\nclears it.\n",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "SetCookieSession": {
+        "description": "OAuth state cookie (fundament_session) holding the state and PKCE\nverifier until /callback\n",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Location": {
+        "description": "Redirect URL",
+        "schema": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "responses": {
+      "LoginRefused": {
+        "description": "Sign-in refused: the identity provider has not verified the email\naddress of a first sign-in, or the address belongs to another account\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Bad request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "Internal server error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Temporarily unavailable (e.g. the database cannot be reached). The\nsession is still valid; the client must not treat this as a sign-out.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fundament_auth",
+        "description": "JWT token stored in HTTP-only cookie"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT token in Authorization header"
+      }
+    },
+    "schemas": {
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT access token"
+          },
+          "token_type": {
+            "type": "string",
+            "examples": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "Token expiry in seconds",
+            "examples": [
+              86400
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "user"
+        ]
+      },
+      "RefreshResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "New JWT access token"
+          },
+          "token_type": {
+            "type": "string",
+            "examples": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "Token expiry in seconds",
+            "examples": [
+              86400
+            ]
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User ID"
+          },
+          "organization_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Organization ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "User's display name"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Groups the user belongs to"
+          }
+        },
+        "required": [
+          "id",
+          "organization_ids",
+          "name",
+          "groups"
+        ]
+      },
+      "LoginMethodsResponse": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "boolean",
+            "description": "Whether /login/password works (Dex's static users)"
+          },
+          "provider_name": {
+            "type": "string",
+            "description": "Name of the identity provider. Present means the login page\nshows a \"Log in\" button that starts /login; absent means no\nbutton.\n",
+            "examples": [
+              "Pleio"
+            ]
+          }
+        }
+      },
+      "PasswordLoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "User's email address",
+            "examples": [
+              "user@example.com"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "User's password"
+          }
+        }
+      },
+      "LogoutResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "examples": [
+              "ok"
+            ]
+          },
+          "logout_url": {
+            "type": "string",
+            "description": "The identity provider's end-session URL, with the ID token as a\nhint and the console's login page to come back to. Absent when the\nprovider has no end-session endpoint (Dex).\n",
+            "examples": [
+              "https://login.fundamentsso.nl/realms/fundamentsso/protocol/openid-connect/logout?client_id=fundament-poc"
+            ]
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message",
+            "examples": [
+              "Invalid request"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
