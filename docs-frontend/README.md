@@ -38,15 +38,17 @@ them apart by hostname. If the site is published on another host, add it there.
 
 ## Content-Security-Policy
 
-`nginx.conf` sends a Content-Security-Policy that allows inline scripts and
-`<style>` elements by their SHA-256 hash, not as a whole.
-`scripts/csp-sources.mjs` collects those hashes from the built pages and SVGs,
-plus the Umami origin from `src/analytics.ts`, into an nginx snippet. The
-Dockerfile copies it to `/etc/nginx/docs-csp-sources.conf`, which `nginx.conf`
-(installed as `/etc/nginx/conf.d/default.conf`) includes. New inline scripts
-are therefore covered without editing the policy. A script from any other
-origin, or from a `data:` or `blob:` URL, fails that step: allowing one is a
-change to that script, made on purpose.
+The policy is written out in `nginx.conf`, with a comment per source. The site
+is built to need little of it: Astro inlines no stylesheets or bundles
+(`astro.config.ts`), and the site's own scripts are files in `public/`, not
+inline. What is left inline are five small scripts of Starlight, which the
+policy allows by SHA-256 hash.
+
+`scripts/check-csp.mjs` compares the built pages with that policy, in the test
+workflow and in the image build. It changes nothing. When it fails, for example
+after a Starlight upgrade changed one of those scripts, it names the script and
+its hash; read what the script does, then edit the list in `nginx.conf` by hand.
+For a script of our own, put it in a file under `public/` instead.
 
 ## Writing links
 

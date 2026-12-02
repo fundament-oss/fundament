@@ -16,7 +16,16 @@ export default defineConfig({
   image: {
     service: passthroughImageService(),
   },
+  // No inline <style> elements and, with assetsInlineLimit below, no inlined
+  // bundles: the Content-Security-Policy in nginx.conf allows scripts and styles
+  // from this origin, and inline ones only by a hash listed there.
+  build: {
+    inlineStylesheets: 'never',
+  },
   vite: {
+    build: {
+      assetsInlineLimit: 0,
+    },
     css: {
       postcss: './postcss.config.mjs',
     },

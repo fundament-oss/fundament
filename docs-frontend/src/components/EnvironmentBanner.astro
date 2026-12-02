@@ -21,26 +21,9 @@ const { fixed = false } = Astro.props;
   class:list={{ 'environment-banner--fixed': fixed }}
   variant="warning"
   text="This is a test environment. Go to the Fundament PoC"
-  hidden></nldd-status-bar>
-<script is:inline>
-  /* eslint-disable */
-  (function () {
-    var pocUrl = window.fundamentConfig && window.fundamentConfig.pocUrl;
-    var banner = document.getElementById('environment-banner');
-    if (!pocUrl || !banner) return;
-
-    banner.setAttribute('href', pocUrl);
-    banner.hidden = false;
-    if (!banner.classList.contains('environment-banner--fixed')) return;
-
-    /* Measured rather than assumed: it has no height until it upgrades. */
-    var root = document.documentElement;
-    root.setAttribute('data-environment-banner', '');
-    new ResizeObserver(function () {
-      root.style.setProperty('--environment-banner-height', banner.offsetHeight + 'px');
-    }).observe(banner);
-  })();
-</script>
+  hidden
+></nldd-status-bar>
+<script is:inline src="/environment-banner.js"></script>
 
 <script>
   import '@nldd/design-system/status-bar';

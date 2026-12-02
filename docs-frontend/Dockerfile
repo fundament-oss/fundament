@@ -31,14 +31,14 @@ RUN bun run build
 # uses the already-installed package and fails the build loudly.
 RUN bun x pagefind --site dist
 
-# Hash the inline scripts and styles the built pages carry, for the
-# Content-Security-Policy in nginx.conf.
-RUN bun scripts/csp-sources.mjs --site dist --out /app/csp-sources.conf
+# Fail the build when the pages need something the Content-Security-Policy in
+# nginx.conf does not allow.
+COPY docs-frontend/nginx.conf ./
+RUN bun scripts/check-csp.mjs
 
 # Production stage
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY --from=build /app/csp-sources.conf /etc/nginx/docs-csp-sources.conf
 COPY docs-frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

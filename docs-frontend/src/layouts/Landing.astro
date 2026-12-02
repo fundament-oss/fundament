@@ -45,39 +45,52 @@ const isActive = (path: string) => pathname === path || pathname === `${path}/`;
     <nldd-shell>
       <nldd-page>
         <nldd-skip-link slot="header" text="Skip navigation">
-          {
-            /* No logo-href: with one, the design system wraps the ribbon in a
+          {/* No logo-href: with one, the design system wraps the ribbon in a
             span whose line box is taller than the ribbon, and centering it lifts
             the ribbon 4px above the bar, into the test-environment banner. The
-            website title links home already. */
-          }
+            website title links home already. */}
           <nldd-top-navigation-bar website-title="Fundament" website-href="/" width="1280px">
             <nldd-menu-bar slot="global">
-              <nldd-menu-bar-item text="Home" href="/" current={isActive('/') ? '' : undefined}
+              <nldd-menu-bar-item
+                text="Home"
+                href="/"
+                current={isActive('/') ? '' : undefined}
               ></nldd-menu-bar-item>
               <nldd-menu-bar-item
                 text="About"
                 href="/about"
-                current={isActive('/about') ? '' : undefined}></nldd-menu-bar-item>
+                current={isActive('/about') ? '' : undefined}
+              ></nldd-menu-bar-item>
               <nldd-menu-bar-item
                 text="Docs"
                 href="/docs"
-                current={isActive('/docs') ? '' : undefined}></nldd-menu-bar-item>
+                current={isActive('/docs') ? '' : undefined}
+              ></nldd-menu-bar-item>
             </nldd-menu-bar>
             <nldd-menu-bar slot="utility">
-              {
-                /* The three appearance choices as radio items, the way the console
+              {/* The three appearance choices as radio items, the way the console
               account menu offers them. The script below marks the current one and
               stores it in the theme cookie the docs and the other Fundament
-              frontends share (public/theme-cookie.js). */
-              }
+              frontends share (public/theme-cookie.js). */}
               <nldd-menu-bar-item id="appearance-menu" text="Appearance" expandable>
                 <nldd-menu>
-                  <nldd-menu-item data-scheme="auto" text="System" icon="display" type="radio"
+                  <nldd-menu-item
+                    data-scheme="auto"
+                    text="System"
+                    icon="display"
+                    type="radio"
                   ></nldd-menu-item>
-                  <nldd-menu-item data-scheme="light" text="Light" icon="light-mode" type="radio"
+                  <nldd-menu-item
+                    data-scheme="light"
+                    text="Light"
+                    icon="light-mode"
+                    type="radio"
                   ></nldd-menu-item>
-                  <nldd-menu-item data-scheme="dark" text="Dark" icon="dark-mode" type="radio"
+                  <nldd-menu-item
+                    data-scheme="dark"
+                    text="Dark"
+                    icon="dark-mode"
+                    type="radio"
                   ></nldd-menu-item>
                 </nldd-menu>
               </nldd-menu-bar-item>
@@ -85,41 +98,48 @@ const isActive = (path: string) => pathname === path || pathname === `${path}/`;
                 text="GitHub"
                 href="https://github.com/fundament-oss/fundament"
                 target="_blank"
-                rel="nofollow noopener noreferrer"></nldd-menu-bar-item>
+                rel="nofollow noopener noreferrer"
+              ></nldd-menu-bar-item>
             </nldd-menu-bar>
           </nldd-top-navigation-bar>
         </nldd-skip-link>
 
         <slot />
 
-        {
-          /* Only a legal bar: the whole footer is one line, and that is the row the
-        design system reserves for it. The lintje comes with it. */
-        }
+        {/* Only a legal bar: the whole footer is one line, and that is the row the
+        design system reserves for it. The lintje comes with it. */}
         <nldd-page-footer slot="footer" width="1280px">
           <nldd-page-footer-legal-bar slot="legal-bar">
-            <nldd-page-footer-legal-bar-item slot="start" text="Fundament · Open source · AGPL"
+            <nldd-page-footer-legal-bar-item
+              slot="start"
+              text="Fundament · Open source · AGPL"
             ></nldd-page-footer-legal-bar-item>
-            <nldd-page-footer-legal-bar-item slot="end" text="Privacy" href="/privacy"
+            <nldd-page-footer-legal-bar-item
+              slot="end"
+              text="Privacy"
+              href="/privacy"
             ></nldd-page-footer-legal-bar-item>
             <nldd-page-footer-legal-bar-item
               slot="end"
               text="Nederlandse Digitale Dienst"
               href="https://digitaledienst.overheid.nl/"
               target="_blank"
-              rel="noopener noreferrer"></nldd-page-footer-legal-bar-item>
+              rel="noopener noreferrer"
+            ></nldd-page-footer-legal-bar-item>
             <nldd-page-footer-legal-bar-item
               slot="end"
               text="Digilab"
               href="https://digilab.overheid.nl/"
               target="_blank"
-              rel="noopener noreferrer"></nldd-page-footer-legal-bar-item>
+              rel="noopener noreferrer"
+            ></nldd-page-footer-legal-bar-item>
             <nldd-page-footer-legal-bar-item
               slot="end"
               text="GitHub"
               href="https://github.com/fundament-oss/fundament"
               target="_blank"
-              rel="nofollow noopener noreferrer"></nldd-page-footer-legal-bar-item>
+              rel="nofollow noopener noreferrer"
+            ></nldd-page-footer-legal-bar-item>
           </nldd-page-footer-legal-bar>
         </nldd-page-footer>
       </nldd-page>
@@ -148,50 +168,4 @@ const isActive = (path: string) => pathname === path || pathname === `${path}/`;
   import '@nldd/design-system/page-footer';
 </script>
 
-<script is:inline>
-  /* eslint-disable */
-  (function () {
-    var htmlEl = document.documentElement;
-    var media = window.matchMedia('(prefers-color-scheme: dark)');
-
-    /* 'auto' rather than 'system', because that is the word Starlight and
-       theme-cookie.js use. The menu says System, which is what a reader
-       expects to see. */
-    function paint(choice) {
-      var isDark = choice === 'dark' || (choice === 'auto' && media.matches);
-      htmlEl.dataset.scheme = isDark ? 'dark' : 'light';
-      htmlEl.classList.toggle('dark', isDark);
-
-      var menu = document.getElementById('appearance-menu');
-      if (!menu) return;
-      menu.querySelectorAll('nldd-menu-item[data-scheme]').forEach(function (item) {
-        item.toggleAttribute('selected', item.dataset.scheme === choice);
-      });
-    }
-
-    var choice = window.fundamentTheme.choice();
-    paint(choice);
-
-    /* Following the system means following it while the page is open, not only
-       at load: a laptop that switches at sunset switches this page with it. */
-    media.addEventListener('change', function () {
-      if (choice === 'auto') paint(choice);
-    });
-
-    document.addEventListener('select', function (event) {
-      var item = event.target.closest && event.target.closest('nldd-menu-item[data-scheme]');
-      if (!item) return;
-      choice = item.dataset.scheme;
-      window.fundamentTheme.store(choice);
-      paint(choice);
-    });
-
-    /* Pick up a choice made in another Fundament frontend while this tab was
-       in the background. */
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible') return;
-      choice = window.fundamentTheme.choice();
-      paint(choice);
-    });
-  })();
-</script>
+<script is:inline src="/landing-theme.js"></script>

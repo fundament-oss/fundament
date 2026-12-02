@@ -675,11 +675,11 @@ jobs:
         working-directory: docs-frontend
         run: bun run build
 
-      # Fails on a script from an origin the Content-Security-Policy does not
-      # allow, the same way the image build does.
-      - name: Hash inline scripts and styles for the CSP
+      # Fails when the built pages need something the Content-Security-Policy
+      # in nginx.conf does not allow, the same way the image build does.
+      - name: Check the pages against the CSP
         working-directory: docs-frontend
-        run: node scripts/csp-sources.mjs --site dist --out "$RUNNER_TEMP/csp-sources.conf"
+        run: node scripts/check-csp.mjs
 
 
   go-fix:
