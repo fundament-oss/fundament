@@ -55,6 +55,6 @@ Feature: Node pool quota
   # The accessibility check of the form, here for the cluster the Background
   # brings (see accessibility.feature).
   @api @node-pool-quota @a11y
-  Scenario: The node pool form meets WCAG 2.1 AA
+  Scenario: The node pool form meets WCAG 2.2 AA
     When I open the node pools of that cluster
-    Then the page meets WCAG 2.1 AA
+    Then the page meets WCAG 2.2 AA
