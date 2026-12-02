@@ -1,0 +1,229 @@
+:showtitle:
+:toc: left
+:numbered:
+:icons: font
+:sidebar-order: 26
+:state: prediscussion
+
+= FUN-26 Central multi-tenant Ceph storage
+
+== Introduction
+
+Fundament's ceph-rook plugin builds a Ceph cluster from the node disks of an organization's own cluster. This FUN explores a second offering for organizations that do not want to run storage themselves: block, file and object storage from a central Ceph cluster run by the platform operator. It works out the disaggregated option of link:/adr/0014-storage-architecture[ADR-0014] and the shared infrastructure that link:/adr/0015-distributed-storage[ADR-0015] mentions.
+
+The goal is to find out which protocols are viable in this model, and what a proof of concept must prove. The FUN looks at two sides: the central Ceph cluster, and the organizations' clusters that consume it.
+
+== Model
+
+* A central Ceph cluster runs on dedicated storage nodes, operated by the platform operator. Rook is the intended deployment; cephadm, or Rook with parts deployed by us, comes into view where Rook falls short.
+* A central cluster is a unit that repeats, per region and as limits are reached. Each organization is placed on one. Large organizations with specific security requirements could get a dedicated unit of their own.
+* The tenant is the organization (link:/adr/0011-organizational-hierarchy[ADR-0011]).
+* The central cluster is shared infrastructure, an exception to link:/adr/0008-tenant-isolation-model[ADR-0008] like the Gardener seeds; adopting it requires amending that ADR. It keeps data separation per organization, gateway-only access and quotas per organization. It gives up dedicated disks, dedicated monitors and OSDs, and by default dedicated gateway processes.
+* Gateways are shared by default: authentication and TLS separate the organizations, as at a public cloud. An organization gets gateways of its own where that does not hold yet (NFS, see below) or where it needs them, for example RGW pods that use its own key server.
+* Gateways sit in a storage VRF behind load-balancer addresses that forward only the data ports. Each organization's VRF (link:/adr/0023-tenant-network-isolation[ADR-0023]) gets a leaked route to those addresses only, the same mechanism ADR-0023 uses for internet access, and its per-organization firewall filters the ports. Ceph's internal network is never leaked. Unverified: whether overlapping address ranges of organizations need NAT on the return path, and whether NVMe multipath needs an address per gateway.
+
+Terms:
+
+* *Shoot*, *seed*: Gardener's names for an organization's cluster and for the operator cluster that runs the shoots' control planes.
+* *VRF*: a separate routed network per organization.
+* *Gateway*: the daemon an organization talks to: RGW for S3, the NVMe-oF gateway for NVMe/TCP, Ganesha for NFS.
+* *Subsystem*, *NQN*: an NVMe-oF target that holds an organization's volumes (*NVMe namespaces*); an NQN names a host or a subsystem in allow-lists.
+* *cephx*: Ceph's own keys for clients and daemons.
+* *DH-HMAC-CHAP*, *TLS PSK*: NVMe/TCP authentication, and encryption with a pre-shared key.
+* *SSE-C*, *SSE-KMS*: S3 encryption at rest with a key the client sends with each request, or one the gateway fetches from a key server.
+
+== Requirements
+
+. Organizations reach only gateways: S3 (RGW), NVMe/TCP (NVMe-oF gateway) and NFS (NFS-Ganesha). This rules out RBD and CephFS. With those, an organization's nodes are Ceph clients and need network access to every monitor, OSD and MDS. A cephx key limits which data a client may touch, not what it can reach: every bug in Ceph's internal protocol becomes reachable from every organization.
+. An organization's VRF reaches only the data ports of the gateways, never their management ports.
+. Data is encrypted at rest and in transit. At rest, Ceph encrypts every OSD disk with dm-crypt and keeps the keys in a key management server.
+. Capacity quotas per organization, and rate limits where the protocol has them.
+. After onboarding, an organization creates, resizes and deletes its storage without an operator. Onboarding, quota changes and rotation of root keys go through the Fundament API.
+
+Encryption with a key that only the organization holds is scored as well, for organizations with high security requirements. Where no protocol offers it, Fundament's in-cluster ceph-rook plugin remains their option.
+
+== Ceph side: the central cluster
+
+Versions: Ceph 20.2 (Tentacle) and 21.2 (Umbrella), Rook 1.21.
+
+=== What the gateways offer
+
+[cols="1,2,2,2", options="header"]
+|===
+| | Object (RGW) | Block (NVMe-oF) | File (NFS-Ganesha on CephFS)
+
+| Isolation
+| RGW account per organization, with quotas. Every RGW on a zone serves all accounts, so shared RGW pods are the normal case.
+| Subsystem per organization with a host NQN allow-list. All organizations' connections end in the same gateway process. One organization that finds an exploitable bug in it reaches every organization's block data, and with Rook more (see below).
+| Export per organization, `root_squash` set explicitly. An export's cephx key reaches the whole filesystem's data pool, so a CephFS per organization where separation must hold below the gateway. Unverified: whether a shared Ganesha shows one organization the export names of another.
+
+| Exposure to organizations
+| S3 endpoint.
+| NVMe/TCP data port. Besides it, the gateway has a management API (gRPC, port 5500) that creates volumes and decides which hosts may attach them, and a discovery service (port 8009) that lists volumes. Anyone reaching the management API can attach another organization's volume.
+| NFS endpoint.
+
+| Encryption in transit
+| S3 signatures over TLS.
+| DH-HMAC-CHAP authenticates; TLS PSK encrypts.
+| Kerberos, or TLS with Ganesha 10 or later, which the Ceph images do not ship yet. Without either: IP allow-lists and plaintext, which do not separate organizations behind NAT.
+
+| Encryption at rest and ownership of keys
+| At rest: OSD encryption under the operator's key. SSE-C: the organization sends its key with each request and the operator never stores it, but the gateway handles key and plaintext while serving. SSE-KMS with the organization's own Vault: the gateway fetches the key, same exposure. Out of the operator's reach only with encryption in the organization's application.
+| At rest: OSD encryption under the operator's key. LUKS on the organization's node keeps key and plaintext out of the operator's reach.
+| At rest: OSD encryption under the operator's key. Organization's key: only encryption in the organization's application, because Ganesha handles the plaintext.
+
+| Quota, QoS
+| Quotas per account, user and bucket; rate limits per user and bucket. RGW keeps counters per daemon, so limits are approximate across gateways.
+| Pool and RBD quotas. QoS per volume only, not per organization.
+| CephFS quotas per export. Ganesha QoS from Ceph 21.
+
+| HA, limits per cluster
+| Stateless; scale out RGW pods.
+| Volumes per unit are the limit, see below. Unverified: failover time.
+| Failover of a server is a restart plus a grace period, the time clients get to reclaim their locks (90 s by default).
+|===
+
+NVMe-oF limits per unit: at most 4 gateway groups of 8 gateways; per group 128 subsystems, 4096 volumes and 2048 hosts; per subsystem 512 volumes and 128 hosts. A unit therefore carries about 16,000 volumes and 8,000 hosts for block, and an organization with more than 128 nodes needs more than one subsystem. Unverified: whether the 4 groups are enforced or only qualified.
+
+=== Deployment options
+
+Three ways to deploy the central cluster, compared where they differ. For object storage they hardly do. The third keeps Rook for the cluster but runs the NVMe-oF gateway as a deployment of our own, set up with the Ceph commands cephadm uses: a gateway key limited to RBD (`ceph auth get-or-create`) and registration with the monitors (`ceph nvme-gw create`). Operators that already run Ceph this way could answer part of what the proof of concept would otherwise test.
+
+[cols="1,2,2,2", options="header"]
+|===
+| | Rook | cephadm | Rook with a gateway of our own
+
+| NVMe-oF gateway key
+| `client.admin`, the key to the whole Ceph cluster: a gateway exploit reaches object and file data too.
+| Its own key, limited to RBD.
+| As cephadm.
+
+| NVMe-oF management API
+| No authentication; only a network policy can shield it. Rook merges extra gateway settings, but has no field to mount the certificates mTLS needs.
+| mTLS available. ceph-csi's gRPC client does not speak TLS yet, so turning it on breaks ceph-csi.
+| As cephadm.
+
+| NVMe-oF discovery
+| Listens on all addresses, unless overridden in the gateway settings.
+| Bound to chosen addresses per host.
+| Bound to chosen addresses.
+
+| NVMe-oF maturity
+| `CephNVMeOFGateway` experimental since Rook 1.19, privileged.
+| The base of the vendor build that ships the gateway as GA. Upstream Ceph documents no GA status.
+| The same gateway image; its manifests, registration, key rotation and upgrades are ours to maintain. Unverified: that Rook leaves a gateway it does not own alone.
+
+| NFS
+| Several active servers per `CephNFS` possible, HA not guaranteed. Kerberos experimental. TLS only with a custom Ganesha image.
+| Active-active ingress from Ceph 21. TLS configuration from Ceph 21, still with a Ganesha 10 image.
+| As Rook.
+
+| RGW accounts
+| `CephObjectStoreAccount` experimental, documented for the Ceph main-branch image only.
+| Managed with `radosgw-admin`; accounts are in Ceph since 19.
+| As Rook.
+
+| Operations
+| Kubernetes and GitOps, like the rest of the platform.
+| Ceph on hosts with podman: a second operational model.
+| As Rook, plus the gateway deployment.
+|===
+
+== Client side: the organizations' clusters
+
+The organization is admin in its shoot and can read everything placed in it. The seed is operator side, so what needs credentials the organization must not see belongs on the seed, and what has to touch the node belongs in the shoot. The seed may reach the gateways' management API, the shoot only their data ports. Gardener splits CSI drivers in two: the controller, which talks to the storage system, runs in the shoot's control plane on the seed; the node plugin, which attaches and mounts volumes on each node, runs in the shoot. metal-stack's https://github.com/metal-stack/duros-controller[duros-controller] uses that pattern for central NVMe/TCP storage. The platform side of all three protocols fits in a Gardener extension.
+
+[cols="1,2,2,2", options="header"]
+|===
+| | Object (RGW) | Block (NVMe-oF) | File (NFS)
+
+| In the shoot
+| S3 credentials in a Secret. No Rook: ObjectBucketClaims need the Rook operator, and Rook's external mode needs monitor access.
+| A node plugin around the kernel's NVMe/TCP client, which is mature. Upstream: the ceph-csi node plugin, not generally available, no TLS PSK yet. Own implementation: `nvme connect` with TLS, format and mount. Unverified: kernel TLS on our node images.
+| `csi-driver-nfs`: GA. Unverified: that it mounts with Kerberos or TLS.
+
+| On the seed
+| Nothing.
+| A controller that uses the management API, which knows no tenants. Upstream: the ceph-csi controller, not generally available, no TLS to the management API; it also needs a cephx key and access to monitors and OSDs. Own implementation: the stock CSI sidecars plus the gateway's gRPC API over mTLS, which also creates the RBD image, so the seed needs no cephx key.
+| Nothing.
+
+| Onboarding by the platform
+| An RGW account, created through the RGW admin API; its root credentials go to the organization.
+| A subsystem, with its host allow-list and keys kept in step with the shoot's nodes as they scale.
+| An export with a quota, and a CephFS and a Ganesha where needed.
+
+| Self-service
+| Buckets, users and keys through the account's S3 and IAM API. COSI is alpha; beta is planned for Kubernetes 1.38.
+| PVCs, answered by the controller on the seed.
+| PVCs, as a directory each. Unverified: a quota per PVC; without one, resizing has no effect.
+|===
+
+== Verdict
+
+[cols="1,2,2,1", options="header"]
+|===
+| Protocol | Ceph side | Client side | Verdict
+
+| Object
+| Ready, with accounts created by Fundament through the RGW admin API rather than Rook's experimental account resource.
+| Ready: credentials handed over, then the S3 and IAM API.
+| Viable with conditions: accounts provisioned by the platform, shared RGW by default.
+
+| Block
+| With Rook a severe gap: `client.admin` and an unauthenticated management API. With cephadm or a gateway of our own closed, except that one gateway process serves every organization.
+| Upstream ceph-csi: not generally available, no TLS PSK, no TLS to the management API. Our own driver closes those gaps.
+| Not viable with Rook and ceph-csi today. Viable with conditions with our own driver on cephadm or a gateway of our own.
+
+| File
+| Shared Ganesha separates organizations only by client IP until Kerberos or TLS works end to end. A CephFS per organization where separation must hold, Ceph 21 for QoS.
+| Ready with `csi-driver-nfs`, if it mounts with Kerberos or TLS.
+| Not viable on a shared Ganesha today. Viable with conditions with a Ganesha per organization on its own address.
+|===
+
+Rook stays the intended deployment for object and file. For block, cephadm and Rook with a gateway of our own are the alternatives the proof of concept tests. Until then, organizations that need block storage use Fundament's in-cluster ceph-rook plugin.
+
+== Open questions
+
+* ADR-0015 replicates storage across the three availability zones of link:/adr/0009-availability-zones[ADR-0009]. May central storage deviate from that? Organizations that need it could otherwise use Fundament's in-cluster ceph-rook plugin.
+* The target size of a unit in organizations, and whether a pool and a CephFS per organization hold at that size, or RADOS namespaces take their place.
+* How one organization is kept from starving others: Ceph has no limit per organization at the OSDs, and block QoS is per volume.
+* Up to which data classification a shared unit may be used; ADR-0008 cites EUCS SEAL-4.
+* Audit trail per organization: which gateway and RGW logs reach it.
+* The operator can read all data, except data the organization encrypts itself (LUKS on its nodes, encryption in its application). Is that acceptable, and is it stated to organizations?
+* Self-encrypting drives as an extra layer under dm-crypt. Their firmware encryption cannot be audited, and unverified: whether metal-stack can manage their keys.
+* Which credentials sit on the seed: a block controller per shoot control plane, each with access to a management API that knows no tenants, or one Fundament broker that scopes requests per organization.
+* Where Fundament keeps account root keys and DH-HMAC-CHAP secrets, and how they reach the organization's cluster.
+* Which operators run Ceph with the NVMe-oF gateway outside Rook or with cephadm, and what their experience is.
+* How the exception to ADR-0008 meets link:/adr/0016-compliance-by-design[ADR-0016].
+
+== What the proof of concept must prove
+
+Ceph side:
+
+. Through the leaked routes, organizations reach only the gateways' data ports: not monitors or OSDs, not the NVMe-oF management API or discovery.
+. Quotas and rate limits hold with several gateways.
+. SSE-C, and SSE-KMS with the organization's Vault.
+. NFS with Kerberos or TLS end to end, and Ganesha failover and grace period under load.
+. Ceph holds up with a pool and a CephFS per organization, or RADOS namespaces, at the target size of a unit.
+. Throughput of Ganesha compared with native CephFS.
+. Block on cephadm and on Rook with a gateway of our own, with Rook as the baseline, the management API firewalled off and test organizations only: NQN allow-lists and DH-HMAC-CHAP inside one gateway group, gateway failover, and throughput compared with RBD.
+
+Client side:
+
+. An organization creates, resizes and deletes buckets, volumes and shares without operator action; root keys rotate and quotas change through the Fundament API; deleting an organization removes its data.
+. Block, with ceph-csi and with our own driver: the controller on the seed answers PVCs in the shoot, the node plugin attaches, and LUKS works on the device. With our own driver also mTLS to the management API, image creation through the gateway, and TLS PSK to the data port.
+
+== Out of scope
+
+Backup and disaster recovery (a separate ADR, see ADR-0015), billing and metering, and moving organizations from in-cluster to central storage.
+
+== References
+
+* https://docs.ceph.com/en/latest/rbd/nvmeof-overview/[Ceph NVMe-oF gateway]
+* https://rook.io/docs/rook/latest/Storage-Configuration/Block-Storage-RBD/nvme-of/[Rook NVMe-oF]
+* https://rook.io/docs/rook/latest-release/CRDs/ceph-nfs-crd/[Rook CephNFS]
+* https://docs.ceph.com/en/latest/radosgw/account/[RGW accounts]
+* https://docs.ceph.com/en/latest/radosgw/encryption/[RGW encryption]
+* https://rook.io/docs/rook/latest-release/Storage-Configuration/Advanced/key-management-system/[Rook OSD encryption keys]
+* https://github.com/gardener/gardener-extension-provider-aws/tree/master/charts/internal/seed-controlplane/charts[Gardener provider extension: CSI controller on the seed]
+* https://github.com/kubernetes/enhancements/tree/master/keps/sig-storage/1979-object-storage-support[COSI KEP]
