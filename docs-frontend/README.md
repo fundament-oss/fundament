@@ -36,6 +36,20 @@ posting localhost hits into the live dashboard, so do not drop it. It lists the
 sandbox and the PoC host; both report to the same Umami website, which tells
 them apart by hostname. If the site is published on another host, add it there.
 
+## Content-Security-Policy
+
+The policy is written out in `nginx.conf`, with a comment per source. The site
+is built to need little of it: Astro inlines no stylesheets or bundles
+(`astro.config.ts`), and the site's own scripts are files in `public/`, not
+inline. What is left inline are five small scripts of Starlight, which the
+policy allows by SHA-256 hash.
+
+`scripts/check-csp.mjs` compares the built pages with that policy, in the test
+workflow and in the image build. It changes nothing. When it fails, for example
+after a Starlight upgrade changed one of those scripts, it names the script and
+its hash; read what the script does, then edit the list in `nginx.conf` by hand.
+For a script of our own, put it in a file under `public/` instead.
+
 ## Writing links
 
 Write links in the relative form that works on GitHub. `scripts/sync-docs.mjs`

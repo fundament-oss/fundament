@@ -1,8 +1,9 @@
 ---
 // Starlight's theme provider, fed from the theme cookie shared with the other
 // Fundament frontends (see public/theme-cookie.js). Starlight's own inline
-// script reads localStorage, so the cookie is copied there first. All three are
-// classic scripts, so they run in order before first paint.
+// script reads localStorage, so the cookie is copied there first
+// (public/starlight-theme-sync.js). All four are classic scripts, so they run in
+// order before first paint.
 //
 // config.js is loaded here, in <head>, for every Starlight page: it carries the
 // cookie's domain, the Console and marketplace URLs environment-links.js puts
@@ -13,7 +14,5 @@ import Default from '@astrojs/starlight/components/ThemeProvider.astro';
 <script is:inline src="/config/config.js"></script>
 <script is:inline src="/theme-cookie.js"></script>
 <script is:inline src="/environment-links.js"></script>
-<script is:inline>
-  window.fundamentTheme.syncStarlight();
-</script>
+<script is:inline src="/starlight-theme-sync.js"></script>
 <Default />
