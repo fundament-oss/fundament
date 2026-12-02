@@ -47,7 +47,6 @@ import {
   installPhase,
   isInstallInProgress,
   isInstallTerminating,
-  reportedStatusMessage,
 } from '../utils/plugin-install-status';
 import createInstallPoller from '../utils/install-poller';
 import sortByName from '../utils/sort-by-name';
@@ -60,6 +59,8 @@ import PluginInstallationService, {
 import PluginInstallWatchService, {
   type InstallWatchTarget,
 } from '../plugin-installation/install-watch.service';
+import PluginInstallDetailsComponent from '../plugin-installation/plugin-install-details.component';
+import type { PluginInstallationCondition } from '../plugin-resources/types';
 import injectBrowsePluginsUrl from './browse-plugins-url';
 
 import '@nldd/design-system/activity-indicator';
@@ -148,6 +149,7 @@ interface InstallWithCluster {
   configInvalid: boolean;
   // Why the installation is in its phase (status.message).
   message: string;
+  conditions: PluginInstallationCondition[];
 }
 
 // Extended category type with count for filtering
@@ -168,11 +170,13 @@ export interface InstallStatusRow {
   badgeColor: string;
   // The pinned version; '' while a new install has not recorded one.
   version: string;
-  // What the installation reports, quoted; '' when it says nothing.
+  // What the installation reports, unabridged and unquoted; '' when it says
+  // nothing. Shown by app-plugin-install-details, which labels it.
   message: string;
   // A failure caused by configuration the controller rejected: retrying
   // replays it, so the way out is uninstalling and installing again.
   configInvalid: boolean;
+  conditions: PluginInstallationCondition[];
 }
 
 /**
@@ -200,7 +204,7 @@ function isOfficialPlugin(plugin: { tags: string[] }): boolean {
 
 @Component({
   selector: 'app-plugins',
-  imports: [InstallPluginModalComponent, PluginIconComponent],
+  imports: [InstallPluginModalComponent, PluginIconComponent, PluginInstallDetailsComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plugins.component.html',
@@ -591,6 +595,7 @@ export default class PluginsComponent implements OnInit, OnDestroy {
               version: item.spec?.definitionRef?.pluginVersion ?? '',
               configInvalid: hasInvalidConfig(item),
               message: item.status?.message ?? '',
+              conditions: item.status?.conditions ?? [],
             })),
           )
           .catch((): InstallWithCluster[] | null => null),
@@ -889,8 +894,9 @@ export default class PluginsComponent implements OnInit, OnDestroy {
           label: display.label,
           badgeColor: display.badgeColor,
           version: install.version,
-          message: issue?.message ?? reportedStatusMessage(install.message),
+          message: install.message,
           configInvalid: install.configInvalid,
+          conditions: install.conditions,
         };
       });
   }
@@ -1025,8 +1031,9 @@ export default class PluginsComponent implements OnInit, OnDestroy {
         install.clusterId === clusterId &&
         install.organizationName === organizationName &&
         install.pluginName === pluginName
-          ? // The message belongs to the phase the poll last read; the next poll fills it in.
-            { ...install, phase, ready: phase === 'Running', message: '' }
+          ? // The message and conditions belong to the phase the poll last read;
+            // the next poll fills them in.
+            { ...install, phase, ready: phase === 'Running', message: '', conditions: [] }
           : install,
       ),
     );
@@ -1059,6 +1066,7 @@ export default class PluginsComponent implements OnInit, OnDestroy {
         version: selection.version,
         configInvalid: false,
         message: '',
+        conditions: [],
       })),
     ]);
 
