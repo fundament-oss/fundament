@@ -1,0 +1,99 @@
+{{/*
+security.txt (RFC 9116): where to report a vulnerability in this installation,
+at /.well-known/security.txt on every listed hostname. No pod serves it; Envoy
+Gateway answers from the ConfigMap through an HTTPRouteFilter direct response,
+so this needs Envoy Gateway as the gateway. The exact path match wins over the
+prefix match of the route that serves the rest of a hostname.
+*/}}
+{{- if $.Values.securityTxt.httproute.enabled }}
+{{- $cfg := $.Values.securityTxt }}
+{{- if not $cfg.httproute.parentRefs }}{{ fail "securityTxt.httproute.parentRefs is required when httproute is enabled" }}{{ end }}
+{{- if not $cfg.httproute.hostnames }}{{ fail "securityTxt.httproute.hostnames is required when httproute is enabled: a route without hostnames answers on every host of the gateway" }}{{ end }}
+{{- range $cfg.httproute.hostnames }}{{ if contains "*" . }}{{ fail (printf "securityTxt.httproute.hostnames %q is a wildcard: every Canonical URL needs a concrete hostname, so list the hostnames one by one" .) }}{{ end }}{{ end }}
+{{- if not $cfg.contact }}{{ fail "securityTxt.contact is required when securityTxt.httproute is enabled: RFC 9116 requires at least one Contact field" }}{{ end }}
+{{- range $cfg.contact }}
+{{- if not (regexMatch "^(mailto:|https://|tel:)[^\\s]+$" .) }}{{ fail (printf "securityTxt.contact %q must be a URI starting with mailto:, https:// or tel:, without whitespace" .) }}{{ end }}
+{{- end }}
+{{- $expires := mustToDate "2006-01-02T15:04:05Z07:00" (required "securityTxt.expires is required when securityTxt.httproute is enabled, e.g. 2027-06-01T00:00:00Z" $cfg.expires) }}
+{{- if lt ($expires | unixEpoch | int64) (now | unixEpoch | int64) }}{{ fail (printf "securityTxt.expires %s is in the past: a security.txt that has expired tells researchers the contact is stale" $cfg.expires) }}{{ end }}
+{{- $lines := list }}
+{{- range $cfg.contact }}{{ $lines = append $lines (printf "Contact: %s" .) }}{{ end }}
+{{- $lines = append $lines (printf "Expires: %s" $cfg.expires) }}
+{{- if $cfg.preferredLanguages }}{{ $lines = append $lines (printf "Preferred-Languages: %s" $cfg.preferredLanguages) }}{{ end }}
+{{- if $cfg.policy }}
+{{- if not (regexMatch "^https://[^\\s]+$" $cfg.policy) }}{{ fail (printf "securityTxt.policy %q must be an https:// URL without whitespace" $cfg.policy) }}{{ end }}
+{{- $lines = append $lines (printf "Policy: %s" $cfg.policy) }}
+{{- end }}
+{{- if and $cfg.preferredLanguages (not (regexMatch "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*(, ?[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)*$" $cfg.preferredLanguages)) }}{{ fail (printf "securityTxt.preferredLanguages %q must be a comma-separated list of language tags, e.g. nl, en" $cfg.preferredLanguages) }}{{ end }}
+{{- /* Canonical: the URLs the file is served on. Derived from the hostnames unless given, which an installation on a non-default port has to do. */}}
+{{- $canonical := $cfg.canonical }}
+{{- if not $canonical }}{{ range $cfg.httproute.hostnames }}{{ $canonical = append $canonical (printf "https://%s/.well-known/security.txt" .) }}{{ end }}{{ end }}
+{{- range $canonical }}
+{{- if not (regexMatch "^https://[^\\s/?#]+/\\.well-known/security\\.txt$" .) }}{{ fail (printf "securityTxt.canonical %q must be an https:// URL ending in /.well-known/security.txt" .) }}{{ end }}
+{{- $lines = append $lines (printf "Canonical: %s" .) }}
+{{- end }}
+{{- /* Every hostname the file is served on needs its own Canonical: a reader does not trust a file whose own URL is not listed. */}}
+{{- range $host := $cfg.httproute.hostnames }}
+{{- $pattern := printf "^https://%s(:[0-9]+)?/\\.well-known/security\\.txt$" (regexQuoteMeta $host) }}
+{{- $covered := false }}
+{{- range $canonical }}{{ if regexMatch $pattern . }}{{ $covered = true }}{{ end }}{{ end }}
+{{- if not $covered }}{{ fail (printf "securityTxt.canonical has no entry for hostname %s" $host) }}{{ end }}
+{{- end }}
+{{- $body := printf "%s\n" (join "\n" $lines) }}
+{{- /* Envoy may expand %...% command operators in a direct response body, and plain text has no escape for it. */}}
+{{- if contains "%" $body }}{{ fail "securityTxt values must not contain a % character" }}{{ end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-security-txt
+  labels:
+    {{- include "fundament.labels" (dict "root" $ "name" "security-txt" "component" "gateway") | nindent 4 }}
+data:
+  response.body: {{ $body | quote }}
+
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: {{ $.Release.Name }}-security-txt
+  labels:
+    {{- include "fundament.labels" (dict "root" $ "name" "security-txt" "component" "gateway") | nindent 4 }}
+spec:
+  directResponse:
+    contentType: text/plain; charset=utf-8
+    statusCode: 200
+    body:
+      type: ValueRef
+      valueRef:
+        group: ""
+        kind: ConfigMap
+        name: {{ $.Release.Name }}-security-txt
+
+{{- /* An HTTPRoute takes at most 16 hostnames, so a longer list is spread over several routes. */}}
+{{- range $i, $hostnames := chunk 16 $cfg.httproute.hostnames }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $.Release.Name }}-security-txt{{ if $i }}-{{ add $i 1 }}{{ end }}
+  labels:
+    {{- include "fundament.labels" (dict "root" $ "name" "security-txt" "component" "gateway") | nindent 4 }}
+spec:
+  parentRefs:
+    {{- toYaml $cfg.httproute.parentRefs | nindent 4 }}
+  hostnames:
+    {{- toYaml $hostnames | nindent 4 }}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /.well-known/security.txt
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: {{ $.Release.Name }}-security-txt
+{{- end }}
+{{- end }}
