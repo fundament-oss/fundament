@@ -33,3 +33,37 @@ jobs:
         env:
           BASE_REV: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: mise exec -- golangci-lint run --new-from-rev "$BASE_REV" ./...
+
+  buf-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: just aqua:bufbuild/buf
+
+      - name: Run buf lint
+        run: mise exec just aqua:bufbuild/buf -- just buf-lint
+
+  buf-breaking:
+    # Compares the contracts in the pull request with those on its base branch.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The base branch has to be present to compare against.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: just aqua:bufbuild/buf
+
+      - name: Run buf breaking
+        env:
+          BASE_REV: origin/${{ github.base_ref }}
+        run: mise exec just aqua:bufbuild/buf -- just buf-breaking "$BASE_REV"

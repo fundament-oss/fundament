@@ -6,6 +6,16 @@ deps:
 lint:
   use:
     - STANDARD
+  # Update and delete methods return google.protobuf.Empty. Replacing it with
+  # a named response per method changes the generated handler and client
+  # signatures of every service in this package.
+  rpc_allow_google_protobuf_empty_responses: true
+  # The files sit in v1/ with package dcim.v1. Moving them to dcim/v1/ changes
+  # every import statement and the paths of all generated Go and TypeScript
+  # code, here and in the frontends.
+  ignore_only:
+    PACKAGE_DIRECTORY_MATCH:
+      - v1
 breaking:
   use:
     - FILE
