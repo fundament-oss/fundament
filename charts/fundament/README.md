@@ -37,66 +37,16 @@ consoleFrontend:
       - console.example.com
 ```
 
-With one HTTPS listener per hostname, each service names its own listener.
-
-When the Gateway is in another namespace than the chart release, as in this example, its
-listeners must allow routes from the release namespace (`allowedRoutes.namespaces`). A
-listener accepts routes from its own namespace only by default, and a route it does not
-accept stays unattached.
+A Gateway in another namespace than the chart release must allow routes from the release
+namespace on that listener (`allowedRoutes.namespaces`).
 
 The Gateway owner provides:
 
-- a permanent redirect (301, RFC 9110 section 15.4.2) from HTTP to HTTPS on the HTTP
-  listener;
-- `Strict-Transport-Security` (RFC 6797) on HTTPS responses, at least
-  `max-age=31536000`. Add `includeSubDomains` only when every subdomain of the hostname
-  is served over HTTPS, including subdomains delegated to other clusters or parties;
+- a permanent redirect (301) from HTTP to HTTPS on the HTTP listener;
+- `Strict-Transport-Security: max-age=31536000` on HTTPS responses;
 - TLS 1.2 as the minimum protocol version.
 
-With Envoy Gateway, for a Gateway `gateway` in `gateway-ns` with listeners `http` and
-`https`:
-
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: https-redirect
-  namespace: gateway-ns
-spec:
-  parentRefs:
-    - name: gateway
-      sectionName: http
-  # No hostnames: matches every host on the listener. A route lists at most 16
-  # hostnames; listing more takes more than one route.
-  rules:
-    - filters:
-        - type: RequestRedirect
-          requestRedirect:
-            scheme: https
-            statusCode: 301
----
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: ClientTrafficPolicy
-metadata:
-  name: gateway
-  namespace: gateway-ns
-spec:
-  targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: Gateway
-      name: gateway
-  tls:
-    minVersion: "1.2"
-  headers:
-    lateResponseHeaders:
-      set:
-        - name: Strict-Transport-Security
-          value: max-age=31536000
-```
-
-The ACME solver's HTTPRoute for `/.well-known/acme-challenge/` names its hostname and a
-longer path, so it takes precedence over the redirect. An application route still
-attached to the HTTP listener does too, so check every hostname:
+Check every hostname:
 
 ```sh
 curl -sI http://console.example.com/       # 301, location: https://console.example.com/
