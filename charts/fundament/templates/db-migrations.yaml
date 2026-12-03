@@ -104,7 +104,7 @@ spec:
             - name: TREK_POSTGRES_DATABASE
               value: fundament
             - name: TREK_POSTGRES_SSLMODE
-              value: disable
+              value: verify-full
             - name: TREK_RESET_DATABASE
               value: {{ if include "fundament.development.reset" $ }}"true"{{ else }}"false"{{ end }}
             # trek inserts fixtures only on a from-scratch apply, so this
@@ -129,7 +129,10 @@ spec:
             - name: PGDATABASE
               value: fundament
             - name: PGSSLMODE
-              value: disable
+              value: verify-full
+            # Read by trek, psql and pg_dump alike.
+            - name: PGSSLROOTCERT
+              value: {{ include "fundament.db.caPath" . }}
 {{- if and (include "fundament.development.reset" $) $.Values.openfga.enabled }}
             - name: OPENFGA_DATASTORE_URI
               valueFrom:
@@ -137,5 +140,9 @@ spec:
                   name: db-fun-openfga
                   key: uri
 {{- end }}
+          volumeMounts:
+            {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
           {{- include "fundament.resources" (dict "resources" (dig "migrations" "resources" dict $.Values.db) "indent" 10) }}
+      volumes:
+        {{- include "fundament.db.caVolume" $ | nindent 8 }}
 {{- end }}

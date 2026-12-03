@@ -50,7 +50,11 @@ spec:
               value: {{ $.Values.externalUrls.corsAllowedOrigins | default $.Values.externalUrls.dcim }}
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "http") | nindent 10 }}
+          volumeMounts:
+            {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
           {{- include "fundament.resources" (dict "resources" $.Values.platformAdminApi.resources "indent" 10) }}
+      volumes:
+        {{- include "fundament.db.caVolume" $ | nindent 8 }}
 
 ---
 apiVersion: v1

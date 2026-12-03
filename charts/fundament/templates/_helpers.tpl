@@ -119,11 +119,63 @@ refuse pool_* parameters.
 Usage: include "fundament.db.uri" (dict "root" $ "user" "fun_authn_api" "password" $p "service" "authnApi")
 */}}
 {{- define "fundament.db.uri" -}}
-postgresql://{{ .user }}:{{ .password }}@{{ include "fundament.db.host" .root }}:5432/fundament
+postgresql://{{ .user }}:{{ .password }}@{{ include "fundament.db.host" .root }}:5432/fundament?{{ include "fundament.db.tlsParams" .root }}
 {{- with .service -}}
 {{- $pool := include "fundament.db.pool" (dict "root" $.root "service" .) | fromJson -}}
-?pool_max_conns={{ int $pool.maxConns }}&pool_max_conn_idle_time={{ $pool.maxConnIdleTime }}
+&pool_max_conns={{ int $pool.maxConns }}&pool_max_conn_idle_time={{ $pool.maxConnIdleTime }}
 {{- end -}}
+{{- end }}
+
+{{/*
+Where a pod finds the CA that signed the database's server certificate.
+*/}}
+{{- define "fundament.db.caPath" -}}
+/etc/fundament/db-ca/ca.crt
+{{- end }}
+
+{{/*
+Connection parameters that make a client verify the database's certificate
+and host name, and never fall back to a session without TLS.
+*/}}
+{{- define "fundament.db.tlsParams" -}}
+sslmode=verify-full&sslrootcert={{ include "fundament.db.caPath" . }}
+{{- end }}
+
+{{/*
+Secret names of the certificates cert-manager issues for the database
+(db-certificates.yaml).
+*/}}
+{{- define "fundament.db.serverTLSSecretName" -}}
+{{ include "fundament.db.name" . }}-tls-server
+{{- end }}
+
+{{- define "fundament.db.replicationTLSSecretName" -}}
+{{ include "fundament.db.name" . }}-tls-replication
+{{- end }}
+
+{{/*
+The database CA as a pod volume and its mount. Only ca.crt is projected: the
+server's private key is in the same Secret and stays out of the pod.
+
+Usage:
+  volumeMounts:
+    {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
+  volumes:
+    {{- include "fundament.db.caVolume" $ | nindent 8 }}
+*/}}
+{{- define "fundament.db.caVolume" -}}
+- name: db-ca
+  secret:
+    secretName: {{ include "fundament.db.serverTLSSecretName" . }}
+    items:
+      - key: ca.crt
+        path: ca.crt
+{{- end }}
+
+{{- define "fundament.db.caVolumeMount" -}}
+- name: db-ca
+  mountPath: /etc/fundament/db-ca
+  readOnly: true
 {{- end }}
 
 {{/*

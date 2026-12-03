@@ -1,0 +1,100 @@
+{{- if $.Values.db.enabled }}
+{{- /*
+The database's own CA and the certificates CloudNativePG serves, issued by
+cert-manager with the key from db.tls.privateKey. CloudNativePG can only
+generate P-256 ones. Clients verify the server against this CA
+(fundament.db.caVolume).
+*/}}
+{{- $key := required "db.tls.privateKey is required" ($.Values.db.tls | default dict).privateKey | toYaml }}
+{{- $name := include "fundament.db.name" . }}
+{{- $labels := include "fundament.labels" (dict "root" $ "name" "db" "component" "database") }}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ $name }}-tls-selfsigned
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-tls-ca
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  isCA: true
+  commonName: {{ $name }}-ca
+  secretName: {{ $name }}-tls-ca
+  # Ten years: clients read the CA when they start, so a new CA needs every
+  # database client restarted.
+  duration: 87600h
+  privateKey:
+    {{- $key | nindent 4 }}
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: {{ $name }}-tls-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ $name }}-tls-ca
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  ca:
+    secretName: {{ $name }}-tls-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "fundament.db.serverTLSSecretName" . }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  secretName: {{ include "fundament.db.serverTLSSecretName" . }}
+  # CloudNativePG reloads a certificate from a Secret with this label.
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  usages:
+    - server auth
+  privateKey:
+    {{- $key | nindent 4 }}
+  dnsNames:
+    {{- range $service := list "rw" "r" "ro" }}
+    - {{ $name }}-{{ $service }}
+    - {{ $name }}-{{ $service }}.{{ $.Release.Namespace }}
+    - {{ $name }}-{{ $service }}.{{ $.Release.Namespace }}.svc
+    - {{ $name }}-{{ $service }}.{{ $.Release.Namespace }}.svc.cluster.local
+    {{- end }}
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: {{ $name }}-tls-ca
+---
+# The client certificate the instances use for streaming replication.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "fundament.db.replicationTLSSecretName" . }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  secretName: {{ include "fundament.db.replicationTLSSecretName" . }}
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  usages:
+    - client auth
+  commonName: streaming_replica
+  privateKey:
+    {{- $key | nindent 4 }}
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: {{ $name }}-tls-ca
+{{- end }}
