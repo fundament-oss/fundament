@@ -67,7 +67,8 @@ openssl s_client -connect console.example.com:443 -groups X25519MLKEM768 </dev/n
   | grep -i 'negotiated.*group'   # X25519MLKEM768
 openssl s_client -connect console.example.com:443 -groups X25519 </dev/null   # fails the TLS handshake
 openssl s_client -connect console.example.com:443 </dev/null 2>/dev/null \
-  | openssl x509 -noout -text | grep 'Public-Key'   # (3072 bit) or more, or (384 bit)
+  | openssl x509 -noout -text | grep -E 'Public Key Algorithm|Public-Key|ASN1 OID'
+  # rsaEncryption with (3072 bit) or more, or id-ecPublicKey with secp384r1
 ```
 
 ## Immediate cluster deletion

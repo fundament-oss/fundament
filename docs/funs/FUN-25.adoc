@@ -58,7 +58,7 @@ A component that cannot meet the "Required" column uses the "Interim" column and
 | `ssh-ed25519`, `ecdsa-sha2-nistp256` and RSA below 3072 bits
 
 | Symmetric encryption, MACs and hashes
-| AES-256-GCM, ChaCha20-Poly1305, HMAC-SHA256 with a secret of at least 256 bits, SHA-256 or stronger
+| AES-256-GCM, ChaCha20-Poly1305, AES-256-CTR with HMAC-SHA256 (encrypt-then-MAC), HMAC-SHA256 with a secret of at least 256 bits, SHA-256 or stronger
 |
 | MD5, SHA-1, keys or secrets shorter than 256 bits
 |===
@@ -76,8 +76,8 @@ Every key and certificate must be replaceable without a release: algorithm and k
 == Consequences
 
 * *Gateway.* The Gateway owner configures TLS as in the table. The chart's README lists it under "Gateway and HTTPS", with commands to check it.
-* *Fundament's tokens.* The asymmetric signing key that link:/funs/fun-17[FUN-17] plans for authn-api is ML-DSA: ES256 and EdDSA are not allowed, and RS256 would only be interim. HS256 stays acceptable until then, provided `JWT_SECRET` has at least 256 bits of entropy.
-* *Tokens we do not sign.* The identity provider's ID tokens, the shoots' ServiceAccount tokens (link:/funs/fun-22[FUN-22]) and Sigstore signatures use the interim sizes and are recorded as exceptions until those projects support ML-DSA.
+* *Fundament's tokens.* The asymmetric signing key that link:/funs/fun-17[FUN-17] plans for authn-api is ML-DSA: ES256 and EdDSA are not allowed, and RS256 would only be interim. HS256 stays acceptable until then, provided `JWT_SECRET` has at least 256 bits of entropy. The services do not check that yet, so the inventory lists it as an action.
+* *Tokens we do not sign.* The identity provider's ID tokens, the shoots' ServiceAccount tokens (link:/funs/fun-22[FUN-22]) and Sigstore signatures are exceptions until those projects support ML-DSA. The inventory records the algorithm and key size of each; where the dependency lets us choose, it has to reach the Interim column. Sigstore's P-256 does not, and cannot be changed by us.
 * *Supply chain.* The SLSA provenance that link:/adr/0020-supply-chain-security-certification[ADR-0020] requires is signed with an algorithm from the table.
 * *Tenant certificates.* The cert-manager plugin documents RSA 3072 or ECDSA P-384 as the private key; cert-manager's own default is RSA 2048.
 * *Inventory.* The link:/docs/developer/fundament/cryptography[cryptography inventory] is kept up to date: a change that adds a use of cryptography adds a row.

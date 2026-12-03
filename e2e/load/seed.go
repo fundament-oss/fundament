@@ -136,7 +136,7 @@ func localTransport(ctx context.Context) (http.RoundTripper, error) {
 		return nil, errors.New("the mkcert CA holds no certificate")
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	t.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}
 	return t, nil
 }
 
