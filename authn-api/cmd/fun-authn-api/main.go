@@ -147,6 +147,10 @@ func run() error {
 
 	endpoint := provider.Endpoint()
 
+	// Without SupportedSigningAlgs, go-oidc accepts every algorithm the provider
+	// advertises; FUN-25 allows only RSA and ECDSA P-384.
+	oidcConfig := &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: auth.OIDCSigningAlgs}
+
 	// Override the token URL to use internal discovery URL instead of issuer
 	// When running in k8s, the issuer (external URL) is unreachable from within the cluster
 	// but the discovery URL (internal service) is. We need to rewrite all endpoints.
@@ -162,9 +166,9 @@ func run() error {
 		jwksURL := cfg.OIDCDiscoveryURL + "/keys"
 		logger.Debug("using custom JWKS URL", "jwks_url", jwksURL)
 		keySet := oidc.NewRemoteKeySet(ctx, jwksURL)
-		verifier = oidc.NewVerifier(cfg.OIDCIssuer, keySet, &oidc.Config{ClientID: cfg.ClientID})
+		verifier = oidc.NewVerifier(cfg.OIDCIssuer, keySet, oidcConfig)
 	} else {
-		verifier = provider.Verifier(&oidc.Config{ClientID: cfg.ClientID})
+		verifier = provider.Verifier(oidcConfig)
 	}
 
 	oauth2Config := &oauth2.Config{

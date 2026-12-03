@@ -17,7 +17,7 @@ const mockCertificateListJSON = `{
         "dnsNames": ["example.com", "*.example.com"],
         "duration": "2160h",
         "renewBefore": "720h",
-        "privateKey": {"algorithm": "RSA", "size": 2048, "encoding": "PKCS1", "rotationPolicy": "Never"}
+        "privateKey": {"algorithm": "RSA", "size": 3072, "encoding": "PKCS1", "rotationPolicy": "Never"}
       },
       "status": {
         "conditions": [{"type": "Ready", "status": "True", "lastTransitionTime": "2026-02-01T12:00:00Z", "message": "Certificate is up to date and has not expired"}],
@@ -37,7 +37,7 @@ const mockCertificateListJSON = `{
         "dnsNames": ["api.example.com"],
         "duration": "2160h",
         "renewBefore": "720h",
-        "privateKey": {"algorithm": "ECDSA", "size": 256, "encoding": "PKCS8", "rotationPolicy": "Always"}
+        "privateKey": {"algorithm": "ECDSA", "size": 384, "encoding": "PKCS8", "rotationPolicy": "Always"}
       },
       "status": {
         "conditions": [{"type": "Ready", "status": "True", "lastTransitionTime": "2026-01-15T10:30:00Z", "message": "Certificate is up to date and has not expired"}],

@@ -78,4 +78,7 @@ FUNs (Fundament Update Notes) document technical decisions, architecture, and pr
 
 | link:/funs/fun-24[FUN-24 Plugin image analysis]
 | prediscussion
+
+| link:/funs/fun-25[FUN-25 Post-quantum cryptography]
+| prediscussion
 |===
