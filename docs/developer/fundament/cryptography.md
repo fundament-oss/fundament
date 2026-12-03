@@ -53,9 +53,10 @@ make for us, where ML-DSA does not exist yet.
 
 | Use | Where | Algorithm | Status |
 | --- | --- | --- | --- |
-| SSH to the [test environment](./test-env.md), which can run on a Hetzner Cloud server | `test-env/host/lib.sh` | An `ssh-ed25519` key per instance | Action: switch to `ecdsa-sha2-nistp384`, or `ssh-mldsa44-ed25519` with OpenSSH 10.6 |
-| Load test client | `e2e/load/seed.go` | Go `crypto/tls`, TLS 1.3 minimum, trusts only the mkcert CA | OK |
+| SSH to the [test environment](./test-env.md), which can run on a Hetzner Cloud server | `test-env/host/lib.sh`, and `test-env/host/providers/hetzner.sh` for the install key | `ssh-ed25519` keys: one per instance, and on Hetzner an install key that nixos-anywhere uses | Action: switch both to `ecdsa-sha2-nistp384`, or `ssh-mldsa44-ed25519` with OpenSSH 10.6 |
 
 `mkcert` signs the certificates of the local deployment and of the test
 environment (see [Getting started](./getting-started.md)). They protect test
-data only, so they are out of scope.
+data only, so they are out of scope. So is the load test client in
+`e2e/load/seed.go`: it trusts only the mkcert CA, so it can only reach a local
+deployment. It requires TLS 1.3.
