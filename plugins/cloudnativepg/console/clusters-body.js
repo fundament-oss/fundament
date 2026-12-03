@@ -99,8 +99,9 @@ function isDnsSubdomain(value) {
 }
 
 // No bootstrap block: CNPG's default initdb creates database "app" owned by
-// user "app", with the credentials in Secret <name>-app. No backup, no
-// postgresql.parameters, no extensions: out of scope for this version.
+// user "app", with the credentials in Secret <name>-app. No backup and no
+// extensions: out of scope for this version. The only PostgreSQL parameter is
+// ssl_groups, on PostgreSQL 18 and newer (SSL_GROUPS).
 export function buildCluster({ name, namespace, major, size, storageClass }) {
   return {
     apiVersion: 'postgresql.cnpg.io/v1',
