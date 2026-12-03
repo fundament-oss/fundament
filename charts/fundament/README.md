@@ -44,14 +44,30 @@ The Gateway owner provides:
 
 - a permanent redirect (301) from HTTP to HTTPS on the HTTP listener;
 - `Strict-Transport-Security: max-age=31536000` on HTTPS responses;
-- TLS 1.2 as the minimum protocol version.
+- TLS 1.3 as the minimum protocol version: post-quantum key exchange exists only in TLS 1.3;
+- `X25519MLKEM768` as the preferred key exchange group, with `secp384r1` as the only
+  fallback for clients without ML-KEM, and no `X25519` or `secp256r1` on their own;
+- server certificates with an RSA key of at least 3072 bits or an ECDSA P-384 key, not
+  P-256 or Ed25519. With cert-manager, set this on the Gateway with the annotations
+  `cert-manager.io/private-key-algorithm` and `cert-manager.io/private-key-size`:
+  cert-manager's default is RSA 2048.
 
-Check every hostname:
+These follow [FUN-25 Post-quantum cryptography](../../docs/funs/FUN-25.adoc).
+With Envoy Gateway, the protocol version and the groups are fields of a `ClientTrafficPolicy`
+(`tls.minVersion`, `tls.ecdhCurves`); check that the Envoy version in use accepts the group
+names.
+
+Check every hostname (the `openssl` commands need OpenSSL 3.5 or later):
 
 ```sh
 curl -sI http://console.example.com/       # 301, location: https://console.example.com/
 curl -sI https://console.example.com/ | grep -i strict-transport-security
-curl -sI --tls-max 1.1 https://console.example.com/   # fails the TLS handshake
+curl -sI --tls-max 1.2 https://console.example.com/   # fails the TLS handshake
+openssl s_client -connect console.example.com:443 -groups X25519MLKEM768 </dev/null 2>&1 \
+  | grep -i 'negotiated.*group'   # X25519MLKEM768
+openssl s_client -connect console.example.com:443 -groups X25519 </dev/null   # fails the TLS handshake
+openssl s_client -connect console.example.com:443 </dev/null 2>/dev/null \
+  | openssl x509 -noout -text | grep 'Public-Key'   # (3072 bit) or more, or (384 bit)
 ```
 
 ## Immediate cluster deletion

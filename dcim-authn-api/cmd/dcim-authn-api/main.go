@@ -16,6 +16,7 @@ import (
 	"github.com/rs/cors"
 	"golang.org/x/oauth2"
 
+	"github.com/fundament-oss/fundament/common/auth"
 	"github.com/fundament-oss/fundament/common/connectlimit"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	db "github.com/fundament-oss/fundament/dcim-authn-api/pkg/db/gen"
@@ -87,14 +88,17 @@ func run() error {
 
 	endpoint := provider.Endpoint()
 
+	// Without SupportedSigningAlgs, go-oidc accepts every algorithm the provider
+	// advertises; FUN-25 allows only RSA and ECDSA P-384.
+	oidcConfig := &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: auth.OIDCSigningAlgs}
 	var verifier *oidc.IDTokenVerifier
 	if cfg.OIDCDiscoveryURL != cfg.OIDCIssuer {
 		endpoint.TokenURL = strings.Replace(endpoint.TokenURL, cfg.OIDCIssuer, cfg.OIDCDiscoveryURL, 1)
 		jwksURL := cfg.OIDCDiscoveryURL + "/keys"
 		keySet := oidc.NewRemoteKeySet(ctx, jwksURL)
-		verifier = oidc.NewVerifier(cfg.OIDCIssuer, keySet, &oidc.Config{ClientID: cfg.ClientID})
+		verifier = oidc.NewVerifier(cfg.OIDCIssuer, keySet, oidcConfig)
 	} else {
-		verifier = provider.Verifier(&oidc.Config{ClientID: cfg.ClientID})
+		verifier = provider.Verifier(oidcConfig)
 	}
 
 	oauth2Config := &oauth2.Config{

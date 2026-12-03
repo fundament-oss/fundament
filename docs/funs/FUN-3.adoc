@@ -6,3 +6,9 @@
 :state: prediscussion
 
 = FUN-3 Security Principles
+
+== Cryptography
+
+Fundament uses only the algorithms that link:/funs/fun-25[FUN-25] allows: post-quantum key exchange in TLS 1.3 (`X25519MLKEM768`), ML-DSA for signatures with our own keys, and RSA 3072 or ECDSA P-384 only where a dependency offers nothing better yet. Symmetric cryptography (HMAC-SHA256, SHA-256, AES-256) stays: with keys and secrets of at least 256 bits it is not at risk.
+
+Every use of cryptography, and every exception, is listed in the link:/docs/developer/fundament/cryptography[cryptography inventory]. Every key and certificate must be replaceable without a release, so that an algorithm can be swapped as soon as it is in doubt.
