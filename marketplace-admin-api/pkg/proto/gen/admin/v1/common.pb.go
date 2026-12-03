@@ -213,6 +213,7 @@ type Submission struct {
 	xxx_hidden_Feedback        string                 `protobuf:"bytes,110,opt,name=feedback"`
 	xxx_hidden_Logo            string                 `protobuf:"bytes,120,opt,name=logo"`
 	xxx_hidden_LogoDark        string                 `protobuf:"bytes,130,opt,name=logo_dark,json=logoDark"`
+	xxx_hidden_ListingChanges  *v1.ListingDraft       `protobuf:"bytes,140,opt,name=listing_changes,json=listingChanges"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
@@ -333,6 +334,13 @@ func (x *Submission) GetLogoDark() string {
 	return ""
 }
 
+func (x *Submission) GetListingChanges() *v1.ListingDraft {
+	if x != nil {
+		return x.xxx_hidden_ListingChanges
+	}
+	return nil
+}
+
 func (x *Submission) SetId(v string) {
 	x.xxx_hidden_Id = v
 }
@@ -385,6 +393,10 @@ func (x *Submission) SetLogoDark(v string) {
 	x.xxx_hidden_LogoDark = v
 }
 
+func (x *Submission) SetListingChanges(v *v1.ListingDraft) {
+	x.xxx_hidden_ListingChanges = v
+}
+
 func (x *Submission) HasSubmitted() bool {
 	if x == nil {
 		return false
@@ -399,12 +411,23 @@ func (x *Submission) HasReviewed() bool {
 	return x.xxx_hidden_Reviewed != nil
 }
 
+func (x *Submission) HasListingChanges() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_ListingChanges != nil
+}
+
 func (x *Submission) ClearSubmitted() {
 	x.xxx_hidden_Submitted = nil
 }
 
 func (x *Submission) ClearReviewed() {
 	x.xxx_hidden_Reviewed = nil
+}
+
+func (x *Submission) ClearListingChanges() {
+	x.xxx_hidden_ListingChanges = nil
 }
 
 type Submission_builder struct {
@@ -433,6 +456,9 @@ type Submission_builder struct {
 	// Logo of the submitted version, a data: URI; empty when it declares none.
 	Logo     string
 	LogoDark string
+	// The listing edits submitted with this round, which approving applies.
+	// Absent when the round carries none.
+	ListingChanges *v1.ListingDraft
 }
 
 func (b0 Submission_builder) Build() *Submission {
@@ -452,6 +478,7 @@ func (b0 Submission_builder) Build() *Submission {
 	x.xxx_hidden_Feedback = b.Feedback
 	x.xxx_hidden_Logo = b.Logo
 	x.xxx_hidden_LogoDark = b.LogoDark
+	x.xxx_hidden_ListingChanges = b.ListingChanges
 	return m0
 }
 
@@ -666,7 +693,8 @@ type Plugin_builder struct {
 	Description      string
 	// Publishing organization, resolved through ListPublishers.
 	OrganizationId string
-	// Listing artwork, not a container image.
+	// Upstream container image the plugin is built around, shown for reference;
+	// the image a version runs is its manifest's.
 	Image       string
 	CategoryIds []string
 	Tags        []string
@@ -699,24 +727,25 @@ func (b0 Plugin_builder) Build() *Plugin {
 // be allowed to do once installed — because those are properties of the
 // version, derived from its pinned definition manifest.
 type PluginVersion struct {
-	state                     protoimpl.MessageState  `protogen:"opaque.v1"`
-	xxx_hidden_Id             string                  `protobuf:"bytes,10,opt,name=id"`
-	xxx_hidden_PluginId       string                  `protobuf:"bytes,20,opt,name=plugin_id,json=pluginId"`
-	xxx_hidden_Version        string                  `protobuf:"bytes,30,opt,name=version"`
-	xxx_hidden_Image          string                  `protobuf:"bytes,40,opt,name=image"`
-	xxx_hidden_DefinitionHash string                  `protobuf:"bytes,50,opt,name=definition_hash,json=definitionHash"`
-	xxx_hidden_ReleaseNotes   string                  `protobuf:"bytes,60,opt,name=release_notes,json=releaseNotes"`
-	xxx_hidden_Status         v1.SubmissionStatus     `protobuf:"varint,70,opt,name=status,enum=marketplace.v1.SubmissionStatus"`
-	xxx_hidden_Capabilities   []string                `protobuf:"bytes,80,rep,name=capabilities"`
-	xxx_hidden_Permissions    *[]*v1.PluginPermission `protobuf:"bytes,90,rep,name=permissions"`
-	xxx_hidden_Created        *timestamppb.Timestamp  `protobuf:"bytes,100,opt,name=created"`
-	xxx_hidden_Submitted      *timestamppb.Timestamp  `protobuf:"bytes,110,opt,name=submitted"`
-	xxx_hidden_Published      *timestamppb.Timestamp  `protobuf:"bytes,120,opt,name=published"`
-	xxx_hidden_ManifestError  string                  `protobuf:"bytes,130,opt,name=manifest_error,json=manifestError"`
-	xxx_hidden_MenuIcons      []string                `protobuf:"bytes,140,rep,name=menu_icons,json=menuIcons"`
-	xxx_hidden_Manifest       []byte                  `protobuf:"bytes,150,opt,name=manifest"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	state                        protoimpl.MessageState  `protogen:"opaque.v1"`
+	xxx_hidden_Id                string                  `protobuf:"bytes,10,opt,name=id"`
+	xxx_hidden_PluginId          string                  `protobuf:"bytes,20,opt,name=plugin_id,json=pluginId"`
+	xxx_hidden_Version           string                  `protobuf:"bytes,30,opt,name=version"`
+	xxx_hidden_Image             string                  `protobuf:"bytes,40,opt,name=image"`
+	xxx_hidden_DefinitionHash    string                  `protobuf:"bytes,50,opt,name=definition_hash,json=definitionHash"`
+	xxx_hidden_ReleaseNotes      string                  `protobuf:"bytes,60,opt,name=release_notes,json=releaseNotes"`
+	xxx_hidden_Status            v1.SubmissionStatus     `protobuf:"varint,70,opt,name=status,enum=marketplace.v1.SubmissionStatus"`
+	xxx_hidden_Capabilities      []string                `protobuf:"bytes,80,rep,name=capabilities"`
+	xxx_hidden_Permissions       *[]*v1.PluginPermission `protobuf:"bytes,90,rep,name=permissions"`
+	xxx_hidden_Created           *timestamppb.Timestamp  `protobuf:"bytes,100,opt,name=created"`
+	xxx_hidden_Submitted         *timestamppb.Timestamp  `protobuf:"bytes,110,opt,name=submitted"`
+	xxx_hidden_Published         *timestamppb.Timestamp  `protobuf:"bytes,120,opt,name=published"`
+	xxx_hidden_ManifestError     string                  `protobuf:"bytes,130,opt,name=manifest_error,json=manifestError"`
+	xxx_hidden_MenuIcons         []string                `protobuf:"bytes,140,rep,name=menu_icons,json=menuIcons"`
+	xxx_hidden_Manifest          []byte                  `protobuf:"bytes,150,opt,name=manifest"`
+	xxx_hidden_DefinitionListing *DefinitionListing      `protobuf:"bytes,160,opt,name=definition_listing,json=definitionListing"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *PluginVersion) Reset() {
@@ -851,6 +880,13 @@ func (x *PluginVersion) GetManifest() []byte {
 	return nil
 }
 
+func (x *PluginVersion) GetDefinitionListing() *DefinitionListing {
+	if x != nil {
+		return x.xxx_hidden_DefinitionListing
+	}
+	return nil
+}
+
 func (x *PluginVersion) SetId(v string) {
 	x.xxx_hidden_Id = v
 }
@@ -914,6 +950,10 @@ func (x *PluginVersion) SetManifest(v []byte) {
 	x.xxx_hidden_Manifest = v
 }
 
+func (x *PluginVersion) SetDefinitionListing(v *DefinitionListing) {
+	x.xxx_hidden_DefinitionListing = v
+}
+
 func (x *PluginVersion) HasCreated() bool {
 	if x == nil {
 		return false
@@ -935,6 +975,13 @@ func (x *PluginVersion) HasPublished() bool {
 	return x.xxx_hidden_Published != nil
 }
 
+func (x *PluginVersion) HasDefinitionListing() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DefinitionListing != nil
+}
+
 func (x *PluginVersion) ClearCreated() {
 	x.xxx_hidden_Created = nil
 }
@@ -945,6 +992,10 @@ func (x *PluginVersion) ClearSubmitted() {
 
 func (x *PluginVersion) ClearPublished() {
 	x.xxx_hidden_Published = nil
+}
+
+func (x *PluginVersion) ClearDefinitionListing() {
+	x.xxx_hidden_DefinitionListing = nil
 }
 
 type PluginVersion_builder struct {
@@ -976,6 +1027,10 @@ type PluginVersion_builder struct {
 	// the sha256 of exactly these bytes. Carried so the reviewer can read, and
 	// diff, what the version declares.
 	Manifest []byte
+	// The listing fields approving copies from this definition.yaml, when the
+	// version is the newest published one. Absent when the manifest failed to
+	// parse.
+	DefinitionListing *DefinitionListing
 }
 
 func (b0 PluginVersion_builder) Build() *PluginVersion {
@@ -997,6 +1052,121 @@ func (b0 PluginVersion_builder) Build() *PluginVersion {
 	x.xxx_hidden_ManifestError = b.ManifestError
 	x.xxx_hidden_MenuIcons = b.MenuIcons
 	x.xxx_hidden_Manifest = b.Manifest
+	x.xxx_hidden_DefinitionListing = b.DefinitionListing
+	return m0
+}
+
+// The listing fields a plugin's definition.yaml owns.
+type DefinitionListing struct {
+	state                       protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DisplayName      string                 `protobuf:"bytes,10,opt,name=display_name,json=displayName"`
+	xxx_hidden_DescriptionShort string                 `protobuf:"bytes,20,opt,name=description_short,json=descriptionShort"`
+	xxx_hidden_Tags             []string               `protobuf:"bytes,30,rep,name=tags"`
+	xxx_hidden_RepositoryUrl    string                 `protobuf:"bytes,40,opt,name=repository_url,json=repositoryUrl"`
+	xxx_hidden_License          string                 `protobuf:"bytes,50,opt,name=license"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
+}
+
+func (x *DefinitionListing) Reset() {
+	*x = DefinitionListing{}
+	mi := &file_admin_v1_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DefinitionListing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DefinitionListing) ProtoMessage() {}
+
+func (x *DefinitionListing) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DefinitionListing) GetDisplayName() string {
+	if x != nil {
+		return x.xxx_hidden_DisplayName
+	}
+	return ""
+}
+
+func (x *DefinitionListing) GetDescriptionShort() string {
+	if x != nil {
+		return x.xxx_hidden_DescriptionShort
+	}
+	return ""
+}
+
+func (x *DefinitionListing) GetTags() []string {
+	if x != nil {
+		return x.xxx_hidden_Tags
+	}
+	return nil
+}
+
+func (x *DefinitionListing) GetRepositoryUrl() string {
+	if x != nil {
+		return x.xxx_hidden_RepositoryUrl
+	}
+	return ""
+}
+
+func (x *DefinitionListing) GetLicense() string {
+	if x != nil {
+		return x.xxx_hidden_License
+	}
+	return ""
+}
+
+func (x *DefinitionListing) SetDisplayName(v string) {
+	x.xxx_hidden_DisplayName = v
+}
+
+func (x *DefinitionListing) SetDescriptionShort(v string) {
+	x.xxx_hidden_DescriptionShort = v
+}
+
+func (x *DefinitionListing) SetTags(v []string) {
+	x.xxx_hidden_Tags = v
+}
+
+func (x *DefinitionListing) SetRepositoryUrl(v string) {
+	x.xxx_hidden_RepositoryUrl = v
+}
+
+func (x *DefinitionListing) SetLicense(v string) {
+	x.xxx_hidden_License = v
+}
+
+type DefinitionListing_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	DisplayName      string
+	DescriptionShort string
+	Tags             []string
+	RepositoryUrl    string
+	License          string
+}
+
+func (b0 DefinitionListing_builder) Build() *DefinitionListing {
+	m0 := &DefinitionListing{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_DisplayName = b.DisplayName
+	x.xxx_hidden_DescriptionShort = b.DescriptionShort
+	x.xxx_hidden_Tags = b.Tags
+	x.xxx_hidden_RepositoryUrl = b.RepositoryUrl
+	x.xxx_hidden_License = b.License
 	return m0
 }
 
@@ -1012,7 +1182,7 @@ type Reviewer struct {
 
 func (x *Reviewer) Reset() {
 	*x = Reviewer{}
-	mi := &file_admin_v1_common_proto_msgTypes[3]
+	mi := &file_admin_v1_common_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +1194,7 @@ func (x *Reviewer) String() string {
 func (*Reviewer) ProtoMessage() {}
 
 func (x *Reviewer) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_common_proto_msgTypes[3]
+	mi := &file_admin_v1_common_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1090,7 +1260,7 @@ type ImageAnalysis struct {
 
 func (x *ImageAnalysis) Reset() {
 	*x = ImageAnalysis{}
-	mi := &file_admin_v1_common_proto_msgTypes[4]
+	mi := &file_admin_v1_common_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1102,7 +1272,7 @@ func (x *ImageAnalysis) String() string {
 func (*ImageAnalysis) ProtoMessage() {}
 
 func (x *ImageAnalysis) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_common_proto_msgTypes[4]
+	mi := &file_admin_v1_common_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1426,7 @@ type ChangeSummary struct {
 
 func (x *ChangeSummary) Reset() {
 	*x = ChangeSummary{}
-	mi := &file_admin_v1_common_proto_msgTypes[5]
+	mi := &file_admin_v1_common_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1438,7 @@ func (x *ChangeSummary) String() string {
 func (*ChangeSummary) ProtoMessage() {}
 
 func (x *ChangeSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_common_proto_msgTypes[5]
+	mi := &file_admin_v1_common_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1528,7 @@ type ImagePackage struct {
 
 func (x *ImagePackage) Reset() {
 	*x = ImagePackage{}
-	mi := &file_admin_v1_common_proto_msgTypes[6]
+	mi := &file_admin_v1_common_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1370,7 +1540,7 @@ func (x *ImagePackage) String() string {
 func (*ImagePackage) ProtoMessage() {}
 
 func (x *ImagePackage) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_common_proto_msgTypes[6]
+	mi := &file_admin_v1_common_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +1670,7 @@ type ImageFile struct {
 
 func (x *ImageFile) Reset() {
 	*x = ImageFile{}
-	mi := &file_admin_v1_common_proto_msgTypes[7]
+	mi := &file_admin_v1_common_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1682,7 @@ func (x *ImageFile) String() string {
 func (*ImageFile) ProtoMessage() {}
 
 func (x *ImageFile) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_common_proto_msgTypes[7]
+	mi := &file_admin_v1_common_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1606,7 +1776,7 @@ var File_admin_v1_common_proto protoreflect.FileDescriptor
 
 const file_admin_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x15admin/v1/common.proto\x12\badmin.v1\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bmarketplace/v1/common.proto\"\xa4\x04\n" +
+	"\x15admin/v1/common.proto\x12\badmin.v1\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bmarketplace/v1/common.proto\"\xec\x04\n" +
 	"\n" +
 	"Submission\x12\x0e\n" +
 	"\x02id\x18\n" +
@@ -1622,7 +1792,8 @@ const file_admin_v1_common_proto_rawDesc = "" +
 	"\x10rejection_reason\x18d \x01(\x0e2\x19.admin.v1.RejectionReasonR\x0frejectionReason\x12\x1a\n" +
 	"\bfeedback\x18n \x01(\tR\bfeedback\x12\x12\n" +
 	"\x04logo\x18x \x01(\tR\x04logo\x12\x1c\n" +
-	"\tlogo_dark\x18\x82\x01 \x01(\tR\blogoDark\"\xb5\x03\n" +
+	"\tlogo_dark\x18\x82\x01 \x01(\tR\blogoDark\x12F\n" +
+	"\x0flisting_changes\x18\x8c\x01 \x01(\v2\x1c.marketplace.v1.ListingDraftR\x0elistingChanges\"\xb5\x03\n" +
 	"\x06Plugin\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x12\n" +
@@ -1636,7 +1807,7 @@ const file_admin_v1_common_proto_rawDesc = "" +
 	"\x04tags\x18Z \x03(\tR\x04tags\x124\n" +
 	"\acreated\x18d \x01(\v2\x1a.google.protobuf.TimestampR\acreated\x124\n" +
 	"\aupdated\x18n \x01(\v2\x1a.google.protobuf.TimestampR\aupdated\x123\n" +
-	"\x06labels\x18x \x03(\x0e2\x1b.marketplace.v1.PluginLabelR\x06labels\"\xeb\x04\n" +
+	"\x06labels\x18x \x03(\x0e2\x1b.marketplace.v1.PluginLabelR\x06labels\"\xb8\x05\n" +
 	"\rPluginVersion\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x1b\n" +
@@ -1654,7 +1825,15 @@ const file_admin_v1_common_proto_rawDesc = "" +
 	"\x0emanifest_error\x18\x82\x01 \x01(\tR\rmanifestError\x12\x1e\n" +
 	"\n" +
 	"menu_icons\x18\x8c\x01 \x03(\tR\tmenuIcons\x12\x1b\n" +
-	"\bmanifest\x18\x96\x01 \x01(\fR\bmanifest\".\n" +
+	"\bmanifest\x18\x96\x01 \x01(\fR\bmanifest\x12K\n" +
+	"\x12definition_listing\x18\xa0\x01 \x01(\v2\x1b.admin.v1.DefinitionListingR\x11definitionListing\"\xb8\x01\n" +
+	"\x11DefinitionListing\x12!\n" +
+	"\fdisplay_name\x18\n" +
+	" \x01(\tR\vdisplayName\x12+\n" +
+	"\x11description_short\x18\x14 \x01(\tR\x10descriptionShort\x12\x12\n" +
+	"\x04tags\x18\x1e \x03(\tR\x04tags\x12%\n" +
+	"\x0erepository_url\x18( \x01(\tR\rrepositoryUrl\x12\x18\n" +
+	"\alicense\x182 \x01(\tR\alicense\".\n" +
 	"\bReviewer\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x12\n" +
@@ -1715,7 +1894,7 @@ const file_admin_v1_common_proto_rawDesc = "" +
 	"\x0eCHANGE_CHANGED\x10\x04BcZWgithub.com/fundament-oss/fundament/marketplace-admin-api/pkg/proto/gen/admin/v1;adminv1\x92\x03\a\xd2>\x02\x10\x03\b\x02b\beditionsp\xe8\a"
 
 var file_admin_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_admin_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_admin_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_admin_v1_common_proto_goTypes = []any{
 	(RejectionReason)(0),          // 0: admin.v1.RejectionReason
 	(ImageAnalysisStatus)(0),      // 1: admin.v1.ImageAnalysisStatus
@@ -1723,38 +1902,42 @@ var file_admin_v1_common_proto_goTypes = []any{
 	(*Submission)(nil),            // 3: admin.v1.Submission
 	(*Plugin)(nil),                // 4: admin.v1.Plugin
 	(*PluginVersion)(nil),         // 5: admin.v1.PluginVersion
-	(*Reviewer)(nil),              // 6: admin.v1.Reviewer
-	(*ImageAnalysis)(nil),         // 7: admin.v1.ImageAnalysis
-	(*ChangeSummary)(nil),         // 8: admin.v1.ChangeSummary
-	(*ImagePackage)(nil),          // 9: admin.v1.ImagePackage
-	(*ImageFile)(nil),             // 10: admin.v1.ImageFile
-	(v1.SubmissionStatus)(0),      // 11: marketplace.v1.SubmissionStatus
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(v1.PluginLabel)(0),           // 13: marketplace.v1.PluginLabel
-	(*v1.PluginPermission)(nil),   // 14: marketplace.v1.PluginPermission
+	(*DefinitionListing)(nil),     // 6: admin.v1.DefinitionListing
+	(*Reviewer)(nil),              // 7: admin.v1.Reviewer
+	(*ImageAnalysis)(nil),         // 8: admin.v1.ImageAnalysis
+	(*ChangeSummary)(nil),         // 9: admin.v1.ChangeSummary
+	(*ImagePackage)(nil),          // 10: admin.v1.ImagePackage
+	(*ImageFile)(nil),             // 11: admin.v1.ImageFile
+	(v1.SubmissionStatus)(0),      // 12: marketplace.v1.SubmissionStatus
+	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
+	(*v1.ListingDraft)(nil),       // 14: marketplace.v1.ListingDraft
+	(v1.PluginLabel)(0),           // 15: marketplace.v1.PluginLabel
+	(*v1.PluginPermission)(nil),   // 16: marketplace.v1.PluginPermission
 }
 var file_admin_v1_common_proto_depIdxs = []int32{
-	11, // 0: admin.v1.Submission.status:type_name -> marketplace.v1.SubmissionStatus
-	12, // 1: admin.v1.Submission.submitted:type_name -> google.protobuf.Timestamp
-	12, // 2: admin.v1.Submission.reviewed:type_name -> google.protobuf.Timestamp
+	12, // 0: admin.v1.Submission.status:type_name -> marketplace.v1.SubmissionStatus
+	13, // 1: admin.v1.Submission.submitted:type_name -> google.protobuf.Timestamp
+	13, // 2: admin.v1.Submission.reviewed:type_name -> google.protobuf.Timestamp
 	0,  // 3: admin.v1.Submission.rejection_reason:type_name -> admin.v1.RejectionReason
-	12, // 4: admin.v1.Plugin.created:type_name -> google.protobuf.Timestamp
-	12, // 5: admin.v1.Plugin.updated:type_name -> google.protobuf.Timestamp
-	13, // 6: admin.v1.Plugin.labels:type_name -> marketplace.v1.PluginLabel
-	11, // 7: admin.v1.PluginVersion.status:type_name -> marketplace.v1.SubmissionStatus
-	14, // 8: admin.v1.PluginVersion.permissions:type_name -> marketplace.v1.PluginPermission
-	12, // 9: admin.v1.PluginVersion.created:type_name -> google.protobuf.Timestamp
-	12, // 10: admin.v1.PluginVersion.submitted:type_name -> google.protobuf.Timestamp
-	12, // 11: admin.v1.PluginVersion.published:type_name -> google.protobuf.Timestamp
-	1,  // 12: admin.v1.ImageAnalysis.status:type_name -> admin.v1.ImageAnalysisStatus
-	12, // 13: admin.v1.ImageAnalysis.analyzed:type_name -> google.protobuf.Timestamp
-	2,  // 14: admin.v1.ImagePackage.change:type_name -> admin.v1.Change
-	2,  // 15: admin.v1.ImageFile.change:type_name -> admin.v1.Change
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	14, // 4: admin.v1.Submission.listing_changes:type_name -> marketplace.v1.ListingDraft
+	13, // 5: admin.v1.Plugin.created:type_name -> google.protobuf.Timestamp
+	13, // 6: admin.v1.Plugin.updated:type_name -> google.protobuf.Timestamp
+	15, // 7: admin.v1.Plugin.labels:type_name -> marketplace.v1.PluginLabel
+	12, // 8: admin.v1.PluginVersion.status:type_name -> marketplace.v1.SubmissionStatus
+	16, // 9: admin.v1.PluginVersion.permissions:type_name -> marketplace.v1.PluginPermission
+	13, // 10: admin.v1.PluginVersion.created:type_name -> google.protobuf.Timestamp
+	13, // 11: admin.v1.PluginVersion.submitted:type_name -> google.protobuf.Timestamp
+	13, // 12: admin.v1.PluginVersion.published:type_name -> google.protobuf.Timestamp
+	6,  // 13: admin.v1.PluginVersion.definition_listing:type_name -> admin.v1.DefinitionListing
+	1,  // 14: admin.v1.ImageAnalysis.status:type_name -> admin.v1.ImageAnalysisStatus
+	13, // 15: admin.v1.ImageAnalysis.analyzed:type_name -> google.protobuf.Timestamp
+	2,  // 16: admin.v1.ImagePackage.change:type_name -> admin.v1.Change
+	2,  // 17: admin.v1.ImageFile.change:type_name -> admin.v1.Change
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_common_proto_init() }
@@ -1768,7 +1951,7 @@ func file_admin_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_common_proto_rawDesc), len(file_admin_v1_common_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

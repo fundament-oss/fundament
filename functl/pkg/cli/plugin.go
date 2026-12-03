@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
 
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	"github.com/fundament-oss/fundament/functl/pkg/client"
 	"github.com/fundament-oss/fundament/functl/pkg/scaffold"
 	marketplacev1 "github.com/fundament-oss/fundament/marketplace-api/pkg/proto/gen/marketplace/v1"
@@ -453,11 +454,10 @@ func resolvePluginID(ctx context.Context, pubClient registryv1connect.Publicatio
 // propagate instead of being answered with a CreatePlugin.
 var errListingNotFound = errors.New("listing not found")
 
-// createPlugin reserves the listing, seeded from the manifest's metadata. The
-// listing copy (display name, descriptions, tags) is authored properly through
-// the developer portal afterwards; this is just enough to publish against.
-// Like tags, categories are only read here: changing them in definition.yaml
-// later does not move an existing listing.
+// createPlugin reserves the listing, seeded with the fields definition.yaml
+// owns; the newest approved version re-syncs them. The rest of the listing is
+// authored through the developer portal. Categories are only read here:
+// changing them in definition.yaml later does not move an existing listing.
 func createPlugin(ctx context.Context, pubClient registryv1connect.PublicationServiceClient, def *pluginruntime.PluginDefinition) (string, error) {
 	// Resolved first, so a misspelt category fails the publish before the
 	// listing name is reserved.
@@ -466,30 +466,20 @@ func createPlugin(ctx context.Context, pubClient registryv1connect.PublicationSe
 		return "", err
 	}
 
-	displayName := def.Metadata.DisplayName
-	if displayName == "" {
-		displayName = def.Metadata.Name
-	}
-	// Truncate on rune boundaries: the field's max_len counts characters, and
-	// a byte cut inside a multi-byte rune would fail protobuf marshalling.
-	descriptionShort := def.Metadata.Description
-	if runes := []rune(descriptionShort); len(runes) > 255 {
-		descriptionShort = string(runes[:255])
-	}
-	tags := def.Metadata.Tags
-	if len(tags) > 20 {
-		tags = tags[:20]
+	listing := pluginlisting.FromDefinition(def)
+	if err := listing.Validate(); err != nil {
+		return "", fmt.Errorf("invalid plugin definition: %w", err)
 	}
 
 	resp, err := pubClient.CreatePlugin(ctx, registryv1.CreatePluginRequest_builder{
 		Name:             def.Metadata.Name,
-		DisplayName:      displayName,
-		DescriptionShort: descriptionShort,
+		DisplayName:      listing.DisplayName,
+		DescriptionShort: listing.DescriptionShort,
 		Description:      def.Metadata.Description,
 		CategoryIds:      categoryIDs,
-		Tags:             tags,
-		RepositoryUrl:    def.Metadata.URLs.Repository,
-		License:          def.Metadata.License,
+		Tags:             listing.Tags,
+		RepositoryUrl:    listing.RepositoryURL,
+		License:          listing.License,
 		Visibility:       registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 	}.Build())
 	if err != nil {

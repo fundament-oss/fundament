@@ -151,7 +151,8 @@ SELECT
 	submissions.rejection_reason,
 	submissions.feedback,
 	plugin_definitions.logo,
-	plugin_definitions.logo_dark
+	plugin_definitions.logo_dark,
+	submissions.listing_draft
 FROM appstore.submissions
 JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
 JOIN appstore.plugins ON plugins.id = plugin_definitions.plugin_id
@@ -180,6 +181,7 @@ type SubmissionGetByIDRow struct {
 	Feedback           string
 	Logo               string
 	LogoDark           string
+	ListingDraft       []byte
 }
 
 func (q *Queries) SubmissionGetByID(ctx context.Context, arg SubmissionGetByIDParams) (SubmissionGetByIDRow, error) {
@@ -200,6 +202,7 @@ func (q *Queries) SubmissionGetByID(ctx context.Context, arg SubmissionGetByIDPa
 		&i.Feedback,
 		&i.Logo,
 		&i.LogoDark,
+		&i.ListingDraft,
 	)
 	return i, err
 }
