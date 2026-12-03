@@ -19,6 +19,8 @@ const (
 	pg17Rebuilt = "ghcr.io/cloudnative-pg/postgresql:17.11-202610190828-standard-bookworm@sha256:aaaa"
 	pg17Older   = "ghcr.io/cloudnative-pg/postgresql:17.9-202605110828-standard-bookworm@sha256:bbbb"
 	pg18        = "ghcr.io/cloudnative-pg/postgresql:18.6-202610120828-standard-bookworm@sha256:a008"
+	// The same minor on Debian 13, from a build a few minutes earlier.
+	pg18Trixie = "ghcr.io/cloudnative-pg/postgresql:18.6-202610120810-standard-trixie@sha256:cccc"
 )
 
 // testdata holds CloudNativePG's catalog as published, which the Dockerfile
@@ -84,6 +86,8 @@ func TestMergeCatalog(t *testing.T) {
 		// A newer plugin's major that databases may refer to.
 		{"keeps an extra major", []CatalogImage{{18, pg18}}, []CatalogImage{{17, pg17}}, []CatalogImage{{17, pg17}, {18, pg18}}},
 		{"replaces a hand edit", []CatalogImage{{17, "postgres:latest"}}, []CatalogImage{{17, pg17}}, []CatalogImage{{17, pg17}}},
+		// The newer build is on the OS the plugin no longer ships.
+		{"moves to the shipped OS", []CatalogImage{{18, pg18}}, []CatalogImage{{18, pg18Trixie}}, []CatalogImage{{18, pg18Trixie}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

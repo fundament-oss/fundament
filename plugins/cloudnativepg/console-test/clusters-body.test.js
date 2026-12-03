@@ -83,6 +83,14 @@ describe('buildCluster', () => {
     expect(buildCluster(base).spec.enablePDB).toBe(false);
   });
 
+  // Clients that want post-quantum key exchange can get it; nobody loses a group.
+  test('adds the hybrid post-quantum group on PostgreSQL 18', () => {
+    expect(buildCluster({ ...base, major: 18 }).spec.postgresql).toEqual({
+      parameters: { ssl_groups: 'X25519MLKEM768:X25519:prime256v1:secp384r1' },
+    });
+    expect(buildCluster(base).spec.postgresql).toBeUndefined();
+  });
+
   test('names a StorageClass only when one is chosen', () => {
     expect(buildCluster(base).spec.storage).toEqual({ size: '5Gi' });
     expect(buildCluster({ ...base, storageClass: 'ceph-fast' }).spec.storage).toEqual({

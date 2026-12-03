@@ -129,14 +129,17 @@ func DeleteCatalog(ctx context.Context, kube client.Client) error {
 }
 
 // mergeCatalog returns shipped, with an entry of current kept where it is
-// newer, plus the majors only current has, ordered by major.
+// newer and built on the same OS, plus the majors only current has, ordered
+// by major. An entry on another OS is replaced whatever its version: the
+// shipped OS is what brings the OpenSSL the databases need.
 func mergeCatalog(current, shipped []CatalogImage) []CatalogImage {
 	byMajor := map[int]CatalogImage{}
 	for _, image := range current {
 		byMajor[image.Major] = image
 	}
 	for _, image := range shipped {
-		if existing, ok := byMajor[image.Major]; ok && newerImage(existing.Image, image.Image) {
+		existing, ok := byMajor[image.Major]
+		if ok && imageOS(existing.Image) == imageOS(image.Image) && newerImage(existing.Image, image.Image) {
 			continue
 		}
 		byMajor[image.Major] = image
@@ -160,6 +163,22 @@ func newerImage(a, b string) bool {
 		return false
 	}
 	return slices.Compare(va, vb) > 0
+}
+
+// imageOS returns the OS an image is built on, the last field of its tag:
+// trixie for 17.12-202611300810-standard-trixie. It is empty for a tag
+// without fields.
+func imageOS(image string) string {
+	ref, _, _ := strings.Cut(image, "@")
+	colon := strings.LastIndex(ref, ":")
+	if colon < 0 || colon < strings.LastIndex(ref, "/") {
+		return ""
+	}
+	fields := strings.Split(ref[colon+1:], "-")
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[len(fields)-1]
 }
 
 // imageVersion returns the minor and build timestamp from an image's tag.

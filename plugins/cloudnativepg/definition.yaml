@@ -3,7 +3,7 @@ kind: PluginDefinition
 metadata:
   name: cloudnativepg
   displayName: CloudNativePG
-  version: v0.2.0
+  version: v0.3.0
   description: PostgreSQL databases for projects. Installs the CloudNativePG operator; project members create single-instance databases from the console.
   author: Fundament
   license: Apache-2.0
