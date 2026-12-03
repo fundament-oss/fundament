@@ -9,15 +9,15 @@
 
 == Introduction
 
-On 2026-12-01 the NSA published an advisory that tells owners and vendors of National Security Systems to "immediately accelerate the transition to post-quantum cryptography". It says that "Frontier SI companies have engaged with the U.S. government to responsibly disclose recent discoveries", which Valsorda (below) reads as research disclosed by AI companies. The advisory asks for an inventory of every algorithm used for key establishment, signatures and certificates, and lists as not approved: DSA, elliptic curves other than P-384 and P-521, EdDSA, deprecated Diffie-Hellman groups and pairing-based cryptography. It accepts hybrid key exchange and asks for RSA 3072 or P-384 as the base size for roots.
+In December 2026, new security guidance called for an immediate acceleration of the transition to post-quantum cryptography, following recent cryptographic discoveries. The guidance asks for an inventory of every algorithm used for key establishment, signatures and certificates, and does not approve DSA, elliptic curves other than P-384 and P-521, EdDSA, deprecated Diffie-Hellman groups and pairing-based cryptography. It accepts hybrid key exchange and asks for RSA 3072 or P-384 as the base size for roots.
 
-https://words.filippo.io/nsa-advisory/[Filippo Valsorda's analysis] draws three conclusions from it:
+An analysis of the guidance draws three conclusions from it:
 
 * 256-bit elliptic curves (P-256, Curve25519: X25519 and Ed25519) are "likely broken or significantly weaker than we thought";
 * RSA and P-384 "might be fine as an interim solution", but only as a stopgap;
 * ML-KEM and ML-DSA "are doing fine" and should be adopted "much quicker than we had planned".
 
-Valsorda reads the advisory as pointing to a classical attack on elliptic curves, not a quantum computer. If he is right, the threat applies today and not at some future date. Neither the advisory nor his analysis mentions symmetric cryptography (AES, ChaCha20, SHA-2, HMAC): even a quantum computer only halves its security level, so 256-bit keys and secrets stay safe.
+The analysis reads the guidance as pointing to a classical attack on elliptic curves, not a quantum computer. If that is right, the threat applies today and not at some future date. Neither the guidance nor the analysis mentions symmetric cryptography (AES, ChaCha20, SHA-2, HMAC): even a quantum computer only halves its security level, so 256-bit keys and secrets stay safe.
 
 European guidance already pointed in this direction, on a slower timeline: the NIS Cooperation Group's coordinated implementation roadmap for the transition to post-quantum cryptography (2025) asks member states to start the transition by the end of 2026, and the Dutch PQC Migration Handbook (AIVD, CWI and TNO) describes how. A sovereign platform for government workloads (link:/adr/0017-cloud-sovereignty-certification[ADR-0017]) cannot rely on algorithms that may already be broken, and under link:/adr/0016-compliance-by-design[ADR-0016] the choice of algorithms is a compliance requirement and an input to architecture, not something left to each component's defaults.
 
@@ -65,13 +65,13 @@ A component that cannot meet the "Required" column uses the "Interim" column and
 
 A hybrid such as `X25519MLKEM768` or `ssh-mldsa44-ed25519` is allowed even though it contains a curve that is not allowed on its own: it stays secure as long as either half holds.
 
-ML-KEM-768 inside `X25519MLKEM768` is enough for Fundament. CNSA 2.0 asks for ML-KEM-1024 and ML-DSA-87, but it applies to US National Security Systems, and the hybrid is what clients support today. The hybrid with the CNSA 2.0 size, `SecP384r1MLKEM1024`, is in Go and OpenSSL 3.5 but not in browsers, so a server can offer it but not require it.
+ML-KEM-768 inside `X25519MLKEM768` is enough for Fundament. The strictest profiles ask for the largest parameter sets, ML-KEM-1024 and ML-DSA-87, but those are written for the most sensitive systems, and the hybrid is what clients support today. The hybrid with that size, `SecP384r1MLKEM1024`, is in Go and OpenSSL 3.5 but not in browsers, so a server can offer it but not require it.
 
-P-521 is not in the table, although the advisory allows it: Chrome does not support it in TLS and Let's Encrypt does not issue certificates for it, so it would add configuration without adding clients.
+P-521 is not in the table, although the guidance allows it: Chrome does not support it in TLS and Let's Encrypt does not issue certificates for it, so it would add configuration without adding clients.
 
 == Crypto agility
 
-Every key and certificate must be replaceable without a release: algorithm and key size are configuration, and rotating them is a documented operation. Valsorda's advice to "make sure you can update things" holds whatever the next weeks bring.
+Every key and certificate must be replaceable without a release: algorithm and key size are configuration, and rotating them is a documented operation. Being able to update is the one piece of advice that holds whatever the next weeks bring.
 
 == Consequences
 
@@ -81,13 +81,13 @@ Every key and certificate must be replaceable without a release: algorithm and k
 * *Supply chain.* The SLSA provenance that link:/adr/0020-supply-chain-security-certification[ADR-0020] requires is signed with an algorithm from the table.
 * *Tenant certificates.* The cert-manager plugin documents RSA 3072 or ECDSA P-384 as the private key; cert-manager's own default is RSA 2048.
 * *Inventory.* The link:/docs/developer/fundament/cryptography[cryptography inventory] is kept up to date: a change that adds a use of cryptography adds a row.
-* *Review.* This FUN is revisited when NIST, NCSC-NL or the NSA publish follow-up guidance, and when a dependency gains ML-DSA support.
+* *Review.* This FUN is revisited when NIST, NCSC-NL or other agencies publish follow-up guidance, and when a dependency gains ML-DSA support.
 
 == Alternatives
 
-*Wait for follow-up guidance.* No work now, and NIST, NCSC-NL and the NSA may publish more specific guidance in the coming weeks. Rejected: if the elliptic curves are broken, every TLS session recorded today can be decrypted later and every signature can be forged now. The guidance so far all points the same way, so waiting buys little.
+*Wait for follow-up guidance.* No work now, and NIST, NCSC-NL and other agencies may publish more specific guidance in the coming weeks. Rejected: if the elliptic curves are broken, every TLS session recorded today can be decrypted later and every signature can be forged now. The guidance so far all points the same way, so waiting buys little.
 
-*Post-quantum only, now.* No dependency on any classical algorithm, and it matches CNSA 2.0 (ML-KEM-1024, ML-DSA-87). Rejected because it cannot be met: browsers do not yet accept ML-DSA certificates in the WebPKI, pure ML-KEM key exchange has less client support than the hybrid, and Kubernetes, Gardener, Keycloak and Sigstore cannot produce ML-DSA signatures yet.
+*Post-quantum only, now.* No dependency on any classical algorithm, and it uses the largest parameter sets (ML-KEM-1024, ML-DSA-87). Rejected because it cannot be met: browsers do not yet accept ML-DSA certificates in the WebPKI, pure ML-KEM key exchange has less client support than the hybrid, and Kubernetes, Gardener, Keycloak and Sigstore cannot produce ML-DSA signatures yet.
 
 == Related
 
