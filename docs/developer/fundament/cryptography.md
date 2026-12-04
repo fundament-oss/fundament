@@ -46,7 +46,7 @@ make for us, where ML-DSA does not exist yet.
 | Signature check on the Trivy image in CI | Aqua Security signs with Sigstore; we verify in `.github/workflows/image-scan.yml` | ECDSA P-256 (Fulcio certificate) | Interim exception: cosign's keyless signing has no ML-DSA or P-384 option |
 | SLSA provenance, [ADR-0020](/adr/0020-supply-chain-security-certification) | Not built yet | | Must use an algorithm from FUN-25 |
 | Tenant certificates from the cert-manager plugin | The tenant | The Certificate's `privateKey`; cert-manager's default is RSA 2048 | The plugin's README recommends RSA 3072 or ECDSA P-384 |
-| PostgreSQL connections | The chart: CloudNativePG, with certificates from cert-manager | TLS 1.3 with `X25519MLKEM768` as the only group (`db.postgresql.parameters.ssl_groups`). Clients verify the server with `sslmode=verify-full`, and the server refuses sessions without TLS. Certificates are RSA 3072 (`db.tls.privateKey`). | Key exchange OK. Certificates Interim: cert-manager cannot issue ML-DSA. |
+| PostgreSQL connections | The chart: CloudNativePG, with certificates from cert-manager | TLS 1.3 with `X25519MLKEM768`, and `secp384r1` as the only fallback (`db.postgresql.parameters.ssl_groups`). Clients verify the server with `sslmode=verify-full`, and the server refuses sessions without TLS. Certificates are RSA 3072 (`db.tls.privateKey`). | Key exchange OK. Certificates Interim: cert-manager cannot issue ML-DSA. |
 | SSH to shoot nodes, if SSH access is enabled | Gardener generates the key pair | | Check the key type: FUN-25 asks for `ssh-mldsa44-ed25519`, or RSA 3072 or ECDSA P-384 as interim |
 
 ## Development and test tooling
