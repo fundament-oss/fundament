@@ -123,6 +123,7 @@ spec:
               value: {{ include "fundament.openfga.storeName" $ }}
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "http") | nindent 10 }}
+          {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
           volumeMounts:
             {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
             {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
@@ -135,7 +136,9 @@ spec:
               mountPath: /etc/plugin-sandbox
               readOnly: true
             {{- end }}
+          {{- end }}
           {{- include "fundament.resources" (dict "resources" $.Values.authnApi.resources "indent" 10) }}
+      {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
       volumes:
         {{- include "fundament.db.caVolume" $ | nindent 8 }}
         {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
@@ -152,6 +155,7 @@ spec:
               - key: kubeconfig
                 path: kubeconfig
         {{- end }}
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

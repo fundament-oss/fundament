@@ -155,7 +155,9 @@ Secret names of the certificates cert-manager issues for the database
 
 {{/*
 The database CA as a pod volume and its mount. Only ca.crt is projected: the
-server's private key is in the same Secret and stays out of the pod.
+server's private key is in the same Secret and stays out of the pod. Both are
+empty without the chart's own database (db.enabled=false), whose CA the chart
+does not know.
 
 Usage:
   volumeMounts:
@@ -164,6 +166,7 @@ Usage:
     {{- include "fundament.db.caVolume" $ | nindent 8 }}
 */}}
 {{- define "fundament.db.caVolume" -}}
+{{- if .Values.db.enabled }}
 - name: db-ca
   secret:
     secretName: {{ include "fundament.db.serverTLSSecretName" . }}
@@ -171,11 +174,14 @@ Usage:
       - key: ca.crt
         path: ca.crt
 {{- end }}
+{{- end }}
 
 {{- define "fundament.db.caVolumeMount" -}}
+{{- if .Values.db.enabled }}
 - name: db-ca
   mountPath: /etc/fundament/db-ca
   readOnly: true
+{{- end }}
 {{- end }}
 
 {{/*

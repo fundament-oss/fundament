@@ -70,11 +70,15 @@ spec:
             {{- end }}
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "http") | nindent 10 }}
+          {{- if $.Values.db.enabled }}
           volumeMounts:
             {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
+          {{- end }}
           {{- include "fundament.resources" (dict "resources" $.Values.marketplaceRegistryApi.resources "indent" 10) }}
+      {{- if $.Values.db.enabled }}
       volumes:
         {{- include "fundament.db.caVolume" $ | nindent 8 }}
+      {{- end }}
 
 ---
 apiVersion: v1

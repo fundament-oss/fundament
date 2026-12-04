@@ -85,6 +85,7 @@ spec:
             - name: GARDENER_KUBECONFIG
               value: /etc/gardener/kubeconfig
             {{- end }}
+          {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.organizationApi.prometheusCASecret }}
           volumeMounts:
             {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
             {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
@@ -97,9 +98,11 @@ spec:
               mountPath: /etc/prometheus-ca
               readOnly: true
             {{- end }}
+          {{- end }}
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.resources" (dict "resources" $.Values.organizationApi.resources "indent" 10) }}
+      {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.organizationApi.prometheusCASecret }}
       volumes:
         {{- include "fundament.db.caVolume" $ | nindent 8 }}
         {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
@@ -115,6 +118,7 @@ spec:
               - key: ca.crt
                 path: ca.crt
         {{- end }}
+      {{- end }}
 
 ---
 apiVersion: v1

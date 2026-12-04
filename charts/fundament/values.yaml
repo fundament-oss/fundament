@@ -175,12 +175,6 @@ db:
   pool:
     maxConns: 10
     maxConnIdleTime: 5m
-  # max_connections must hold every pool on every pod, during a rollout too:
-  # per enabled service (replicas + 1) × maxConns, twice for
-  # marketplace-catalog-api, which has two pools, plus maxConns for
-  # cluster-worker-inventory, (openfga.replicas + 1) × maxOpenConns, and 10 for
-  # superuser slots, jobs and psql. All services at one replica need 320.
-  # Changing max_connections restarts Postgres: CNPG rolls the instances.
   # The private key of the database's own CA and of the server and replication
   # certificates that cert-manager issues from it (templates/db-certificates.yaml).
   # FUN-25 allows RSA with at least 3072 bits or ECDSA P-384 until cert-manager
@@ -189,6 +183,12 @@ db:
     privateKey:
       algorithm: RSA
       size: 3072
+  # max_connections must hold every pool on every pod, during a rollout too:
+  # per enabled service (replicas + 1) × maxConns, twice for
+  # marketplace-catalog-api, which has two pools, plus maxConns for
+  # cluster-worker-inventory, (openfga.replicas + 1) × maxOpenConns, and 10 for
+  # superuser slots, jobs and psql. All services at one replica need 320.
+  # Changing max_connections restarts Postgres: CNPG rolls the instances.
   # ssl_groups allows hybrid post-quantum key exchange only: a client that
   # cannot offer X25519MLKEM768 cannot open a TLS session. Postgres does not
   # start with this value on an image whose OpenSSL is older than 3.5.
