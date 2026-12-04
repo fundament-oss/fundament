@@ -149,7 +149,9 @@ development:
 
 db:
   enabled: true
-  image: ghcr.io/cloudnative-pg/postgresql:18.6
+  # A Debian 13 (trixie) image: hybrid post-quantum key exchange (ssl_groups
+  # below) needs OpenSSL 3.5 or newer.
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-202611300810-standard-trixie@sha256:642f8994614f9cd395c59d29092d2c4b6e8d36694b27c76f16a3a5fecfb0343d
   # A CNPG image catalog for the database Cluster. When set, the Cluster uses
   # the catalog image for this major and ignores db.image (the OpenFGA init
   # containers still use db.image for psql). kind defaults to
@@ -173,15 +175,28 @@ db:
   pool:
     maxConns: 10
     maxConnIdleTime: 5m
+  # The private key of the database's own CA and of the server and replication
+  # certificates that cert-manager issues from it (templates/db-certificates.yaml).
+  # FUN-25 allows RSA with at least 3072 bits or ECDSA P-384 until cert-manager
+  # can issue ML-DSA. Changing it reissues the certificates.
+  tls:
+    privateKey:
+      algorithm: RSA
+      size: 3072
   # max_connections must hold every pool on every pod, during a rollout too:
   # per enabled service (replicas + 1) × maxConns, twice for
   # marketplace-catalog-api, which has two pools, plus maxConns for
   # cluster-worker-inventory, (openfga.replicas + 1) × maxOpenConns, and 10 for
   # superuser slots, jobs and psql. All services at one replica need 320.
   # Changing max_connections restarts Postgres: CNPG rolls the instances.
+  # ssl_groups allows hybrid post-quantum key exchange, with secp384r1 as the
+  # only fallback (FUN-25): a client that offers neither cannot open a TLS
+  # session. Postgres does not start with X25519MLKEM768 on an image whose
+  # OpenSSL is older than 3.5.
   postgresql:
     parameters:
       max_connections: "400"
+      ssl_groups: "X25519MLKEM768:secp384r1"
   storageSize: 1Gi
   exposePort: 0 # Expose postgres on this port via LoadBalancer (0 = disabled)
   # Changing this restarts Postgres: CNPG rolls the instances.

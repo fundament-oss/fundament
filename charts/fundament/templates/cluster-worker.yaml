@@ -178,8 +178,9 @@ spec:
               value: {{ $.Values.clusterWorker.gardenerImmediateClusterDeletion | default false | quote }}
             {{- end }}
           {{- $sandbox := and $provisioning $.Values.clusterWorker.sandboxKubeconfigSecret }}
-          {{- if or $.Values.clusterWorker.gardenerKubeconfigSecret $sandbox }}
+          {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $sandbox }}
           volumeMounts:
+            {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
             {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
             - name: gardener-kubeconfig
               mountPath: /etc/gardener
@@ -194,8 +195,9 @@ spec:
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "health") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "health") | nindent 10 }}
           {{- include "fundament.resources" (dict "resources" $.Values.clusterWorker.resources "indent" 10) }}
-      {{- if or $.Values.clusterWorker.gardenerKubeconfigSecret $sandbox }}
+      {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $sandbox }}
       volumes:
+        {{- include "fundament.db.caVolume" $ | nindent 8 }}
         {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
         - name: gardener-kubeconfig
           secret:

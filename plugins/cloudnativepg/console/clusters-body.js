@@ -19,6 +19,15 @@ export const POSTGRES_MAJORS = [
   { major: 16, label: 'PostgreSQL 16' },
 ];
 
+// Key-exchange groups a PostgreSQL 18 database accepts: PostgreSQL's own
+// default (X25519, prime256v1), plus the hybrid post-quantum group and
+// secp384r1. Nothing is taken away, so every client that connected before
+// still does, and a client that wants post-quantum key exchange, or FUN-25's
+// interim group, can ask for it. PostgreSQL 17 and older accept one curve only
+// (ssl_ecdh_curve), so they keep their default.
+const SSL_GROUPS = 'X25519MLKEM768:X25519:prime256v1:secp384r1';
+const SSL_GROUPS_MIN_MAJOR = 18;
+
 // Room to grow: growing a volume takes an organization admin.
 export const DEFAULT_STORAGE_SIZE = '5Gi';
 
@@ -90,8 +99,9 @@ function isDnsSubdomain(value) {
 }
 
 // No bootstrap block: CNPG's default initdb creates database "app" owned by
-// user "app", with the credentials in Secret <name>-app. No backup, no
-// postgresql.parameters, no extensions: out of scope for this version.
+// user "app", with the credentials in Secret <name>-app. No backup and no
+// extensions: out of scope for this version. The only PostgreSQL parameter is
+// ssl_groups, on PostgreSQL 18 and newer (SSL_GROUPS).
 export function buildCluster({ name, namespace, major, size, storageClass }) {
   return {
     apiVersion: 'postgresql.cnpg.io/v1',
@@ -113,6 +123,7 @@ export function buildCluster({ name, namespace, major, size, storageClass }) {
       // all, which blocks every node drain during node pool rollouts and
       // maintenance. The database is down while its node drains either way.
       enablePDB: false,
+      ...(major >= SSL_GROUPS_MIN_MAJOR ? { postgresql: { parameters: { ssl_groups: SSL_GROUPS } } } : {}),
       resources: RESOURCES,
       // No storageClass means the cluster's default StorageClass.
       storage: { size, ...(storageClass ? { storageClass } : {}) },

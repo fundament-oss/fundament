@@ -576,6 +576,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      # cucumber-js runs on Node (its shebang), and the transport-security
+      # scenarios need its OpenSSL to offer X25519MLKEM768 (OpenSSL 3.5, Node 24).
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
       - name: Install dependencies
         run: cd e2e && bun install
 

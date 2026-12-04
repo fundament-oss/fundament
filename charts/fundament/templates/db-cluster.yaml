@@ -24,11 +24,22 @@ spec:
   imageName: {{ $.Values.db.image }}
   {{- end }}
   enableSuperuserAccess: true
-  {{- if $.Values.db.postgresql }}
+  # Certificates from cert-manager (db-certificates.yaml) instead of the P-256
+  # ones CloudNativePG generates.
+  certificates:
+    serverCASecret: {{ include "fundament.db.serverTLSSecretName" . }}
+    serverTLSSecret: {{ include "fundament.db.serverTLSSecretName" . }}
+    clientCASecret: {{ include "fundament.db.replicationTLSSecretName" . }}
+    replicationTLSSecret: {{ include "fundament.db.replicationTLSSecretName" . }}
   postgresql:
+    # Refuse a session without TLS. CloudNativePG puts this before its own
+    # catch-all rule, which accepts both.
+    pg_hba:
+      - hostnossl all all all reject
+    {{- with ($.Values.db.postgresql | default dict).parameters }}
     parameters:
-      {{- toYaml $.Values.db.postgresql.parameters | nindent 6 }}
-  {{- end }}
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
   bootstrap:
     initdb:
       database: fundament

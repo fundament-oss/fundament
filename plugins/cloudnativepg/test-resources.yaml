@@ -19,6 +19,9 @@ spec:
     name: fundament-postgresql
     major: 18
   enablePDB: false
+  postgresql:
+    parameters:
+      ssl_groups: X25519MLKEM768:X25519:prime256v1:secp384r1
   resources:
     requests:
       cpu: 100m

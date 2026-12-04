@@ -123,8 +123,9 @@ spec:
               value: {{ include "fundament.openfga.storeName" $ }}
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "http") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "http") | nindent 10 }}
-          {{- if or $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
+          {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
           volumeMounts:
+            {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
             {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
             - name: gardener-kubeconfig
               mountPath: /etc/gardener
@@ -137,8 +138,9 @@ spec:
             {{- end }}
           {{- end }}
           {{- include "fundament.resources" (dict "resources" $.Values.authnApi.resources "indent" 10) }}
-      {{- if or $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
+      {{- if or $.Values.db.enabled $.Values.clusterWorker.gardenerKubeconfigSecret $.Values.authnApi.sandboxKubeconfigSecret }}
       volumes:
+        {{- include "fundament.db.caVolume" $ | nindent 8 }}
         {{- if $.Values.clusterWorker.gardenerKubeconfigSecret }}
         - name: gardener-kubeconfig
           secret:

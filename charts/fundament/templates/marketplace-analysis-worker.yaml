@@ -79,12 +79,14 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
+            {{- include "fundament.db.caVolumeMount" $ | nindent 12 }}
             - name: work
               mountPath: /work
           {{- include "fundament.livenessProbe" (dict "root" $ "port" "health") | nindent 10 }}
           {{- include "fundament.readinessProbe" (dict "root" $ "port" "health") | nindent 10 }}
           {{- include "fundament.resources" (dict "resources" $cfg.resources "indent" 10) }}
       volumes:
+        {{- include "fundament.db.caVolume" $ | nindent 8 }}
         # The image tarball and Trivy's cache. The limit evicts the pod rather
         # than let one image fill the node's disk.
         - name: work

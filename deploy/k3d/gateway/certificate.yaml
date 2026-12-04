@@ -8,6 +8,9 @@ metadata:
   namespace: gateway
 spec:
   secretName: fundament-local-tls
+  privateKey:
+    algorithm: RSA
+    size: 3072
   dnsNames:
     - "*.fundament.localhost"
     - fundament.localhost

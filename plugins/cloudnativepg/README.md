@@ -4,7 +4,7 @@ Installs the CloudNativePG operator and lets project members create PostgreSQL d
 
 - Helm chart `cloudnative-pg` 0.29.1 (operator v1.30.1) from `https://cloudnative-pg.github.io/charts`, release `fundament-cloudnativepg` in `cnpg-system`, chart default values
 - CRDs: Cluster (`clusters.postgresql.cnpg.io`), ClusterImageCatalog (`clusterimagecatalogs.postgresql.cnpg.io`)
-- ClusterImageCatalog `fundament-postgresql`: CloudNativePG's [standard bookworm catalog](https://github.com/cloudnative-pg/artifacts/blob/main/image-catalogs/catalog-standard-bookworm.yaml), fetched when the image is built. The plugin refuses to start with an entry that is not digest-pinned or not tagged with its own major
+- ClusterImageCatalog `fundament-postgresql`: CloudNativePG's [standard trixie catalog](https://github.com/cloudnative-pg/artifacts/blob/main/image-catalogs/catalog-standard-trixie.yaml) (Debian 13, for its OpenSSL 3.5: [FUN-25](../../docs/funs/FUN-25.adoc)), fetched when the image is built. The plugin refuses to start with an entry that is not digest-pinned or not tagged with its own major
 - Console: create and detail pages in `console/`; the list is the console's generated one, labelled Databases. The detail page deletes a database after the user types its name
 - Config: none
 
@@ -24,9 +24,21 @@ Blocking updates protects the resource, not the data. The built-in `admin` role 
 
 A database refers to its major version in the ClusterImageCatalog `fundament-postgresql` (`imageCatalogRef`), not to an exact image. The Dockerfile fetches CloudNativePG's catalog, the current digest-pinned image per major, republished weekly, when the plugin image is built, and the plugin applies it on start and on every reconcile (`cnpg/catalog.go`), with the majors operator 1.30 runs (14 to 18).
 
-So every plugin upgrade moves every database to the current minor of its major. CNPG restarts a database when its catalog entry changes, within about half a minute of the upgrade. The plugin only raises catalog entries: a plugin rollback keeps the newer images, and keeps majors that a newer plugin added.
+So every plugin upgrade moves every database to the current minor of its major. CNPG restarts a database when its catalog entry changes, within about half a minute of the upgrade. The plugin only raises catalog entries: a plugin rollback keeps the newer images, and keeps majors that a newer plugin added. An entry built on another OS than the shipped catalog's is replaced whatever its version, which is how existing databases moved from Debian 12 to Debian 13. A version before v0.3.0 compares builds only, so after a rollback to it a Debian 13 entry stays as long as it is the newer build. If that older plugin image carries a later Debian 12 build, the rollback moves databases back to Debian 12, with a restart, and a PostgreSQL 18 database with the `ssl_groups` from v0.3.0 then does not start: OpenSSL 3.0 does not know `X25519MLKEM768`. Do not roll back below v0.3.0 once such databases exist. PostgreSQL 14 has no Debian 13 image, so a database on 14 stays on Debian 12.
 
 Not yet: fetching the catalog at runtime, so fixes do not wait for a plugin release, and letting the owner pick the moment of the restart ("Update to 17.x" on the detail page). CNPG's own way to defer an update, `primaryUpdateStrategy: supervised`, is rejected for a single instance.
+
+## Post-quantum key exchange
+
+The plugin does not restrict what a tenant's clients may use. It makes sure a tenant can use post-quantum key exchange ([FUN-25](../../docs/funs/FUN-25.adoc)):
+
+- The images are Debian 13, whose OpenSSL 3.5 has ML-KEM.
+- A new PostgreSQL 18 database accepts `X25519MLKEM768` and `secp384r1` next to PostgreSQL's default groups (`ssl_groups: X25519MLKEM768:X25519:prime256v1:secp384r1`). A client that offers the hybrid group gets it; every other client connects as before.
+- To refuse a session without post-quantum key exchange, the tenant restricts the groups in the client's own TLS configuration, or asks an organization admin to narrow `spec.postgresql.parameters.ssl_groups` on the `Cluster` with kubectl.
+- A database created before this version keeps PostgreSQL's default groups. An organization admin adds the parameter with kubectl.
+- PostgreSQL 17 and 16 accept a single curve (`ssl_ecdh_curve`) and cannot offer the hybrid group. Use PostgreSQL 18.
+
+The server certificates are the ECDSA P-256 ones CloudNativePG generates; it has no setting for another key. FUN-25 does not allow P-256 for server certificates, so this is an exception until a tenant brings its own. Replacing them takes certificates from the tenant's own issuer, for example with the cert-manager plugin, set on the `Cluster` by an organization admin (`spec.certificates`).
 
 ## Operator ownership
 

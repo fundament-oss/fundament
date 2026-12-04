@@ -18,7 +18,9 @@ COPY plugins/cloudnativepg/definition.yaml /app/definition.yaml
 # PostgreSQL image per major, republished weekly. ADD checks the URL on every
 # build and reuses the cached layer only while the file is unchanged, and each
 # plugin release brings its databases to the minors in it (cnpg/catalog.go).
-ADD --chmod=644 https://raw.githubusercontent.com/cloudnative-pg/artifacts/main/image-catalogs/catalog-standard-bookworm.yaml /app/image-catalog.yaml
+# The Debian 13 (trixie) images: post-quantum key exchange needs OpenSSL 3.5,
+# which Debian 12 (bookworm) does not have.
+ADD --chmod=644 https://raw.githubusercontent.com/cloudnative-pg/artifacts/main/image-catalogs/catalog-standard-trixie.yaml /app/image-catalog.yaml
 
 WORKDIR /app
 ENTRYPOINT ["cloudnativepg-plugin"]
