@@ -34,6 +34,7 @@ SLSA + SBOM (CycloneDX). SLSA provides the integrity guarantees (build provenanc
 == Consequences
 
 * CI/CD pipelines must produce SLSA provenance attestations for all platform artifacts
+* Provenance and artifact signatures use an algorithm that link:/funs/fun-25[FUN-25] allows. Sigstore's keyless signing uses ECDSA P-256, which FUN-25 does not allow, so it is an interim exception in the link:/docs/developer/fundament/cryptography[cryptography inventory] until Sigstore supports ML-DSA
 * CycloneDX SBOMs must be generated and published for every release
 * Build infrastructure must be hardened to achieve SLSA level 3
 * Dependency vulnerability management must be automated using SBOM data
