@@ -474,7 +474,7 @@ authzWorker:
 # OpenFGA (Fine-Grained Authorization)
 openfga:
   enabled: true
-  image: openfga/openfga:v1.22.1
+  image: openfga/openfga:v1.23.0
   replicas: 1
   resources: {}
   # OpenFGA's own connection pool, per replica; counts against the same
