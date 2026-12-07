@@ -78,4 +78,7 @@ FUNs (Fundament Update Notes) document technical decisions, architecture, and pr
 
 | link:/funs/fun-24[FUN-24 Plugin image analysis]
 | prediscussion
+
+| link:/funs/fun-26[FUN-26 Central multi-tenant Ceph storage]
+| prediscussion
 |===
