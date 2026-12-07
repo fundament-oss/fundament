@@ -4,6 +4,12 @@ modules:
 lint:
   use:
     - STANDARD
+  # The file sits in v1/ with package pluginmetadata.v1. Moving it to
+  # pluginmetadata/v1/ changes the import path of the generated Go code that the
+  # plugin runtime and the plugin controller use.
+  ignore_only:
+    PACKAGE_DIRECTORY_MATCH:
+      - v1
 breaking:
   use:
     - FILE

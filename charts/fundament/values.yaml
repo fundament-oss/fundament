@@ -50,8 +50,35 @@ discovery:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - example.com
+
+# security.txt (RFC 9116) at /.well-known/security.txt on every hostname listed
+# here: where to report a vulnerability in this installation. Answered by
+# Envoy Gateway itself (an HTTPRouteFilter direct response). List every public
+# hostname of the installation; each gets a Canonical field.
+securityTxt:
+  httproute:
+    enabled: false
+    parentRefs: []
+    #  - name: gateway
+    #    namespace: gateway-ns
+    hostnames: []
+    #  - console.example.com  # no wildcards: each hostname gets its own Canonical URL
+  # One or more URIs, in order of preference: mailto:, https:// or tel:.
+  contact: []
+  #  - mailto:security@example.com
+  # RFC 3339 timestamp; RFC 9116 recommends less than a year ahead. The chart
+  # refuses to render once it has passed, so an upgrade cannot publish an
+  # expired file.
+  expires: "" # e.g., 2027-06-01T00:00:00Z
+  preferredLanguages: "" # e.g., nl, en
+  policy: "" # e.g., https://example.com/responsible-disclosure
+  # The URLs the file is served on. Empty derives https://<hostname>/.well-known/security.txt
+  # from the hostnames above; set it when the installation is not on port 443.
+  canonical: []
+  #  - https://console.example.com:8443/.well-known/security.txt
 
 # Marks a test environment (PR previews, the sandbox) as one. Each frontend
 # then shows a banner above its header saying so, linking to the same site on
@@ -213,6 +240,7 @@ authnApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - authn.example.com
 
@@ -245,6 +273,7 @@ organizationApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - organization.example.com
 
@@ -268,6 +297,7 @@ kubeApiProxy:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - k8s-api.example.com
     # Watches, `logs -f` and exec are long-lived; Envoy Gateway cuts every
@@ -346,8 +376,9 @@ consoleFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
-    #  - console.example.com
+    #  - console.example.com  # no wildcards: each hostname gets its own Canonical URL
 
 # Console walkthrough (demo build on in-memory data; no backend required).
 # Not enabled in production — see values-example-prod.yaml.
@@ -360,6 +391,7 @@ consoleDemoFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - console-demo.example.com
 
@@ -373,6 +405,7 @@ docsFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - docs.example.com
 
@@ -395,6 +428,7 @@ marketplaceFrontend:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - marketplace.example.com
 
@@ -440,7 +474,7 @@ authzWorker:
 # OpenFGA (Fine-Grained Authorization)
 openfga:
   enabled: true
-  image: openfga/openfga:v1.22.1
+  image: openfga/openfga:v1.23.0
   replicas: 1
   resources: {}
   # OpenFGA's own connection pool, per replica; counts against the same
@@ -527,6 +561,7 @@ pluginProxy:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - plugin-proxy.example.com
 
@@ -557,6 +592,7 @@ dcimAuthnApi:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dcim-authn.example.com
 
@@ -573,6 +609,7 @@ dexDcim:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dex-dcim.example.com
 
@@ -712,6 +749,7 @@ dex:
     parentRefs: []
     #  - name: gateway
     #    namespace: gateway-ns
+    #    sectionName: https  # the HTTPS listener, see README.md
     hostnames: []
     #  - dex.example.com
 

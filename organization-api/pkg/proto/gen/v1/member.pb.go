@@ -795,7 +795,7 @@ var File_v1_member_proto protoreflect.FileDescriptor
 
 const file_v1_member_proto_rawDesc = "" +
 	"\n" +
-	"\x0fv1/member.proto\x12\x0forganization.v1\x1a\x1bbuf/validate/validate.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x0fv1/common.proto\"\x14\n" +
+	"\x0fv1/member.proto\x12\x0forganization.v1\x1a\x1bbuf/validate/validate.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x14\n" +
 	"\x12ListMembersRequest\"]\n" +
 	"\x10GetMemberRequest\x12\x1a\n" +
 	"\x02id\x18\n" +
@@ -874,7 +874,6 @@ func file_v1_member_proto_init() {
 	if File_v1_member_proto != nil {
 		return
 	}
-	file_v1_common_proto_init()
 	file_v1_member_proto_msgTypes[1].OneofWrappers = []any{
 		(*getMemberRequest_Id)(nil),
 		(*getMemberRequest_UserId)(nil),

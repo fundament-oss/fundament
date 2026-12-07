@@ -591,7 +591,7 @@ var File_v1_invite_proto protoreflect.FileDescriptor
 
 const file_v1_invite_proto_rawDesc = "" +
 	"\n" +
-	"\x0fv1/invite.proto\x12\x0forganization.v1\x1a\x1bbuf/validate/validate.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x0fv1/common.proto\x1a\x0fv1/member.proto\"j\n" +
+	"\x0fv1/invite.proto\x12\x0forganization.v1\x1a\x1bbuf/validate/validate.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"j\n" +
 	"\x13InviteMemberRequest\x12\x1d\n" +
 	"\x05email\x18\n" +
 	" \x01(\tB\a\xbaH\x04r\x02`\x01R\x05email\x124\n" +
@@ -665,8 +665,6 @@ func file_v1_invite_proto_init() {
 	if File_v1_invite_proto != nil {
 		return
 	}
-	file_v1_common_proto_init()
-	file_v1_member_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
