@@ -16,8 +16,17 @@ func (s *AuthnServer) HandleCallback(w http.ResponseWriter, r *http.Request, par
 		return
 	}
 
+	if params.Code == nil || *params.Code == "" {
+		s.writeErrorJSON(w, http.StatusBadRequest, "Missing authorization code")
+		return
+	}
+	if params.State == "" {
+		s.writeErrorJSON(w, http.StatusBadRequest, "Missing state")
+		return
+	}
+
 	state := params.State
-	code := params.Code
+	code := *params.Code
 
 	verifier, valid, err := s.sessionStore.VerifyStateAndGetVerifier(w, r, state)
 	if err != nil {

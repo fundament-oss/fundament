@@ -198,7 +198,8 @@ The database generates UUIDv7 values using `DEFAULT uuidv7()` on primary key col
 
 ==== OpenAPI
 
-* **Version**: OpenAPI 3.0.3
+* **Version**: OpenAPI 3.1 (3.1.2)
+* **Publication**: a service serves its document as JSON at `/openapi.json`, converted from the YAML source by `go generate` and embedded in the binary
 * **Responses**: Standard error responses (`BadRequest`, `Unauthorized`, `InternalServerError`)
 * **Schemas**: Reusable components in `#/components/schemas`
 

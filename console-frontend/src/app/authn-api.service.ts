@@ -185,7 +185,7 @@ export default class AuthnApiService {
     );
 
     if (error) {
-      throw new Error(error.error || 'Logout failed');
+      throw new Error('Logout failed');
     }
 
     // Clear user state, hint, and organization selection
