@@ -675,6 +675,12 @@ jobs:
         working-directory: docs-frontend
         run: bun run build
 
+      # Fails when the built pages need something the Content-Security-Policy
+      # in nginx.conf does not allow, the same way the image build does.
+      - name: Check the pages against the CSP
+        working-directory: docs-frontend
+        run: node scripts/check-csp.mjs
+
 
   go-fix:
     runs-on: ubuntu-24.04
