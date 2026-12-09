@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/fundament-oss/fundament/common/dbconst"
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	"github.com/fundament-oss/fundament/common/rollback"
 	db "github.com/fundament-oss/fundament/marketplace-admin-api/pkg/db/gen"
 	adminv1 "github.com/fundament-oss/fundament/marketplace-admin-api/pkg/proto/gen/admin/v1"
@@ -85,7 +86,13 @@ func (s *Server) submissionWithRoundStatus(ctx context.Context, row *adminSubmis
 		}
 		latestReviewedID = id
 	}
-	return submissionFromRow(row, roundStatus(row, latestReviewedID)), nil
+	draft, err := pluginlisting.ParseDraft(row.ListingDraft)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	submission := submissionFromRow(row, roundStatus(row, latestReviewedID))
+	submission.SetListingChanges(draft.Proto())
+	return submission, nil
 }
 
 // roundStatus is this round's own outcome. The submissions table deliberately
@@ -205,6 +212,14 @@ func (s *Server) decide(ctx context.Context, submissionID uuid.UUID, d decision)
 	defer rollback.Rollback(ctx, tx, s.logger)
 	qtx := s.queries.WithTx(tx)
 
+	// Plugin row before version row, the order DeletePlugin locks them in.
+	if err := pluginlisting.Lock(ctx, tx, row.PluginID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("plugin has been deleted"))
+		}
+		return nil, s.writeError(ctx, err, "locking plugin")
+	}
+
 	var updated int64
 	if d.status == dbconst.PluginDefinitionStatus_Approved {
 		updated, err = qtx.PluginVersionApprove(ctx, db.PluginVersionApproveParams{
@@ -222,6 +237,12 @@ func (s *Server) decide(ctx context.Context, submissionID uuid.UUID, d decision)
 	if updated == 0 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("plugin version is no longer in status pending"))
+	}
+
+	if d.status == dbconst.PluginDefinitionStatus_Approved {
+		if err := s.syncListing(ctx, tx, row.PluginDefinitionID); err != nil {
+			return nil, err
+		}
 	}
 
 	rejectionReason := pgtype.Text{}
@@ -257,6 +278,19 @@ func (s *Server) decide(ctx context.Context, submissionID uuid.UUID, d decision)
 	return s.submissionWithRoundStatus(ctx, submissionRowFromGet(&decided))
 }
 
+// syncListing brings the listing of a just-approved version up to date: see
+// pluginlisting.Sync.
+func (s *Server) syncListing(ctx context.Context, tx pgx.Tx, versionID uuid.UUID) error {
+	err := pluginlisting.Sync(ctx, tx, versionID)
+	if errors.Is(err, pluginlisting.ErrInvalidDefinition) {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cannot approve: %w", err))
+	}
+	if err != nil {
+		return s.writeError(ctx, err, "syncing listing")
+	}
+	return nil
+}
+
 // adminSubmissionRow is the shape the list and get rows share.
 type adminSubmissionRow struct {
 	ID                 uuid.UUID
@@ -273,6 +307,8 @@ type adminSubmissionRow struct {
 	Feedback           string
 	Logo               string
 	LogoDark           string
+	// Read for one submission only: the list leaves it out.
+	ListingDraft []byte
 }
 
 func submissionRowFromList(row *db.SubmissionListRow) *adminSubmissionRow {
@@ -291,7 +327,7 @@ func submissionRowFromGet(row *db.SubmissionGetByIDRow) *adminSubmissionRow {
 		OrganizationID: row.OrganizationID, SubmitterUserID: row.SubmitterUserID,
 		Status: row.Status, Submitted: row.Submitted, Reviewed: row.Reviewed,
 		Closed: row.Closed, ReviewerUserID: row.ReviewerUserID, RejectionReason: row.RejectionReason,
-		Feedback: row.Feedback, Logo: row.Logo, LogoDark: row.LogoDark,
+		Feedback: row.Feedback, Logo: row.Logo, LogoDark: row.LogoDark, ListingDraft: row.ListingDraft,
 	}
 }
 

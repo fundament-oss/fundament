@@ -10,7 +10,11 @@ import {
   fromProtoRejectionReason,
   toProtoRejectionReason,
 } from '../status/submission-status';
-import { type Submission, type Plugin as ReviewPlugin } from '../../generated/admin/v1/common_pb';
+import {
+  type DefinitionListing as DefinitionListingMessage,
+  type Submission,
+  type Plugin as ReviewPlugin,
+} from '../../generated/admin/v1/common_pb';
 import {
   type ImageAnalysisPage,
   type ImageAnalysisQuery,
@@ -66,6 +70,37 @@ export interface PluginSubmission {
   // Present only when status === 'rejected'.
   rejectionReason?: RejectionReasonValue;
   feedback?: string;
+  // The listing edits submitted with this round, which approving applies.
+  // description and categories above already show them.
+  listingChanges?: ListingChanges;
+  // The listing fields approving copies from this version's definition.yaml.
+  // Detail page only; absent when the manifest failed to parse.
+  definitionListing?: DefinitionListing;
+}
+
+export interface DefinitionListing {
+  displayName: string;
+  descriptionShort: string;
+  tags: string[];
+  repositoryUrl: string;
+  license: string;
+  // Against the live listing; license and repository URL are not compared.
+  displayNameChanged: boolean;
+  descriptionShortChanged: boolean;
+  tagsChanged: boolean;
+}
+
+export interface ListingChanges {
+  descriptionChanged: boolean;
+  categoriesChanged: boolean;
+  authorName: string;
+  authorUrl: string;
+  image: string;
+  // data: URIs; empty shows the version's logo.
+  logo: string;
+  logoDark: string;
+  features: { title: string; body: string }[];
+  documentationLinks: { title: string; urlName: string; url: string }[];
 }
 
 // One review round of a plugin, as the submission page's history lists it. A
@@ -119,6 +154,13 @@ export function baseVersionFor(
 }
 
 const manifestDecoder = new TextDecoder();
+
+// Order-insensitive comparison; joining strings would equate ['a,b'] and ['a', 'b'].
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedB = [...b].sort();
+  return [...a].sort().every((value, i) => value === sortedB[i]);
+}
 
 export interface RejectDecision {
   reason: RejectionReasonValue;
@@ -180,6 +222,27 @@ export default class AdminReviewService {
       image: version.version?.image ?? '',
       definitionHash: version.version?.definitionHash ?? '',
       manifest: manifestDecoder.decode(version.version?.manifest),
+      definitionListing: AdminReviewService.toDefinitionListing(
+        version.version?.definitionListing,
+        plugin.plugin,
+      ),
+    };
+  }
+
+  private static toDefinitionListing(
+    listing: DefinitionListingMessage | undefined,
+    plugin: ReviewPlugin | undefined,
+  ): DefinitionListing | undefined {
+    if (!listing) return undefined;
+    return {
+      displayName: listing.displayName,
+      descriptionShort: listing.descriptionShort,
+      tags: [...listing.tags],
+      repositoryUrl: listing.repositoryUrl,
+      license: listing.license,
+      displayNameChanged: listing.displayName !== (plugin?.displayName ?? ''),
+      descriptionShortChanged: listing.descriptionShort !== (plugin?.descriptionShort ?? ''),
+      tagsChanged: !sameMembers(listing.tags, plugin?.tags ?? []),
     };
   }
 
@@ -363,16 +426,34 @@ export default class AdminReviewService {
     categories: Map<string, string>,
   ): PluginSubmission {
     const status = fromProtoStatus(submission.status);
+    const changes = submission.listingChanges;
+    const liveCategoryIds = plugin?.categoryIds ?? [];
+    const categoryIds = changes?.categoryIds ?? liveCategoryIds;
     return {
       id: submission.id,
       pluginId: submission.pluginId,
       pluginVersionId: submission.pluginVersionId,
       title: plugin?.displayName ?? '',
       descriptionShort: plugin?.descriptionShort ?? '',
-      description: plugin?.description ?? '',
-      categories: (plugin?.categoryIds ?? [])
+      description: changes?.description ?? plugin?.description ?? '',
+      categories: categoryIds
         .map((categoryId) => categories.get(categoryId))
         .filter((name): name is string => name !== undefined),
+      listingChanges: changes && {
+        descriptionChanged: changes.description !== (plugin?.description ?? ''),
+        categoriesChanged: !sameMembers(changes.categoryIds, liveCategoryIds),
+        authorName: changes.authorName,
+        authorUrl: changes.authorUrl,
+        image: changes.image,
+        logo: changes.logo,
+        logoDark: changes.logoDark,
+        features: changes.features.map(({ title, body }) => ({ title, body })),
+        documentationLinks: changes.documentationLinks.map(({ title, urlName, url }) => ({
+          title,
+          urlName,
+          url,
+        })),
+      },
       logo: submission.logo,
       logoDark: submission.logoDark,
       menuIcons: [],

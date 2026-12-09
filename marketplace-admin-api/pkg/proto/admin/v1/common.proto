@@ -53,6 +53,9 @@ message Submission {
   // Logo of the submitted version, a data: URI; empty when it declares none.
   string logo = 120;
   string logo_dark = 130;
+  // The listing edits submitted with this round, which approving applies.
+  // Absent when the round carries none.
+  marketplace.v1.ListingDraft listing_changes = 140;
 }
 
 // The listing a submission points at, as it stands now. Deliberately narrower
@@ -67,7 +70,8 @@ message Plugin {
   string description = 50;
   // Publishing organization, resolved through ListPublishers.
   string organization_id = 60;
-  // Listing artwork, not a container image.
+  // Upstream container image the plugin is built around, shown for reference;
+  // the image a version runs is its manifest's.
   string image = 70;
   repeated string category_ids = 80;
   repeated string tags = 90;
@@ -107,6 +111,19 @@ message PluginVersion {
   // the sha256 of exactly these bytes. Carried so the reviewer can read, and
   // diff, what the version declares.
   bytes manifest = 150;
+  // The listing fields approving copies from this definition.yaml, when the
+  // version is the newest published one. Absent when the manifest failed to
+  // parse.
+  DefinitionListing definition_listing = 160;
+}
+
+// The listing fields a plugin's definition.yaml owns.
+message DefinitionListing {
+  string display_name = 10;
+  string description_short = 20;
+  repeated string tags = 30;
+  string repository_url = 40;
+  string license = 50;
 }
 
 // A Fundament staff member who decided a submission (dcim.users). Name only:

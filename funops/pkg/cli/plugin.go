@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/fundament-oss/fundament/common/dbconst"
+	"github.com/fundament-oss/fundament/common/pluginlisting"
 	"github.com/fundament-oss/fundament/common/rollback"
 	db "github.com/fundament-oss/fundament/funops/pkg/db/gen"
 )
@@ -179,6 +180,11 @@ func decidePluginVersion(ctx *Context, d *pluginDecision) error {
 		return err
 	}
 
+	// Plugin row before version row, the order DeletePlugin locks them in.
+	if err := pluginlisting.Lock(bgCtx, tx, plug.id); err != nil {
+		return fmt.Errorf("failed to lock plugin %q: %w", d.plugin, err)
+	}
+
 	var updated int64
 	if d.status == dbconst.PluginDefinitionStatus_Approved {
 		updated, err = qtx.PluginVersionApprove(bgCtx, db.PluginVersionApproveParams{ID: ver.ID})
@@ -190,6 +196,12 @@ func decidePluginVersion(ctx *Context, d *pluginDecision) error {
 	}
 	if updated == 0 {
 		return fmt.Errorf("version %q of plugin %q is no longer pending", d.version, d.plugin)
+	}
+
+	if d.status == dbconst.PluginDefinitionStatus_Approved {
+		if err := pluginlisting.Sync(bgCtx, tx, ver.ID); err != nil {
+			return fmt.Errorf("failed to sync listing: %w", err)
+		}
 	}
 
 	rejectionReason := pgtype.Text{}

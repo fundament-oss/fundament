@@ -3,6 +3,7 @@ package registry_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -73,6 +74,20 @@ func createPlugin(t *testing.T, client registryClient, name string) *registryv1.
 		Name:        name,
 		DisplayName: "Postgres Operator",
 		Description: "Runs Postgres.",
+		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+	}.Build())
+	require.NoError(t, err)
+
+	return resp.GetPlugin()
+}
+
+func createPluginWithTags(t *testing.T, client registryClient, name string, tags ...string) *registryv1.Plugin {
+	t.Helper()
+
+	resp, err := client.CreatePlugin(context.Background(), registryv1.CreatePluginRequest_builder{
+		Name:        name,
+		DisplayName: "Postgres Operator",
+		Tags:        tags,
 		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 	}.Build())
 	require.NoError(t, err)
@@ -175,14 +190,12 @@ func TestListPluginsKeepsChildRowsWithTheirOwnListing(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 
-	first := createPlugin(t, client, "postgres-operator")
-	second := createPlugin(t, client, "cert-manager")
+	first := createPluginWithTags(t, client, "postgres-operator", "database")
+	second := createPluginWithTags(t, client, "cert-manager", "certificates", "tls")
 
 	_, err := client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
-		PluginId:    first.GetId(),
-		DisplayName: "Postgres Operator",
-		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
-		Tags:        []string{"database"},
+		PluginId:   first.GetId(),
+		Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 		Features: []*marketplacev1.FeatureBlock{
 			marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build(),
 		},
@@ -190,15 +203,16 @@ func TestListPluginsKeepsChildRowsWithTheirOwnListing(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
-		PluginId:    second.GetId(),
-		DisplayName: "Cert Manager",
-		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
-		Tags:        []string{"certificates", "tls"},
+		PluginId:   second.GetId(),
+		Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 		DocumentationLinks: []*marketplacev1.DocumentationLink{
 			marketplacev1.DocumentationLink_builder{Title: "Guide", UrlName: "guide", Url: "https://example.com/guide"}.Build(),
 		},
 	}.Build())
 	require.NoError(t, err)
+
+	approveListing(t, env, client, first)
+	approveListing(t, env, client, second)
 
 	resp, err := client.ListPlugins(context.Background(), registryv1.ListPluginsRequest_builder{}.Build())
 	require.NoError(t, err)
@@ -298,26 +312,58 @@ func TestUpdatePluginReplacesRepeatedFieldsWholesale(t *testing.T) {
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	update := func(tags []string) *registryv1.Plugin {
-		resp, err := client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
-			PluginId:    plugin.GetId(),
-			DisplayName: "Postgres Operator",
-			Tags:        tags,
-			Features: []*marketplacev1.FeatureBlock{
-				marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build(),
-			},
+	update := func(titles ...string) *registryv1.Plugin {
+		features := make([]*marketplacev1.FeatureBlock, 0, len(titles))
+		for _, title := range titles {
+			features = append(features, marketplacev1.FeatureBlock_builder{Title: title, Body: "Body."}.Build())
+		}
+		updatePlugin(t, client, registryv1.UpdatePluginRequest_builder{
+			PluginId:   plugin.GetId(),
+			Features:   features,
 			Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 		}.Build())
-		require.NoError(t, err)
-		return resp.GetPlugin()
+		return approveListing(t, env, client, plugin)
 	}
 
-	assert.Equal(t, []string{"database", "operator"}, update([]string{"database", "operator"}).GetTags())
+	require.Len(t, update("Backups", "Failover").GetFeatures(), 2)
 
-	// Omitting a tag clears it rather than merging with what was there.
-	after := update([]string{"database"})
-	assert.Equal(t, []string{"database"}, after.GetTags())
+	// Omitting a block removes it rather than merging with what was there.
+	after := update("Backups")
 	require.Len(t, after.GetFeatures(), 1, "features are replaced, not appended")
+	assert.Equal(t, "Backups", after.GetFeatures()[0].GetTitle())
+}
+
+// The fields definition.yaml owns are synced on approval, so UpdatePlugin
+// leaves them as they are.
+func TestUpdatePluginKeepsDefinitionOwnedFields(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+
+	created, err := client.CreatePlugin(context.Background(), registryv1.CreatePluginRequest_builder{
+		Name:             "postgres-operator",
+		DisplayName:      "Postgres Operator",
+		DescriptionShort: "Runs Postgres.",
+		Tags:             []string{"database"},
+		RepositoryUrl:    "https://example.com/repo",
+		License:          "Apache-2.0",
+		Visibility:       registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+	}.Build())
+	require.NoError(t, err)
+
+	resp, err := client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
+		PluginId:    created.GetPlugin().GetId(),
+		Description: "A long write-up.",
+		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+	}.Build())
+	require.NoError(t, err)
+
+	updated := resp.GetPlugin()
+	assert.Equal(t, "A long write-up.", updated.GetPendingListing().GetDescription())
+	assert.Equal(t, "Postgres Operator", updated.GetDisplayName())
+	assert.Equal(t, "Runs Postgres.", updated.GetDescriptionShort())
+	assert.Equal(t, []string{"database"}, updated.GetTags())
+	assert.Equal(t, "https://example.com/repo", updated.GetRepositoryUrl())
+	assert.Equal(t, "Apache-2.0", updated.GetLicense())
 }
 
 func TestUpdatePluginStoresTheAllowListForRestrictedListings(t *testing.T) {
@@ -329,7 +375,6 @@ func TestUpdatePluginStoresTheAllowListForRestrictedListings(t *testing.T) {
 
 	resp, err := client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
 		PluginId:               plugin.GetId(),
-		DisplayName:            "Postgres Operator",
 		Visibility:             registryv1.PluginVisibility_PLUGIN_VISIBILITY_RESTRICTED,
 		AllowedOrganizationIds: []string{allowedOrgID.String()},
 	}.Build())
@@ -339,14 +384,11 @@ func TestUpdatePluginStoresTheAllowListForRestrictedListings(t *testing.T) {
 	assert.Equal(t, []string{allowedOrgID.String()}, resp.GetPlugin().GetAllowedOrganizationIds())
 }
 
-// updateLinks applies a documentation-link set to a listing, holding the rest of
-// the request steady so only the links vary.
 // updateChildrenRequest holds the scalar fields steady so only the child rows
 // under test vary between calls.
 func updateChildrenRequest(pluginID string, links []*marketplacev1.DocumentationLink, features []*marketplacev1.FeatureBlock) *registryv1.UpdatePluginRequest {
 	return registryv1.UpdatePluginRequest_builder{
 		PluginId:           pluginID,
-		DisplayName:        "Postgres Operator",
 		Visibility:         registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 		DocumentationLinks: links,
 		Features:           features,
@@ -361,22 +403,20 @@ func updateFeaturesRequest(pluginID string, features ...*marketplacev1.FeatureBl
 	return updateChildrenRequest(pluginID, nil, features)
 }
 
-func updateLinks(t *testing.T, client registryClient, pluginID string, links ...*marketplacev1.DocumentationLink) *registryv1.Plugin {
+// updateLinks and updateFeatures edit the listing and approve the edit, and
+// return the live listing.
+func updateLinks(t *testing.T, env *testEnv, client registryClient, plugin *registryv1.Plugin, links ...*marketplacev1.DocumentationLink) *registryv1.Plugin {
 	t.Helper()
 
-	resp, err := client.UpdatePlugin(context.Background(), updateLinksRequest(pluginID, links...))
-	require.NoError(t, err)
-
-	return resp.GetPlugin()
+	updatePlugin(t, client, updateLinksRequest(plugin.GetId(), links...))
+	return approveListing(t, env, client, plugin)
 }
 
-func updateFeatures(t *testing.T, client registryClient, pluginID string, features ...*marketplacev1.FeatureBlock) *registryv1.Plugin {
+func updateFeatures(t *testing.T, env *testEnv, client registryClient, plugin *registryv1.Plugin, features ...*marketplacev1.FeatureBlock) *registryv1.Plugin {
 	t.Helper()
 
-	resp, err := client.UpdatePlugin(context.Background(), updateFeaturesRequest(pluginID, features...))
-	require.NoError(t, err)
-
-	return resp.GetPlugin()
+	updatePlugin(t, client, updateFeaturesRequest(plugin.GetId(), features...))
+	return approveListing(t, env, client, plugin)
 }
 
 // A documentation link is the one child row whose id the API hands out, so an
@@ -388,7 +428,7 @@ func TestUpdatePluginKeepsTheIDOfADocumentationLinkHandedBack(t *testing.T) {
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateLinks(t, client, plugin.GetId(), marketplacev1.DocumentationLink_builder{
+	created := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
 		Title: "Guides", UrlName: "Getting started", Url: "https://example.com/start",
 	}.Build())
 	require.Len(t, created.GetDocumentationLinks(), 1)
@@ -396,7 +436,7 @@ func TestUpdatePluginKeepsTheIDOfADocumentationLinkHandedBack(t *testing.T) {
 	linkID := created.GetDocumentationLinks()[0].GetId()
 	require.NotEmpty(t, linkID)
 
-	edited := updateLinks(t, client, plugin.GetId(), marketplacev1.DocumentationLink_builder{
+	edited := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
 		Id: linkID, Title: "Guides", UrlName: "Quickstart", Url: "https://example.com/start",
 	}.Build())
 	require.Len(t, edited.GetDocumentationLinks(), 1)
@@ -413,7 +453,7 @@ func TestUpdatePluginDropsADocumentationLinkTheRequestOmits(t *testing.T) {
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateLinks(t, client, plugin.GetId(),
+	created := updateLinks(t, env, client, plugin,
 		marketplacev1.DocumentationLink_builder{Title: "Guides", UrlName: "Start", Url: "https://example.com/start"}.Build(),
 		marketplacev1.DocumentationLink_builder{Title: "Guides", UrlName: "API", Url: "https://example.com/api"}.Build(),
 	)
@@ -421,7 +461,7 @@ func TestUpdatePluginDropsADocumentationLinkTheRequestOmits(t *testing.T) {
 
 	keptID := created.GetDocumentationLinks()[0].GetId()
 
-	after := updateLinks(t, client, plugin.GetId(), marketplacev1.DocumentationLink_builder{
+	after := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
 		Id: keptID, Title: "Guides", UrlName: "Start", Url: "https://example.com/start",
 	}.Build())
 
@@ -429,31 +469,30 @@ func TestUpdatePluginDropsADocumentationLinkTheRequestOmits(t *testing.T) {
 	assert.Equal(t, keptID, after.GetDocumentationLinks()[0].GetId())
 }
 
-// The update is scoped by plugin_id as well as id, so an id from somewhere else
-// is an error rather than a silent no-op. The whole request rolls back with it.
-func TestUpdatePluginRejectsAnUnknownDocumentationLinkID(t *testing.T) {
+// An id that names none of the listing's live links (one removed by an
+// approval since the editor loaded it, or from somewhere else) becomes a new
+// link rather than failing the save.
+func TestUpdatePluginTreatsAnUnknownDocumentationLinkIDAsNew(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateLinks(t, client, plugin.GetId(), marketplacev1.DocumentationLink_builder{
+	created := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
 		Title: "Guides", UrlName: "Start", Url: "https://example.com/start",
 	}.Build())
 	require.Len(t, created.GetDocumentationLinks(), 1)
 
-	_, err := client.UpdatePlugin(context.Background(), updateLinksRequest(plugin.GetId(),
-		marketplacev1.DocumentationLink_builder{
-			Id: uuid.NewString(), Title: "Guides", UrlName: "Elsewhere", Url: "https://example.com/other",
-		}.Build()))
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
-
-	resp, err := client.GetPlugin(context.Background(), registryv1.GetPluginRequest_builder{
-		PluginId: plugin.GetId(),
+	unknownID := uuid.NewString()
+	after := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
+		Id: unknownID, Title: "Guides", UrlName: "Elsewhere", Url: "https://example.com/other",
 	}.Build())
-	require.NoError(t, err)
-	assert.Len(t, resp.GetPlugin().GetDocumentationLinks(), 1, "a rejected update must not have dropped the existing link")
+
+	require.Len(t, after.GetDocumentationLinks(), 1)
+	link := after.GetDocumentationLinks()[0]
+	assert.Equal(t, "Elsewhere", link.GetUrlName())
+	assert.NotEqual(t, unknownID, link.GetId())
+	assert.NotEqual(t, created.GetDocumentationLinks()[0].GetId(), link.GetId())
 }
 
 // A feature block carries an id for the same reason a documentation link does,
@@ -464,7 +503,7 @@ func TestUpdatePluginKeepsTheIDOfAFeatureBlockHandedBack(t *testing.T) {
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateFeatures(t, client, plugin.GetId(),
+	created := updateFeatures(t, env, client, plugin,
 		marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build(),
 		marketplacev1.FeatureBlock_builder{Title: "Failover", Body: "Automatic."}.Build(),
 	)
@@ -474,7 +513,7 @@ func TestUpdatePluginKeepsTheIDOfAFeatureBlockHandedBack(t *testing.T) {
 	require.NotEmpty(t, keptID)
 
 	// Carries the first back edited and omits the second.
-	after := updateFeatures(t, client, plugin.GetId(), marketplacev1.FeatureBlock_builder{
+	after := updateFeatures(t, env, client, plugin, marketplacev1.FeatureBlock_builder{
 		Id: keptID, Title: "Backups", Body: "Hourly.",
 	}.Build())
 
@@ -483,26 +522,24 @@ func TestUpdatePluginKeepsTheIDOfAFeatureBlockHandedBack(t *testing.T) {
 	assert.Equal(t, "Hourly.", after.GetFeatures()[0].GetBody(), "the row is edited in place")
 }
 
-func TestUpdatePluginRejectsAnUnknownFeatureBlockID(t *testing.T) {
+func TestUpdatePluginTreatsAnUnknownFeatureBlockIDAsNew(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateFeatures(t, client, plugin.GetId(),
+	created := updateFeatures(t, env, client, plugin,
 		marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build())
 	require.Len(t, created.GetFeatures(), 1)
 
-	_, err := client.UpdatePlugin(context.Background(), updateFeaturesRequest(plugin.GetId(),
-		marketplacev1.FeatureBlock_builder{Id: uuid.NewString(), Title: "Backups", Body: "Nightly."}.Build()))
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+	unknownID := uuid.NewString()
+	after := updateFeatures(t, env, client, plugin,
+		marketplacev1.FeatureBlock_builder{Id: unknownID, Title: "Backups", Body: "Hourly."}.Build())
 
-	resp, err := client.GetPlugin(context.Background(), registryv1.GetPluginRequest_builder{
-		PluginId: plugin.GetId(),
-	}.Build())
-	require.NoError(t, err)
-	assert.Len(t, resp.GetPlugin().GetFeatures(), 1, "a rejected update must not have dropped the existing block")
+	require.Len(t, after.GetFeatures(), 1)
+	assert.Equal(t, "Hourly.", after.GetFeatures()[0].GetBody())
+	assert.NotEqual(t, unknownID, after.GetFeatures()[0].GetId())
+	assert.NotEqual(t, created.GetFeatures()[0].GetId(), after.GetFeatures()[0].GetId())
 }
 
 // Both entries would land on the same row, and the caller would read back fewer
@@ -513,7 +550,7 @@ func TestUpdatePluginRejectsTheSameDocumentationLinkIDTwice(t *testing.T) {
 
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	created := updateLinks(t, client, plugin.GetId(), marketplacev1.DocumentationLink_builder{
+	created := updateLinks(t, env, client, plugin, marketplacev1.DocumentationLink_builder{
 		Title: "Guides", UrlName: "Start", Url: "https://example.com/start",
 	}.Build())
 	require.Len(t, created.GetDocumentationLinks(), 1)
@@ -597,6 +634,27 @@ func TestCreatePluginVersionAcceptsAVersionWithoutTheVPrefix(t *testing.T) {
 	}.Build())
 
 	require.NoError(t, err)
+}
+
+// Listing fields are synced on approval, so ones the listing cannot hold are
+// refused at push.
+func TestCreatePluginVersionRejectsListingFieldsTheListingCannotHold(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+
+	plugin := createPlugin(t, client, "postgres-operator")
+	manifest := strings.Replace(testManifest, "  version: 1.2.3\n",
+		"  version: 1.2.3\n  license: "+strings.Repeat("x", 65)+"\n", 1)
+
+	_, err := client.CreatePluginVersion(context.Background(), registryv1.CreatePluginVersionRequest_builder{
+		PluginId: plugin.GetId(),
+		Version:  "v1.2.3",
+		Manifest: []byte(manifest),
+	}.Build())
+
+	require.Error(t, err)
+	assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+	assert.Contains(t, err.Error(), "metadata.license")
 }
 
 func TestCreatePluginVersionRejectsAnUnparseableManifest(t *testing.T) {
