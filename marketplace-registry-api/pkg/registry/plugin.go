@@ -36,7 +36,7 @@ func (s *Server) ListPlugins(
 		pluginIDs = append(pluginIDs, rows[i].ID)
 	}
 
-	children, err := s.loadPluginChildren(ctx, pluginIDs)
+	children, err := s.loadPluginChildren(ctx, s.queries, pluginIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (s *Server) GetPlugin(
 		return nil, pluginLookupError(err)
 	}
 
-	children, err := s.loadPluginChildren(ctx, []uuid.UUID{row.ID})
+	children, err := s.loadPluginChildren(ctx, s.queries, []uuid.UUID{row.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (s *Server) CreatePlugin(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("commit transaction: %w", err))
 	}
 
-	plugin, err := s.loadPlugin(ctx, pluginID)
+	plugin, err := s.loadPlugin(ctx, s.queries, pluginID)
 	if err != nil {
 		return nil, err
 	}
@@ -157,9 +157,8 @@ func (s *Server) UpdatePlugin(
 	// accident; looking it up first makes that explicit. The lookup also keeps
 	// NOT_FOUND the default denial (FUN-12): the OpenFGA check below only runs
 	// for a listing the caller's organization can see.
-	live, err := s.loadPlugin(ctx, pluginID)
-	if err != nil {
-		return nil, err
+	if _, err := s.queries.PluginGetByID(ctx, db.PluginGetByIDParams{ID: pluginID}); err != nil {
+		return nil, pluginLookupError(err)
 	}
 
 	if err := s.checkPermissionWithRetry(ctx, authz.CanEdit(), authz.Plugin(pluginID)); err != nil {
@@ -181,8 +180,8 @@ func (s *Server) UpdatePlugin(
 		}
 		return nil, s.writeError(ctx, err, "locking plugin")
 	}
-	// Re-read now that the lock is held: an approval may have committed since.
-	live, err = s.loadPlugin(ctx, pluginID)
+	// Read under the lock: an approval may have committed since the lookup.
+	live, err := s.loadPlugin(ctx, qtx, pluginID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +213,7 @@ func (s *Server) UpdatePlugin(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("commit transaction: %w", err))
 	}
 
-	plugin, err := s.loadPlugin(ctx, pluginID)
+	plugin, err := s.loadPlugin(ctx, s.queries, pluginID)
 	if err != nil {
 		return nil, err
 	}
@@ -246,6 +245,14 @@ func (s *Server) DeletePlugin(
 	}
 	defer rollback.Rollback(ctx, tx, s.logger)
 	qtx := s.queries.WithTx(tx)
+
+	// Plugin before versions, as submit and approval lock them.
+	if err := pluginlisting.Lock(ctx, tx, pluginID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("plugin not found"))
+		}
+		return nil, s.writeError(ctx, err, "locking plugin")
+	}
 
 	if err := qtx.SubmissionCloseOpenByPluginID(ctx, db.SubmissionCloseOpenByPluginIDParams{
 		PluginID: pluginID,
@@ -365,13 +372,13 @@ func pluginRowFromGet(row *db.PluginGetByIDRow) *registryPluginRow {
 
 // loadPlugin re-reads a listing after a write so the response reflects what was
 // actually stored rather than what the request asked for.
-func (s *Server) loadPlugin(ctx context.Context, pluginID uuid.UUID) (*registryv1.Plugin, error) {
-	row, err := s.queries.PluginGetByID(ctx, db.PluginGetByIDParams{ID: pluginID})
+func (s *Server) loadPlugin(ctx context.Context, q *db.Queries, pluginID uuid.UUID) (*registryv1.Plugin, error) {
+	row, err := q.PluginGetByID(ctx, db.PluginGetByIDParams{ID: pluginID})
 	if err != nil {
 		return nil, pluginLookupError(err)
 	}
 
-	children, err := s.loadPluginChildren(ctx, []uuid.UUID{row.ID})
+	children, err := s.loadPluginChildren(ctx, q, []uuid.UUID{row.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +398,7 @@ type pluginChildren struct {
 	labels      map[uuid.UUID][]marketplacev1.PluginLabel
 }
 
-func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) (*pluginChildren, error) {
+func (s *Server) loadPluginChildren(ctx context.Context, q *db.Queries, pluginIDs []uuid.UUID) (*pluginChildren, error) {
 	children := &pluginChildren{
 		categories:  map[uuid.UUID][]string{},
 		tags:        map[uuid.UUID][]string{},
@@ -404,7 +411,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		return children, nil
 	}
 
-	categoryRows, err := s.queries.PluginCategoriesListByPluginIDs(ctx, db.PluginCategoriesListByPluginIDsParams{
+	categoryRows, err := q.PluginCategoriesListByPluginIDs(ctx, db.PluginCategoriesListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {
@@ -414,7 +421,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		children.categories[row.PluginID] = append(children.categories[row.PluginID], row.CategoryID.String())
 	}
 
-	tagRows, err := s.queries.PluginTagsListByPluginIDs(ctx, db.PluginTagsListByPluginIDsParams{
+	tagRows, err := q.PluginTagsListByPluginIDs(ctx, db.PluginTagsListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {
@@ -424,7 +431,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		children.tags[row.PluginID] = append(children.tags[row.PluginID], row.Name)
 	}
 
-	allowedOrgRows, err := s.queries.PluginAllowedOrgsListByPluginIDs(ctx, db.PluginAllowedOrgsListByPluginIDsParams{
+	allowedOrgRows, err := q.PluginAllowedOrgsListByPluginIDs(ctx, db.PluginAllowedOrgsListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {
@@ -434,7 +441,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		children.allowedOrgs[row.PluginID] = append(children.allowedOrgs[row.PluginID], row.OrganizationID.String())
 	}
 
-	linkRows, err := s.queries.PluginDocLinksListByPluginIDs(ctx, db.PluginDocLinksListByPluginIDsParams{
+	linkRows, err := q.PluginDocLinksListByPluginIDs(ctx, db.PluginDocLinksListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {
@@ -449,7 +456,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		}.Build())
 	}
 
-	labelRows, err := s.queries.PluginLabelsListByPluginIDs(ctx, db.PluginLabelsListByPluginIDsParams{
+	labelRows, err := q.PluginLabelsListByPluginIDs(ctx, db.PluginLabelsListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {
@@ -459,7 +466,7 @@ func (s *Server) loadPluginChildren(ctx context.Context, pluginIDs []uuid.UUID) 
 		children.labels[row.PluginID] = append(children.labels[row.PluginID], labelFromDB(row.Name))
 	}
 
-	featureRows, err := s.queries.PluginFeaturesListByPluginIDs(ctx, db.PluginFeaturesListByPluginIDsParams{
+	featureRows, err := q.PluginFeaturesListByPluginIDs(ctx, db.PluginFeaturesListByPluginIDsParams{
 		PluginIds: pluginIDs,
 	})
 	if err != nil {

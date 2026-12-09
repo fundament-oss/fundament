@@ -404,6 +404,17 @@ WHERE NOT EXISTS (
 )
 ON CONFLICT (plugin_id, category_id) DO NOTHING;
 
+-- cert-manager's tags now follow its definition.yaml; drop the edge seeded
+-- before that, while the seed still owns the listing.
+DELETE FROM appstore.plugins_tags
+WHERE appstore.plugins_tags.plugin_id = '019b4000-3000-7000-8000-000000000002'
+  AND appstore.plugins_tags.tag_id = '019b4000-5000-7000-8000-000000000004'
+  AND NOT EXISTS (
+      SELECT 1 FROM appstore.plugin_definitions
+      WHERE appstore.plugin_definitions.plugin_id = appstore.plugins_tags.plugin_id
+        AND appstore.plugin_definitions.published IS NOT NULL
+  );
+
 -- Plugin-Tag associations
 WITH seeded_tags (plugin_id, tag_id) AS (VALUES
     -- Grafana Alloy: Metrics, Logging, Tracing, Grafana stack

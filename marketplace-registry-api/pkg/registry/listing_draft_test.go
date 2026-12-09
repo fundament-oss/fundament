@@ -186,6 +186,34 @@ func TestUpdatePluginRejectsAnUnknownCategory(t *testing.T) {
 	assert.Contains(t, err.Error(), "unknown category")
 }
 
+// The marketplace renders these as links, so a script URL must not get through.
+func TestUpdatePluginRejectsANonWebURL(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+	plugin := createPlugin(t, client, "postgres-operator")
+
+	for name, req := range map[string]*registryv1.UpdatePluginRequest{
+		"author": registryv1.UpdatePluginRequest_builder{
+			PluginId:   plugin.GetId(),
+			AuthorUrl:  "javascript:alert(1)",
+			Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+		}.Build(),
+		"documentation link": registryv1.UpdatePluginRequest_builder{
+			PluginId: plugin.GetId(),
+			DocumentationLinks: []*marketplacev1.DocumentationLink{marketplacev1.DocumentationLink_builder{
+				Title: "Docs", UrlName: "Docs", Url: "data:text/html,<script>alert(1)</script>",
+			}.Build()},
+			Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+		}.Build(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := client.UpdatePlugin(context.Background(), req)
+			require.Error(t, err)
+			assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+		})
+	}
+}
+
 // A new feature block has no id until the draft is approved.
 func TestUpdatePluginLeavesNewRowsWithoutAnID(t *testing.T) {
 	env := newTestEnv(t)

@@ -15,9 +15,8 @@ import (
 // ErrInvalidDefinition marks a manifest whose listing fields cannot be synced.
 var ErrInvalidDefinition = errors.New("invalid plugin definition")
 
-// Lock takes the plugin row lock an approval needs. Callers take it before
-// approving the version, so approvals lock the plugin before its versions,
-// the same order DeletePlugin uses.
+// Lock takes the plugin row lock. Every transaction that writes a plugin and
+// its versions takes it first, so they lock in the same order.
 func Lock(ctx context.Context, tx db.DBTX, pluginID uuid.UUID) error {
 	if _, err := db.New(tx).PluginLock(ctx, db.PluginLockParams{ID: pluginID}); err != nil {
 		return fmt.Errorf("locking plugin listing: %w", err)
