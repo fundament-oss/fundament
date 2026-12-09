@@ -265,8 +265,12 @@ describe('AdminReviewService.getSubmission', () => {
       expect.objectContaining({
         displayName: 'Cert Manager',
         displayNameChanged: false,
+        descriptionShort: 'Issues certificates.',
         descriptionShortChanged: true,
+        tags: ['tls'],
         tagsChanged: true,
+        repositoryUrl: 'https://example.com/repo',
+        license: 'Apache-2.0',
       }),
     );
   });

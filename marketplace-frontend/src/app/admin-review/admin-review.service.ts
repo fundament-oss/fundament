@@ -155,6 +155,13 @@ export function baseVersionFor(
 
 const manifestDecoder = new TextDecoder();
 
+// Order-insensitive comparison; joining strings would equate ['a,b'] and ['a', 'b'].
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedB = [...b].sort();
+  return [...a].sort().every((value, i) => value === sortedB[i]);
+}
+
 export interface RejectDecision {
   reason: RejectionReasonValue;
   feedback?: string;
@@ -235,7 +242,7 @@ export default class AdminReviewService {
       license: listing.license,
       displayNameChanged: listing.displayName !== (plugin?.displayName ?? ''),
       descriptionShortChanged: listing.descriptionShort !== (plugin?.descriptionShort ?? ''),
-      tagsChanged: [...listing.tags].sort().join() !== [...(plugin?.tags ?? [])].sort().join(),
+      tagsChanged: !sameMembers(listing.tags, plugin?.tags ?? []),
     };
   }
 
@@ -434,8 +441,7 @@ export default class AdminReviewService {
         .filter((name): name is string => name !== undefined),
       listingChanges: changes && {
         descriptionChanged: changes.description !== (plugin?.description ?? ''),
-        categoriesChanged:
-          [...changes.categoryIds].sort().join() !== [...liveCategoryIds].sort().join(),
+        categoriesChanged: !sameMembers(changes.categoryIds, liveCategoryIds),
         authorName: changes.authorName,
         authorUrl: changes.authorUrl,
         image: changes.image,

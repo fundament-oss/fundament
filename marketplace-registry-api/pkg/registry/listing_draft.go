@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -19,7 +20,7 @@ import (
 // nil when they leave the live listing as it is. While an open round carries a
 // draft the live listing is about to change, so the edit is always kept.
 func (s *Server) storedDraft(ctx context.Context, q *db.Queries, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) ([]byte, error) {
-	draft, err := s.draftFromRequest(ctx, req, live)
+	draft, err := s.draftFromRequest(ctx, q, req, live)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +47,7 @@ func (s *Server) storedDraft(ctx context.Context, q *db.Queries, req *registryv1
 // draftFromRequest checks the request against the live listing, since the draft
 // is applied long after this call: categories must exist, and row ids are
 // matched against the live rows.
-func (s *Server) draftFromRequest(ctx context.Context, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) (*pluginlisting.Draft, error) {
+func (s *Server) draftFromRequest(ctx context.Context, q *db.Queries, req *registryv1.UpdatePluginRequest, live *registryv1.Plugin) (*pluginlisting.Draft, error) {
 	logo, err := uploadedLogo("logo", req.GetLogo())
 	if err != nil {
 		return nil, err
@@ -56,7 +57,18 @@ func (s *Server) draftFromRequest(ctx context.Context, req *registryv1.UpdatePlu
 		return nil, err
 	}
 
-	categoryIDs, err := s.knownCategories(ctx, req.GetCategoryIds())
+	if req.GetAuthorUrl() != "" {
+		if err := checkWebURL("author_url", req.GetAuthorUrl()); err != nil {
+			return nil, err
+		}
+	}
+	for _, link := range req.GetDocumentationLinks() {
+		if err := checkWebURL("documentation link", link.GetUrl()); err != nil {
+			return nil, err
+		}
+	}
+
+	categoryIDs, err := s.knownCategories(ctx, q, req.GetCategoryIds())
 	if err != nil {
 		return nil, err
 	}
@@ -83,10 +95,20 @@ func (s *Server) draftFromRequest(ctx context.Context, req *registryv1.UpdatePlu
 	}, nil
 }
 
+// checkWebURL refuses a URL the marketplace would render as a link unless it
+// is absolute http(s): javascript: and data: URLs run in the visitor's page.
+func checkWebURL(field, value string) error {
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be an http or https URL", field))
+	}
+	return nil
+}
+
 // knownCategories parses the requested categories, dropping repeats, and
 // refuses one the vocabulary does not hold.
-func (s *Server) knownCategories(ctx context.Context, requested []string) ([]uuid.UUID, error) {
-	rows, err := s.queries.CategoryList(ctx)
+func (s *Server) knownCategories(ctx context.Context, q *db.Queries, requested []string) ([]uuid.UUID, error) {
+	rows, err := q.CategoryList(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("listing categories: %w", err))
 	}
