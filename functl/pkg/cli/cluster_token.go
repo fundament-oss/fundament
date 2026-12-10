@@ -17,7 +17,7 @@ type ClusterTokenCmd struct {
 
 // Run executes the cluster token command.
 func (c *ClusterTokenCmd) Run(ctx *Context) error {
-	apiClient, err := NewClientFromConfig()
+	apiClient, err := NewClientFromConfig(ctx)
 	if err != nil {
 		return err
 	}

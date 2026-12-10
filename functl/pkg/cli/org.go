@@ -21,7 +21,7 @@ type OrgListCmd struct{}
 
 // Run executes the org list command.
 func (c *OrgListCmd) Run(ctx *Context) error {
-	apiClient, err := NewClientFromConfig()
+	apiClient, err := NewClientFromConfig(ctx)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ type OrgSetCmd struct {
 
 // Run executes the org set command.
 func (c *OrgSetCmd) Run(ctx *Context) error {
-	apiClient, err := NewClientFromConfig()
+	apiClient, err := NewClientFromConfig(ctx)
 	if err != nil {
 		return err
 	}

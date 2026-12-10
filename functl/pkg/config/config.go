@@ -144,7 +144,16 @@ func selectContext(flagURL string, file *File, creds *Credentials) (*Config, err
 		raw, source = defaultURL, SourceDefault
 	}
 
-	url, err := discovery.CanonicalURL(raw)
+	var url string
+	var err error
+	if source == SourceFlag {
+		url, err = MatchContext(raw, file.ContextURLs())
+	} else {
+		url, err = discovery.CanonicalURL(raw)
+	}
+	if err != nil && source == SourceFlag {
+		return nil, err //nolint:wrapcheck // the match errors quote the --url value
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", source, err)
 	}
