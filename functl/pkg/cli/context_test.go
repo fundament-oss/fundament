@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -357,4 +358,65 @@ func TestContextList_ContextWrittenByHandWithNothingUnderIt(t *testing.T) {
 	assert.Equal(t, ""+
 		"CURRENT  URL                ORGANIZATION  API KEY\n"+
 		"         https://a.example                no\n", stdout.String())
+}
+
+// port is the short form of a fake installation: its URL's port, which no
+// other loopback URL in the test shares.
+func port(inst *fakeInstallation) string {
+	return inst.url[strings.LastIndex(inst.url, ":")+1:]
+}
+
+func TestShortForms_OneMatch(t *testing.T) {
+	a, b := twoInstallations(t)
+
+	var stdout, stderr bytes.Buffer
+	require.NoError(t, (&ContextUseCmd{URL: port(a)}).run(load(t, ""), &stdout, &stderr))
+	file, _ := readFiles(t)
+	assert.Equal(t, a.url, file.Current, "context use")
+
+	ctx := load(t, port(b))
+	assert.Equal(t, b.url, ctx.Config.URL, "--url")
+	assert.Equal(t, b.key, ctx.Config.APIKey)
+
+	b.key = "fun_b2"
+	login(t, port(b), b.key)
+	_, creds := readFiles(t)
+	assert.Equal(t, "fun_b2", creds.APIKeys[b.url], "auth login --url for a known context")
+
+	require.NoError(t, (&ContextRemoveCmd{URL: port(a)}).run(load(t, ""), &stdout))
+	file, _ = readFiles(t)
+	assert.Equal(t, []string{b.url}, file.ContextURLs(), "context remove")
+}
+
+func TestShortForms_SeveralMatchesChangeNothing(t *testing.T) {
+	a, b := twoInstallations(t)
+
+	var stdout, stderr bytes.Buffer
+	err := (&ContextUseCmd{URL: "127.0.0.1"}).run(load(t, ""), &stdout, &stderr)
+	require.ErrorContains(t, err, "matches several contexts")
+	require.ErrorContains(t, err, a.url)
+	require.ErrorContains(t, err, b.url)
+
+	err = (&ContextRemoveCmd{URL: "127.0.0.1"}).run(load(t, ""), &stdout)
+	require.ErrorContains(t, err, "matches several contexts")
+
+	_, err = config.Load("127.0.0.1")
+	require.ErrorContains(t, err, "matches several contexts")
+
+	file, creds := readFiles(t)
+	assert.Equal(t, b.url, file.Current)
+	assert.Len(t, file.Contexts, 2)
+	assert.Len(t, creds.APIKeys, 2)
+}
+
+func TestShortForms_NoMatch(t *testing.T) {
+	twoInstallations(t)
+
+	var stdout, stderr bytes.Buffer
+	err := (&ContextUseCmd{URL: "sandbox"}).run(load(t, ""), &stdout, &stderr)
+	require.ErrorContains(t, err, `no context matches "sandbox": give the full URL`)
+
+	// auth login --url with an unknown short form needs the full URL.
+	_, err = config.Load("sandbox")
+	require.EqualError(t, err, `no context matches "sandbox": give the full URL, such as https://sandbox`)
 }

@@ -79,7 +79,7 @@ func (c *ContextListCmd) run(ctx *Context, stdout, stderr io.Writer) error {
 
 // ContextUseCmd sets the current context.
 type ContextUseCmd struct {
-	URL string `arg:"" help:"Root URL of the installation." name:"url"`
+	URL string `arg:"" help:"Root URL of the installation, or a unique part of it." name:"url"`
 }
 
 // Run executes the context use command.
@@ -112,7 +112,7 @@ func (c *ContextUseCmd) run(ctx *Context, stdout, stderr io.Writer) error {
 
 // ContextRemoveCmd removes a context and its API key.
 type ContextRemoveCmd struct {
-	URL string `arg:"" help:"Root URL of the installation." name:"url"`
+	URL string `arg:"" help:"Root URL of the installation, or a unique part of it." name:"url"`
 }
 
 // Run executes the context remove command.
