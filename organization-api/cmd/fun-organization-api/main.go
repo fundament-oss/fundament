@@ -42,6 +42,10 @@ type config struct {
 	LogsURL          string `env:"LOGS_URL" envDefault:"mock"`
 	PrometheusCAFile string `env:"PROMETHEUS_CA_FILE"`
 	KubeAPIProxyURL  string `env:"KUBE_API_PROXY_URL"`
+	// FUNDAMENT_URL is this installation's root URL. Kubeconfigs set it as
+	// FUNCTL_URL so functl uses the matching context; required with
+	// KUBE_API_PROXY_URL.
+	FundamentURL string `env:"FUNDAMENT_URL"`
 	// KUBE_API_PROXY_INTERNAL_URL is the in-cluster address for org-api's own
 	// calls to the proxy (plugin-pod logs); KUBE_API_PROXY_URL is the
 	// browser-facing URL and is not necessarily routable from inside the
@@ -186,6 +190,7 @@ func run() error {
 		KubeAPIProxyInternalURL: cfg.KubeAPIProxyInternalURL,
 		PrometheusCAFile:        cfg.PrometheusCAFile,
 		KubeAPIProxyURL:         cfg.KubeAPIProxyURL,
+		RootURL:                 cfg.FundamentURL,
 		GardenerClient:          gardenerClient,
 		APIKeyMaxExpiresIn:      cfg.APIKeyMaxExpiresIn,
 	}
