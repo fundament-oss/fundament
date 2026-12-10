@@ -32,13 +32,17 @@ func main() {
 		Level: logLevel,
 	}))
 
-	cfg, err := config.LoadConfig()
-	if err != nil {
+	cfg, err := config.Load("")
+	if err != nil && cli.NeedsInstallation(ctx.Command()) {
 		fmt.Fprintf(os.Stderr, "Error: failed to load config: %v\n", err)
 		os.Exit(1)
 	}
+	if err != nil {
+		cfg = &config.Config{}
+	}
 	logger.Debug("configured endpoints",
 		"url", cfg.URL,
+		"url_source", cfg.Source,
 		"api_endpoint", cfg.APIEndpoint,
 		"api_endpoint_from_env", os.Getenv(config.EnvAPIEndpoint) != "",
 		"authn_url", cfg.AuthnURL,

@@ -48,7 +48,7 @@ func (c *AuthLoginCmd) Run(ctx *Context) error {
 	}
 
 	// Validate the API key by trying to get user info
-	cfg, err := config.LoadConfig()
+	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -63,11 +63,17 @@ func (c *AuthLoginCmd) Run(ctx *Context) error {
 		return fmt.Errorf("invalid API key: %w", err)
 	}
 
-	// Save the credentials
-	creds := &config.Credentials{
-		APIKey: apiKey,
-	}
-	if err := config.SaveCredentials(creds); err != nil {
+	// Store the key under the selected installation and make it current,
+	// unless FUNCTL_URL chose it: that only lasts as long as the environment.
+	err = config.Update(func(file *config.File, creds *config.Credentials) error {
+		file.Context(cfg.URL)
+		if cfg.Source != config.SourceEnv {
+			file.Current = cfg.URL
+		}
+		creds.APIKeys[cfg.URL] = apiKey
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("failed to save credentials: %w", err)
 	}
 
@@ -117,7 +123,11 @@ func (c *AuthStatusCmd) Run(ctx *Context) error {
 }
 
 func (c *AuthStatusCmd) run(ctx *Context, w io.Writer) error {
-	creds, err := config.LoadCredentials()
+	cfg, err := config.Load("")
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+	apiKey, err := cfg.RequireAPIKey()
 	if errors.Is(err, config.ErrNotAuthenticated) {
 		return reportNotAuthenticated(w, ctx.Output, notLoggedIn)
 	}
@@ -125,16 +135,12 @@ func (c *AuthStatusCmd) run(ctx *Context, w io.Writer) error {
 		return fmt.Errorf("checking authentication: %w", err)
 	}
 
-	cfg, err := config.LoadConfig()
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
 	err = cfg.Resolve(context.Background())
 	if err != nil {
 		return err //nolint:wrapcheck // already names the installation and the cause
 	}
 
-	apiClient := client.New(creds.APIKey, cfg.APIEndpoint, cfg.AuthnURL, "")
+	apiClient := client.New(apiKey, cfg.APIEndpoint, cfg.AuthnURL, "")
 	resp, err := apiClient.Authn().GetUserInfo(context.Background(), authnv1.GetUserInfoRequest_builder{}.Build())
 	if err != nil {
 		rejected, failure := classifyAuthError(err, cfg.AuthnURL)
@@ -207,9 +213,17 @@ type AuthLogoutCmd struct{}
 
 // Run executes the logout command.
 func (c *AuthLogoutCmd) Run(ctx *Context) error {
-	if err := config.DeleteCredentials(); err != nil {
+	cfg, err := config.Load("")
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+	err = config.Update(func(_ *config.File, creds *config.Credentials) error {
+		delete(creds.APIKeys, cfg.URL)
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("failed to delete credentials: %w", err)
 	}
-	fmt.Println("Logged out successfully")
+	fmt.Printf("Logged out of %s\n", cfg.URL)
 	return nil
 }

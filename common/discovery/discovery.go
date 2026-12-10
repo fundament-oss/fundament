@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -143,6 +144,18 @@ func Fetch(ctx context.Context, httpClient *http.Client, baseURL string) (*Docum
 	return doc, nil
 }
 
+// CanonicalURL returns the root URL of an installation in the form that
+// compares equal for equivalent URLs: scheme and host lower case, without the
+// scheme's default port and without a trailing slash. It refuses what Fetch
+// refuses: a path, a query, credentials, and http except to this machine.
+func CanonicalURL(raw string) (string, error) {
+	u, err := parseBase(raw)
+	if err != nil {
+		return "", err
+	}
+	return canonicalOrigin(u), nil
+}
+
 // parseBase validates the root URL of an installation: an origin without a
 // path, since well-known URIs exist only at the top of a host (RFC 8615).
 func parseBase(raw string) (*url.URL, error) {
@@ -212,6 +225,11 @@ func canonicalOrigin(u *url.URL) string {
 	scheme := strings.ToLower(u.Scheme)
 	host := strings.ToLower(u.Hostname())
 	port := u.Port()
+	// The port is a number: 0443 is 443, as browsers and Go's dialer read it.
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err == nil {
+		port = strconv.FormatUint(n, 10)
+	}
 	if port == "" || (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
 		if strings.Contains(host, ":") {
 			host = "[" + host + "]"

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 
 	"github.com/fundament-oss/fundament/functl/pkg/client"
 	"github.com/fundament-oss/fundament/functl/pkg/config"
@@ -37,6 +39,23 @@ type CLI struct {
 	Plugin    PluginCmd    `cmd:"" help:"Develop and publish Fundament plugins."`
 	APIKey    APIKeyCmd    `cmd:"" name:"apikey" help:"Manage API keys."`
 	Version   VersionCmd   `cmd:"" help:"Print the functl version."`
+}
+
+// installationFree are the commands, as kong names them, that do not use the
+// selected installation, so they run when none is selected or the files
+// cannot be read.
+var installationFree = []string{"version", "config", "plugin create"}
+
+// NeedsInstallation reports whether command uses the selected installation.
+func NeedsInstallation(command string) bool {
+	words := strings.Fields(command)
+	for _, free := range installationFree {
+		freeWords := strings.Fields(free)
+		if len(words) >= len(freeWords) && slices.Equal(words[:len(freeWords)], freeWords) {
+			return false
+		}
+	}
+	return true
 }
 
 // Context holds shared dependencies for command execution.
@@ -71,14 +90,14 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		opt(&o)
 	}
 
-	cfg, err := config.LoadConfig()
+	cfg, err := config.Load("")
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 
-	creds, err := config.LoadCredentials()
+	apiKey, err := cfg.RequireAPIKey()
 	if err != nil {
-		return nil, err //nolint:wrapcheck // ErrNotAuthenticated is shown to the user as-is
+		return nil, err //nolint:wrapcheck // names the installation and the login command
 	}
 
 	err = cfg.Resolve(context.Background())
@@ -91,7 +110,7 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		orgID = cfg.Organization
 	}
 
-	return client.New(creds.APIKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
+	return client.New(apiKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
 }
 
 // NewClientFromConfigWithOrg creates a new API client scoped to the active organization.
