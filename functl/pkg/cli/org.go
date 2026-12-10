@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/fundament-oss/fundament/functl/pkg/config"
 	organizationv1 "github.com/fundament-oss/fundament/organization-api/pkg/proto/gen/v1"
@@ -95,23 +94,15 @@ func (c *OrgSetCmd) Run(ctx *Context) error {
 		return fmt.Errorf("organization %q not found or not accessible: run 'functl org list' to see your organizations", c.OrgID)
 	}
 
-	cfg, err := config.LoadFileConfig()
+	err = config.Update(func(file *config.File, _ *config.Credentials) error {
+		file.Context(ctx.Config.URL).Organization = match.GetId()
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-	cfg.Organization = match.GetId()
-	if err := config.SaveConfig(cfg); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 
-	fmt.Printf("Now using organization: %s (%s)\n", match.GetAlias(), match.GetId())
-	if ctx.Config.URL != cfg.URL {
-		saved := cfg.URL
-		if saved == "" {
-			saved = config.DefaultURL
-		}
-		fmt.Fprintf(os.Stderr, "Warning: the organization was checked against %s (from the environment), but it is saved in the config file, whose installation is %s.\n", ctx.Config.URL, saved)
-	}
+	fmt.Printf("Now using organization: %s (%s) on %s\n", match.GetAlias(), match.GetId(), ctx.Config.URL)
 	return nil
 }
 
@@ -120,20 +111,23 @@ type OrgUnsetCmd struct{}
 
 // Run executes the org unset command.
 func (c *OrgUnsetCmd) Run(ctx *Context) error {
-	cfg, err := config.LoadFileConfig()
+	var previous string
+	err := config.Update(func(file *config.File, _ *config.Credentials) error {
+		entry, ok := file.Contexts[ctx.Config.URL]
+		if !ok || entry == nil {
+			return nil
+		}
+		previous = entry.Organization
+		entry.Organization = ""
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+		return fmt.Errorf("failed to save config: %w", err)
 	}
 
-	if cfg.Organization == "" {
+	if previous == "" {
 		fmt.Println("No active organization is set.")
 		return nil
-	}
-
-	previous := cfg.Organization
-	cfg.Organization = ""
-	if err := config.SaveConfig(cfg); err != nil {
-		return fmt.Errorf("failed to save config: %w", err)
 	}
 
 	fmt.Printf("Cleared active organization (was %s).\n", previous)

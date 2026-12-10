@@ -1,4 +1,9 @@
 // Package config provides configuration and credentials management for the Fundament CLI.
+//
+// functl keeps one context per installation, keyed by the installation's
+// canonical root URL: the organization and endpoint overrides in config.yaml,
+// the API key in credentials. One rule selects the installation for a command;
+// see Load.
 package config
 
 import (
@@ -8,34 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"sync"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/fundament-oss/fundament/common/discovery"
 )
 
-// Config holds the Fundament CLI configuration.
-type Config struct {
-	// Root URL of the installation. Its discovery document
-	// (/.well-known/fundament.json) names the endpoints below, so those only
-	// need setting to override it.
-	URL         string `yaml:"url,omitempty"`
-	APIEndpoint string `yaml:"api_endpoint,omitempty"`
-	AuthnURL    string `yaml:"authn_url,omitempty"`
-	// Base URL of marketplace-registry-api, the plugin publishing surface
-	// (FUN-20). Empty after Resolve means publishing commands refuse to run.
-	RegistryURL  string `yaml:"registry_url,omitempty"`
-	Output       string `yaml:"output"`
-	Organization string `yaml:"organization,omitempty"`
-}
-
-// Credentials holds the API key for authentication.
-type Credentials struct {
-	APIKey string `yaml:"api_key"`
-}
-
-// DefaultURL is the installation functl talks to when nothing is configured.
+// DefaultURL is the installation functl talks to when nothing selects another.
 const DefaultURL = "https://fundament-poc.nl"
 
 // The default installation's endpoints from before it served a discovery
@@ -56,38 +40,125 @@ var documents struct {
 	byURL map[string]*discovery.Document
 }
 
-// DefaultConfig returns the default configuration.
-func DefaultConfig() *Config {
-	return &Config{
-		Output: "table",
-	}
-}
-
-// Environment variables that override the endpoint configuration.
+// Environment variables that select the installation or override its
+// endpoints and key.
 const (
 	EnvURL         = "FUNCTL_URL"
 	EnvAPIEndpoint = "FUNCTL_API_ENDPOINT"
 	EnvAuthnURL    = "FUNCTL_AUTHN_URL"
 	EnvRegistryURL = "FUNCTL_REGISTRY_URL"
+	EnvAPIKey      = "FUNDAMENT_API_KEY" //nolint:gosec // the name of the variable, not a key
 )
 
-// dropLegacyDefaults forgets endpoints that older versions of functl wrote into
-// the config file as their defaults (`functl org set` saved them). Left in
-// place they would pin the PoC and make a configured url a no-op.
-func dropLegacyDefaults(cfg *Config) {
-	if cfg.APIEndpoint == legacyDefaultAPIEndpoint && cfg.AuthnURL == legacyDefaultAuthnURL {
-		cfg.APIEndpoint = ""
-		cfg.AuthnURL = ""
-	}
+// Where the selected URL came from, in the words a message to the user needs.
+const (
+	SourceFlag    = "--url"
+	SourceEnv     = EnvURL
+	SourceCurrent = "current"
+	SourceDefault = "default"
+)
+
+// Config is the selected installation: its context from the files, with the
+// environment overrides applied. Commands read it; they change the files with
+// Update.
+type Config struct {
+	// URL is the canonical root URL of the selected installation. Its
+	// discovery document (/.well-known/fundament.json) names the endpoints
+	// below, so those only need setting to override it.
+	URL string
+	// Source says what selected URL: SourceFlag, SourceEnv, SourceCurrent or
+	// SourceDefault.
+	Source string
+	// Current is the current context stored in config.yaml, empty if none.
+	Current string
+	// HasContext is true when the files hold a context for URL.
+	HasContext bool
+
+	APIEndpoint string
+	AuthnURL    string
+	// Base URL of marketplace-registry-api, the plugin publishing surface
+	// (FUN-20). Empty after Resolve means publishing commands refuse to run.
+	RegistryURL  string
+	Organization string
+	// APIKey is FUNDAMENT_API_KEY, else the context's stored key.
+	APIKey string
 }
 
-// applyEnvOverrides overrides endpoint settings from the environment. They
-// take precedence over the config file; the fundament repo sets EnvURL via
-// mise so a checkout talks to the local dev installation.
-func applyEnvOverrides(cfg *Config) {
-	if v := os.Getenv(EnvURL); v != "" {
-		cfg.URL = v
+// ErrNotAuthenticated is returned when no API key is configured.
+var ErrNotAuthenticated = errors.New("not authenticated: run 'functl auth login' to authenticate")
+
+// NotAuthenticatedError names the installation that has no API key. It
+// matches ErrNotAuthenticated with errors.Is.
+type NotAuthenticatedError struct {
+	URL       string
+	NoContext bool
+}
+
+func (e *NotAuthenticatedError) Error() string {
+	if e.NoContext {
+		return fmt.Sprintf("no context for %s: run functl auth login --url %s", e.URL, e.URL)
 	}
+	return fmt.Sprintf("not authenticated for %s: run functl auth login --url %s", e.URL, e.URL)
+}
+
+// Is reports whether target is ErrNotAuthenticated.
+func (e *NotAuthenticatedError) Is(target error) bool {
+	return target == ErrNotAuthenticated
+}
+
+// RequireAPIKey returns the API key, or a NotAuthenticatedError naming the
+// selected installation.
+func (c *Config) RequireAPIKey() (string, error) {
+	if c.APIKey == "" {
+		return "", &NotAuthenticatedError{URL: c.URL, NoContext: !c.HasContext}
+	}
+	return c.APIKey, nil
+}
+
+// Load reads the files and selects the installation. The URL is flagURL (the
+// --url flag), else FUNCTL_URL, else the current context, else DefaultURL; it
+// is canonicalised with discovery.CanonicalURL. The organization and API key
+// come from that URL's context; FUNDAMENT_API_KEY and the endpoint variables
+// override the context. Endpoints set in the environment without any URL are
+// refused, because the context they belong to cannot be named.
+func Load(flagURL string) (*Config, error) {
+	file, creds, err := Read()
+	if err != nil {
+		return nil, err
+	}
+	return selectContext(flagURL, file, creds)
+}
+
+func selectContext(flagURL string, file *File, creds *Credentials) (*Config, error) {
+	raw, source := flagURL, SourceFlag
+	if raw == "" {
+		raw, source = os.Getenv(EnvURL), SourceEnv
+	}
+	if raw == "" {
+		raw, source = file.Current, SourceCurrent
+	}
+	if raw == "" {
+		if os.Getenv(EnvAPIEndpoint) != "" || os.Getenv(EnvAuthnURL) != "" || os.Getenv(EnvRegistryURL) != "" {
+			return nil, errors.New("set FUNCTL_URL or --url to name the installation these endpoints belong to, or select one with functl context use")
+		}
+		raw, source = defaultURL, SourceDefault
+	}
+
+	url, err := discovery.CanonicalURL(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", source, err)
+	}
+
+	cfg := &Config{URL: url, Source: source, Current: file.Current}
+	if entry, ok := file.Contexts[url]; ok && entry != nil {
+		cfg.HasContext = true
+		cfg.Organization = entry.Organization
+		cfg.APIEndpoint = entry.APIEndpoint
+		cfg.AuthnURL = entry.AuthnURL
+		cfg.RegistryURL = entry.RegistryURL
+	}
+	cfg.APIKey = creds.APIKeys[url]
+
 	if v := os.Getenv(EnvAPIEndpoint); v != "" {
 		cfg.APIEndpoint = v
 	}
@@ -97,6 +168,10 @@ func applyEnvOverrides(cfg *Config) {
 	if v := os.Getenv(EnvRegistryURL); v != "" {
 		cfg.RegistryURL = v
 	}
+	if v := os.Getenv(EnvAPIKey); v != "" {
+		cfg.APIKey = v
+	}
+	return cfg, nil
 }
 
 // Resolve fills the API and authn endpoints that are not set explicitly from
@@ -106,7 +181,7 @@ func (c *Config) Resolve(ctx context.Context) error {
 		return nil
 	}
 
-	doc, baseURL, err := c.discover(ctx)
+	doc, err := c.discover(ctx)
 	if err != nil {
 		return err
 	}
@@ -122,7 +197,7 @@ func (c *Config) Resolve(ctx context.Context) error {
 	}
 
 	if c.APIEndpoint == "" || c.AuthnURL == "" {
-		return fmt.Errorf("the discovery document of %s names no organization or authn API", baseURL)
+		return fmt.Errorf("the discovery document of %s names no organization or authn API", c.URL)
 	}
 	return nil
 }
@@ -133,41 +208,31 @@ func (c *Config) ResolveRegistry(ctx context.Context) error {
 	if c.RegistryURL != "" {
 		return nil
 	}
-	if c.URL == "" && (c.APIEndpoint != "" || c.AuthnURL != "") {
-		return errors.New("no registry endpoint: set registry_url in the functl config or FUNCTL_REGISTRY_URL, or set url to discover it")
-	}
 
-	doc, _, err := c.discover(ctx)
+	doc, err := c.discover(ctx)
 	if err != nil {
+		if c.APIEndpoint != "" || c.AuthnURL != "" {
+			return fmt.Errorf("no registry endpoint: set registry_url in the context of %s or FUNCTL_REGISTRY_URL: %w", c.URL, err)
+		}
 		return err
 	}
 	c.RegistryURL = doc.MarketplaceRegistryAPI
 	return nil
 }
 
-func (c *Config) discover(ctx context.Context) (*discovery.Document, string, error) {
-	baseURL := c.URL
-	if baseURL == "" {
-		// An explicit endpoint points at some installation; the default URL
-		// would send the API key to another one.
-		if c.APIEndpoint != "" || c.AuthnURL != "" {
-			return nil, "", errors.New("no installation URL: set url in the functl config or FUNCTL_URL, or set every endpoint explicitly")
-		}
-		baseURL = defaultURL
-	}
-
+func (c *Config) discover(ctx context.Context) (*discovery.Document, error) {
 	documents.Lock()
 	defer documents.Unlock()
-	if doc, ok := documents.byURL[baseURL]; ok {
-		return doc, baseURL, nil
+	if doc, ok := documents.byURL[c.URL]; ok {
+		return doc, nil
 	}
 
-	doc, err := discovery.Fetch(ctx, nil, baseURL)
+	doc, err := discovery.Fetch(ctx, nil, c.URL)
 	if err != nil {
 		// Only a missing document means the default installation predates
 		// discovery; a failing or invalid one must not be papered over.
-		if c.URL != "" || !errors.Is(err, discovery.ErrNotFound) {
-			return nil, "", fmt.Errorf("discovering the endpoints of %s: %w", baseURL, err)
+		if c.URL != defaultURL || !errors.Is(err, discovery.ErrNotFound) {
+			return nil, fmt.Errorf("discovering the endpoints of %s: %w", c.URL, err)
 		}
 		doc = &discovery.Document{
 			OrganizationAPI: legacyDefaultAPIEndpoint,
@@ -178,8 +243,18 @@ func (c *Config) discover(ctx context.Context) (*discovery.Document, string, err
 	if documents.byURL == nil {
 		documents.byURL = make(map[string]*discovery.Document)
 	}
-	documents.byURL[baseURL] = doc
-	return doc, baseURL, nil
+	documents.byURL[c.URL] = doc
+	return doc, nil
+}
+
+// ContextURLs returns the URLs of the stored contexts, sorted.
+func (f *File) ContextURLs() []string {
+	urls := make([]string, 0, len(f.Contexts))
+	for url := range f.Contexts {
+		urls = append(urls, url)
+	}
+	sort.Strings(urls)
+	return urls
 }
 
 // ConfigDir returns the path to the configuration directory.
@@ -213,20 +288,24 @@ func ConfigDir() (string, error) {
 
 // ConfigPath returns the path to the configuration file.
 func ConfigPath() (string, error) {
-	dir, err := ConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "config.yaml"), nil
+	return pathIn("config.yaml")
 }
 
 // CredentialsPath returns the path to the credentials file.
 func CredentialsPath() (string, error) {
+	return pathIn("credentials")
+}
+
+func lockPath() (string, error) {
+	return pathIn("config.lock")
+}
+
+func pathIn(name string) (string, error) {
 	dir, err := ConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "credentials"), nil
+	return filepath.Join(dir, name), nil
 }
 
 // EnsureConfigDir creates the configuration directory if it doesn't exist.
@@ -240,147 +319,3 @@ func EnsureConfigDir() error {
 	}
 	return nil
 }
-
-// LoadConfig loads the configuration from the config file.
-// If the file doesn't exist, it returns the default configuration.
-// The FUNCTL_URL, FUNCTL_API_ENDPOINT, FUNCTL_AUTHN_URL and
-// FUNCTL_REGISTRY_URL environment variables override the file. Endpoints left
-// empty are filled by Resolve.
-func LoadConfig() (*Config, error) {
-	return loadConfig(true)
-}
-
-// LoadFileConfig loads the configuration as it is in the config file, without
-// the environment overrides. Commands that change the file start from this, so
-// that a value from the environment (such as the repo's FUNCTL_URL from mise)
-// is not saved into it.
-func LoadFileConfig() (*Config, error) {
-	return loadConfig(false)
-}
-
-func loadConfig(withEnv bool) (*Config, error) {
-	path, err := ConfigPath()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := os.ReadFile(path) //nolint:gosec // path is functl's own config file
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			cfg := DefaultConfig()
-			if withEnv {
-				applyEnvOverrides(cfg)
-			}
-			return cfg, nil
-		}
-		return nil, fmt.Errorf("failed to read config file: %w", err)
-	}
-
-	cfg := DefaultConfig()
-	err = yaml.Unmarshal(data, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse config file: %w", err)
-	}
-	dropLegacyDefaults(cfg)
-	if withEnv {
-		applyEnvOverrides(cfg)
-	}
-
-	return cfg, nil
-}
-
-// SaveConfig saves the configuration to the config file.
-func SaveConfig(cfg *Config) error {
-	if err := EnsureConfigDir(); err != nil {
-		return err
-	}
-
-	path, err := ConfigPath()
-	if err != nil {
-		return err
-	}
-
-	data, err := yaml.Marshal(cfg)
-	if err != nil {
-		return fmt.Errorf("failed to marshal config: %w", err)
-	}
-
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return fmt.Errorf("failed to write config file: %w", err)
-	}
-
-	return nil
-}
-
-// LoadCredentials loads the credentials from the credentials file or environment.
-func LoadCredentials() (*Credentials, error) {
-	// Check environment variable first
-	if apiKey := os.Getenv("FUNDAMENT_API_KEY"); apiKey != "" {
-		return &Credentials{APIKey: apiKey}, nil
-	}
-
-	path, err := CredentialsPath()
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := os.ReadFile(path) //nolint:gosec // path is functl's own credentials file
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, ErrNotAuthenticated
-		}
-		return nil, fmt.Errorf("failed to read credentials file: %w", err)
-	}
-
-	creds := &Credentials{}
-	if err := yaml.Unmarshal(data, creds); err != nil {
-		return nil, fmt.Errorf("failed to parse credentials file: %w", err)
-	}
-
-	if creds.APIKey == "" {
-		return nil, ErrNotAuthenticated
-	}
-
-	return creds, nil
-}
-
-// SaveCredentials saves the credentials to the credentials file.
-func SaveCredentials(creds *Credentials) error {
-	if err := EnsureConfigDir(); err != nil {
-		return err
-	}
-
-	path, err := CredentialsPath()
-	if err != nil {
-		return err
-	}
-
-	data, err := yaml.Marshal(creds) //nolint:gosec // the credentials file stores the API key by design; written 0600
-	if err != nil {
-		return fmt.Errorf("failed to marshal credentials: %w", err)
-	}
-
-	// Write with restricted permissions (owner read/write only)
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return fmt.Errorf("failed to write credentials file: %w", err)
-	}
-
-	return nil
-}
-
-// DeleteCredentials removes the credentials file.
-func DeleteCredentials() error {
-	path, err := CredentialsPath()
-	if err != nil {
-		return err
-	}
-
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("failed to remove credentials file: %w", err)
-	}
-
-	return nil
-}
-
-// ErrNotAuthenticated is returned when no API key is configured.
-var ErrNotAuthenticated = errors.New("not authenticated: run 'functl auth login' to authenticate")

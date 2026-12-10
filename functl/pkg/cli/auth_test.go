@@ -50,6 +50,7 @@ func statusEnv(t *testing.T, authnURL, apiKey string) string {
 	dir := t.TempDir()
 	t.Setenv("FUNCTL_CONFIG_DIR", dir)
 	t.Setenv("FUNDAMENT_API_KEY", apiKey)
+	t.Setenv("FUNCTL_URL", authnURL)
 	t.Setenv("FUNCTL_AUTHN_URL", authnURL)
 	t.Setenv("FUNCTL_API_ENDPOINT", authnURL)
 	return dir
@@ -136,7 +137,7 @@ func TestAuthStatus_UnreadableCredentialsFail(t *testing.T) {
 	out, err := runStatus(t, OutputJSON)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "credentials file")
+	assert.Contains(t, err.Error(), "failed to parse "+filepath.Join(dir, "credentials"))
 	assert.Empty(t, out)
 }
 

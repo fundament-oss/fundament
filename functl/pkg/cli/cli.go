@@ -71,14 +71,14 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		opt(&o)
 	}
 
-	cfg, err := config.LoadConfig()
+	cfg, err := config.Load("")
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 
-	creds, err := config.LoadCredentials()
+	apiKey, err := cfg.RequireAPIKey()
 	if err != nil {
-		return nil, err //nolint:wrapcheck // ErrNotAuthenticated is shown to the user as-is
+		return nil, err //nolint:wrapcheck // names the installation and the login command
 	}
 
 	err = cfg.Resolve(context.Background())
@@ -91,7 +91,7 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		orgID = cfg.Organization
 	}
 
-	return client.New(creds.APIKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
+	return client.New(apiKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
 }
 
 // NewClientFromConfigWithOrg creates a new API client scoped to the active organization.
