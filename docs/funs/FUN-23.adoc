@@ -13,7 +13,7 @@ Every API in Fundament is scoped to one organization: row security in the databa
 
 This FUN adds two views across organizations, for two audiences:
 
-* A *public page* in the console, `/platform`, without login. It lists every organization with its number of clusters, projects and namespaces, plus totals over them. Only organizations that chose to be listed are named; the others appear anonymously. It shows no cluster or namespace names.
+* A *public page* in the console, `/platform`, without login. It lists every live tenant organization except the system organization with its number of clusters, projects and namespaces, plus totals over them. Only organizations that chose to be listed are named; the others appear anonymously. It shows no cluster or namespace names.
 * A *staff section* in DCIM, `/platform`. It shows every organization plus cluster and namespace names, nodes and pods per cluster, status, and drift between the database and Gardener.
 
 The pattern, not the code, comes from https://github.com/gardener/inventory[gardener/inventory]: a periodic collector per cluster upserts what it sees with a `last_seen` time, a Gardener-side inventory makes drift visible, and the views are SQL on top. gardener/inventory does not look inside shoots, so collecting nodes, pods and namespaces is our own.
@@ -75,7 +75,7 @@ An environment that does not run `platform-public-api` leaves `platformApiUrl` e
 
 == Organizations opt in
 
-Every live organization except the system organization is on the page and in the totals, but only one that opted in is named. `tenant.platform_overview()` returns the name and alias only where `tenant.organizations.listed_publicly` is set, and NULL for every other organization, so the public role never receives an unlisted organization's name. The column defaults to false, so a new organization, and every existing one, appears anonymously until it opts in.
+Every live organization except the system organization is on the page and in the totals, but only organizations that opted in are named. `tenant.platform_overview()` returns the name and alias only where `tenant.organizations.listed_publicly` is set, and NULL for every other organization, so the public role never receives an unlisted organization's name. The column defaults to false, so a new organization, and every existing one, appears anonymously until it opts in.
 
 The rows are ordered by size: clusters, then projects, then namespaces, largest first. Ordering by name would place an anonymous row by its hidden name; by size, a row's position says no more than its counts already do. Anonymous rows with equal counts cannot be told apart, so how they tie reveals nothing.
 

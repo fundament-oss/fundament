@@ -144,6 +144,15 @@ func (s *Seed) ListPublicly(orgID uuid.UUID) {
 	s.exec(`UPDATE tenant.organizations SET listed_publicly = true WHERE id = $1`, orgID)
 }
 
+// ClearOrganizations soft-deletes every live organization except the system
+// organization. The template carries the db/testdata fixture organizations
+// (acme-corp, globex, initech); a test that counts every organization starts
+// from here, so it sees only the ones it seeds itself.
+func (s *Seed) ClearOrganizations() {
+	s.t.Helper()
+	s.exec(`UPDATE tenant.organizations SET deleted = now() WHERE deleted IS NULL AND id <> $1`, SystemOrganizationID)
+}
+
 // Heartbeat records that a cluster-worker loop completed a pass ago ago and
 // runs every interval.
 func (s *Seed) Heartbeat(worker string, interval, ago time.Duration) {

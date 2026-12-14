@@ -126,6 +126,10 @@ func TestOverviewCountsLiveRowsOnly(t *testing.T) {
 	seed.Cluster(gone, "orphaned")
 	seed.SoftDelete("organizations", gone)
 
+	// Unlisted organizations go out unnamed, so listing the system
+	// organization is what lets the check below see it if it ever leaks in.
+	seed.ListPublicly(testpg.SystemOrganizationID)
+
 	resp, _, _ := getOverview(t, newServer(t, env))
 
 	got := findOrganization(resp, "counted")
@@ -158,6 +162,7 @@ func TestOverviewCountsLiveRowsOnly(t *testing.T) {
 func TestOverviewNamesListedOrganizationsOnly(t *testing.T) {
 	env := testpg.NewEnv(t, testDBPort)
 	seed := env.Seed(t)
+	seed.ClearOrganizations()
 
 	listed := seed.Organization("listed-org", "Listed Org")
 	seed.ListPublicly(listed)
