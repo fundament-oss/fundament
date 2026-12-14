@@ -31,8 +31,6 @@ const listing: PluginListing = {
   authorUrl: 'https://example.com',
   logo: 'data:image/svg+xml;base64,PHN2Zy8+',
   logoDark: '',
-  versionLogo: '',
-  versionLogoDark: 'data:image/svg+xml;base64,ZGFyaw==',
 };
 
 function fileEvent(file?: File): Event {

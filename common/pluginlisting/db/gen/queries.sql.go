@@ -266,7 +266,7 @@ SELECT id
 FROM appstore.plugins
 WHERE id = $1::uuid
   AND deleted IS NULL
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type PluginLockParams struct {
@@ -274,7 +274,8 @@ type PluginLockParams struct {
 }
 
 // Serializes concurrent approvals of one plugin, so each sees the other's
-// published version before deciding which is newest.
+// published version before deciding which is newest. NO KEY: inserts that
+// reference the plugin (a version push, a tag) need not wait for it.
 func (q *Queries) PluginLock(ctx context.Context, arg PluginLockParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, pluginLock, arg.ID)
 	var id uuid.UUID

@@ -96,7 +96,7 @@ export interface ListingChanges {
   authorName: string;
   authorUrl: string;
   image: string;
-  // data: URIs; empty shows the version's logo.
+  // data: URIs; empty leaves the listing without a logo.
   logo: string;
   logoDark: string;
   features: { title: string; body: string }[];
@@ -454,8 +454,9 @@ export default class AdminReviewService {
           url,
         })),
       },
-      logo: submission.logo,
-      logoDark: submission.logoDark,
+      // The logo approving leaves on the listing: the round's, else the live one.
+      logo: changes ? changes.logo : submission.logo,
+      logoDark: changes ? changes.logoDark : submission.logoDark,
       menuIcons: [],
       submitterName: publishers.get(submission.organizationId) ?? submission.organizationId,
       submitterUserId: submission.submitterUserId,

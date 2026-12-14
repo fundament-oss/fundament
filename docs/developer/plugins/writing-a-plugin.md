@@ -171,12 +171,11 @@ Publishing a manifest that sets `metadata.categories` requires a `functl`, marke
 
 ## Icons
 
-`metadata.icon` is a built-in icon name or a path to a logo file. `metadata.iconDark` is an optional dark-mode logo and needs `metadata.icon` to be a file. Each `menu` entry's `icon` is a built-in icon name or a path to a menu icon file.
+The plugin's logo is not part of `definition.yaml`: upload it on the listing in the marketplace, where it is reviewed with the next version you submit. Publishing a definition that sets `metadata.icon` or `metadata.iconDark` fails.
+
+Each `menu` entry's `icon` is a built-in icon name or a path to a menu icon file.
 
 ```yaml
-metadata:
-  icon: assets/logo.svg
-  iconDark: assets/logo-dark.svg
 spec:
   menu:
     project:
@@ -184,19 +183,19 @@ spec:
         icon: assets/menu.svg
 ```
 
-`functl plugin publish` reads the files and stores them with the definition. Paths are relative to the directory containing `definition.yaml` and cannot escape it. A value that contains a `/` or ends in `.svg` or `.png` is read as a path; any other value must be a lowercase built-in icon name such as `shield-check-mark`, so `logo.jpg` is rejected.
+`functl plugin publish` reads the files and stores them with the definition. Paths are relative to the directory containing `definition.yaml` and cannot escape it. A value that contains a `/` or ends in `.svg` or `.png` is read as a path; any other value must be a lowercase built-in icon name such as `shield-check-mark`, so `menu.jpg` is rejected.
 
 | Role | Formats | Limit |
 | --- | --- | --- |
-| Logo, dark logo | SVG or PNG, PNGs at most 1024×1024 pixels | 16 KiB |
 | Menu icon | SVG only | 8 KiB |
+| Listing logo, dark logo (uploaded in the marketplace) | SVG or PNG, PNGs at most 1024×1024 pixels | 16 KiB |
 
-- A version has at most 64 icon files. A file used in both roles must meet the stricter limit.
+- A version has at most 64 icon files.
 - Menu icons are tinted to follow the theme, so draw them in a single colour.
 - The root element must carry `xmlns="http://www.w3.org/2000/svg"` and every element must be in the SVG namespace. Editor elements such as Inkscape's `sodipodi` or `rdf` metadata are rejected: export as plain SVG.
 - Scripts, event handlers, `foreignObject`, external references and a `DOCTYPE` are rejected, as are backslashes in attribute values and `<style>` blocks.
-- A plugin without a logo shows a generic icon. Icons are part of the definition, so changing one needs a new version. A draft can be republished in place with `--replace`, but a replaced version can never be submitted for review.
-- Installed plugins and the browse screens show the logo of the latest published version, so a plugin that is not published shows the generic icon on console screens.
+- Menu icons are part of the definition, so changing one needs a new version. A draft can be republished in place with `--replace`, but a replaced version can never be submitted for review.
+- A plugin without an uploaded logo shows a generic icon.
 
 ## Declaring config
 

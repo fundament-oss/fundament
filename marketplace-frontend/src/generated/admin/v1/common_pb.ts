@@ -19,7 +19,7 @@ export const file_admin_v1_common: GenFile = /*@__PURE__*/
 
 /**
  * A plugin version awaiting or having gone through review. Identity, decision
- * and the version's logos: everything else is resolved through this service's
+ * and the listing's logos: everything else is resolved through this service's
  * read RPCs. The logos are inlined so a review list can show them, which adds
  * up to about 44 KB per row.
  * There is no listing snapshot — a reviewer sees the listing as it stands, so
@@ -97,7 +97,8 @@ export type Submission = Message<"admin.v1.Submission"> & {
   feedback: string;
 
   /**
-   * Logo of the submitted version, a data: URI; empty when it declares none.
+   * The listing's live logo, a data: URI; empty when none is uploaded. A new
+   * upload waiting for review is in listing_changes.
    *
    * @generated from field: string logo = 120;
    */

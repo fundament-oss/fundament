@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	// MaxLogoBytes bounds a logo file (light or dark).
+	// MaxLogoBytes bounds a listing logo (light or dark).
 	MaxLogoBytes = 16 * 1024
 	// MaxMenuIconBytes bounds a menu icon file.
 	MaxMenuIconBytes = 8 * 1024
@@ -55,19 +55,21 @@ func IconDigest(content []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// ResolvedIcons holds validated icons as data URIs. MenuIcons is keyed by file
-// digest and is never nil.
+// ResolvedIcons holds the validated menu icons as data URIs, keyed by file
+// digest. Never nil.
 type ResolvedIcons struct {
-	Logo      string
-	LogoDark  string
 	MenuIcons map[string]string
 }
 
-// ValidateIcons checks that every icon file reference in def is a digest backed
-// by a matching, safe, size-limited file in files, and that every file is
-// referenced. Any other non-empty value must be a built-in icon name, which
-// passes through untouched.
+// ValidateIcons checks that every menu icon file reference in def is a digest
+// backed by a matching, safe, size-limited file in files, and that every file
+// is referenced. Any other non-empty value must be a built-in icon name, which
+// passes through untouched. The listing logo is uploaded in the marketplace,
+// so metadata.icon and metadata.iconDark are refused.
 func ValidateIcons(def *PluginDefinition, files map[string][]byte) (ResolvedIcons, error) {
+	if def.Metadata.Icon != "" || def.Metadata.IconDark != "" {
+		return ResolvedIcons{}, errors.New("metadata.icon and metadata.iconDark are not supported; upload the logo on the listing in the marketplace")
+	}
 	if len(files) > MaxIconFiles {
 		return ResolvedIcons{}, fmt.Errorf("too many icon files: %d, maximum is %d", len(files), MaxIconFiles)
 	}
@@ -78,91 +80,51 @@ func ValidateIcons(def *PluginDefinition, files map[string][]byte) (ResolvedIcon
 		}
 	}
 
-	for _, value := range allIconValues(def) {
-		switch {
-		case strings.HasPrefix(value, "sha256:") && !IsIconDigest(value):
-			return ResolvedIcons{}, fmt.Errorf("icon %q is not a valid digest (sha256:<64 lowercase hex chars>)", value)
-		case !IsIconDigest(value) && IsIconFileRef(value):
-			return ResolvedIcons{}, fmt.Errorf("icon %q is an unresolved file reference; upgrade functl and publish the plugin again", value)
-		case value != "" && !IsIconDigest(value) && !iconNameRegex.MatchString(value):
-			return ResolvedIcons{}, fmt.Errorf("icon %q is not a built-in icon name; icon files must end in .svg or .png", value)
-		}
-	}
-
-	meta := def.Metadata
-	var logoDigest, darkDigest string
-	if IsIconDigest(meta.Icon) {
-		logoDigest = meta.Icon
-	}
-	switch {
-	case meta.IconDark == "":
-	case logoDigest == "":
-		return ResolvedIcons{}, errors.New("metadata.iconDark requires metadata.icon to be an icon file")
-	case !IsIconDigest(meta.IconDark):
-		return ResolvedIcons{}, fmt.Errorf("metadata.iconDark %q must be an icon file", meta.IconDark)
-	default:
-		darkDigest = meta.IconDark
-	}
-
 	menuDigests := map[string]bool{}
 	for _, entries := range [][]MenuEntry{def.Spec.Menu.Organization, def.Spec.Menu.Project} {
 		for _, entry := range entries {
-			if IsIconDigest(entry.Icon) {
-				menuDigests[entry.Icon] = true
+			value := entry.Icon
+			switch {
+			case strings.HasPrefix(value, "sha256:") && !IsIconDigest(value):
+				return ResolvedIcons{}, fmt.Errorf("icon %q is not a valid digest (sha256:<64 lowercase hex chars>)", value)
+			case IsIconDigest(value):
+				menuDigests[value] = true
+			case IsIconFileRef(value):
+				return ResolvedIcons{}, fmt.Errorf("icon %q is an unresolved file reference; upgrade functl and publish the plugin again", value)
+			case value != "" && !iconNameRegex.MatchString(value):
+				return ResolvedIcons{}, fmt.Errorf("icon %q is not a built-in icon name; icon files must end in .svg", value)
 			}
 		}
 	}
 
-	used := maps.Clone(menuDigests)
-	for _, digest := range []string{logoDigest, darkDigest} {
-		if digest != "" {
-			used[digest] = true
-		}
-	}
-
-	dataURIs := map[string]string{}
-	for _, digest := range slices.Sorted(maps.Keys(used)) {
+	resolved := ResolvedIcons{MenuIcons: map[string]string{}}
+	for _, digest := range slices.Sorted(maps.Keys(menuDigests)) {
 		content, ok := files[digest]
 		if !ok {
 			return ResolvedIcons{}, fmt.Errorf("icon %q references no file", digest)
 		}
-		uri, err := validateIconFile(digest, content, menuDigests[digest])
+		uri, err := validateIconFile(digest, content, true)
 		if err != nil {
 			return ResolvedIcons{}, err
 		}
-		dataURIs[digest] = uri
+		resolved.MenuIcons[digest] = uri
 	}
 	for _, digest := range fileDigests {
-		if !used[digest] {
+		if !menuDigests[digest] {
 			return ResolvedIcons{}, fmt.Errorf("icon file %q is not referenced by the manifest", digest)
 		}
-	}
-
-	resolved := ResolvedIcons{Logo: dataURIs[logoDigest], LogoDark: dataURIs[darkDigest], MenuIcons: map[string]string{}}
-	for digest := range menuDigests {
-		resolved.MenuIcons[digest] = dataURIs[digest]
 	}
 	return resolved, nil
 }
 
-func allIconValues(def *PluginDefinition) []string {
-	values := []string{def.Metadata.Icon, def.Metadata.IconDark}
-	for _, entries := range [][]MenuEntry{def.Spec.Menu.Organization, def.Spec.Menu.Project} {
-		for _, entry := range entries {
-			values = append(values, entry.Icon)
-		}
-	}
-	return values
-}
-
-// LogoDataURI validates an uploaded logo against the rules a pushed one meets
-// and returns it as a data: URI.
+// LogoDataURI validates a logo uploaded on a listing and returns it as a
+// data: URI.
 func LogoDataURI(content []byte) (string, error) {
 	return validateIconFile(IconDigest(content), content, false)
 }
 
-// validateIconFile checks one file against the limits of its role. A file used
-// as a menu icon anywhere is held to the menu rules (smaller, SVG only).
+// validateIconFile checks one file against the limits of its role: a menu icon
+// is smaller and SVG only.
 func validateIconFile(digest string, content []byte, asMenu bool) (string, error) {
 	role, limit := "logo", MaxLogoBytes
 	if asMenu {

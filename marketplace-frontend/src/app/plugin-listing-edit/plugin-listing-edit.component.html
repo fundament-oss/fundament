@@ -168,9 +168,8 @@
       <div class="p-6">
         <h2 class="text-lg font-semibold">Logo</h2>
         <p class="mt-2 text-gray-600 dark:text-gray-300">
-          By default the listing shows the logo of the newest version, from
-          <span class="font-mono">icon</span> and <span class="font-mono">iconDark</span> in
-          <span class="font-mono">definition.yaml</span>. An uploaded logo replaces it once it is
+          The listing's logo is uploaded here, not declared in
+          <span class="font-mono">definition.yaml</span>. A new upload goes live once it is
           approved. SVG or PNG, at most 16 KB.
         </p>
         <div class="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -182,17 +181,15 @@
                 [class.bg-white]="variant.key === 'logo'"
                 [class.bg-gray-900]="variant.key === 'logoDark'"
               >
-                @if (variant.uploaded || variant.version; as shown) {
-                  <img [src]="shown" alt="" class="max-h-full max-w-full" />
+                @if (variant.uploaded) {
+                  <img [src]="variant.uploaded" alt="" class="max-h-full max-w-full" />
                 }
               </div>
               <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
                 @if (variant.uploaded) {
                   Uploaded logo
-                } @else if (variant.version) {
-                  From the newest version
                 } @else {
-                  No upload: the newest version's logo is shown, if it has one
+                  No logo uploaded
                 }
               </p>
               <nldd-form-field
@@ -215,7 +212,7 @@
                 <nldd-button
                   class="mt-3"
                   type="button"
-                  text="Remove upload"
+                  text="Remove logo"
                   start-icon="trash"
                   appearance="destructive"
                   size="sm"

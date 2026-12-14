@@ -475,7 +475,6 @@ func createPlugin(ctx context.Context, pubClient registryv1connect.PublicationSe
 		Name:             def.Metadata.Name,
 		DisplayName:      listing.DisplayName,
 		DescriptionShort: listing.DescriptionShort,
-		Description:      def.Metadata.Description,
 		CategoryIds:      categoryIDs,
 		Tags:             listing.Tags,
 		RepositoryUrl:    listing.RepositoryURL,

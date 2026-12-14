@@ -15,6 +15,10 @@ import (
 // ErrInvalidDefinition marks a manifest whose listing fields cannot be synced.
 var ErrInvalidDefinition = errors.New("invalid plugin definition")
 
+// ErrUnreadableDraft marks a round whose listing draft cannot be decoded, so
+// its edits cannot be applied; the round can only be rejected.
+var ErrUnreadableDraft = errors.New("listing edits on this round cannot be read; reject it")
+
 // Lock takes the plugin row lock. Every transaction that writes a plugin and
 // its versions takes it first, so they lock in the same order.
 func Lock(ctx context.Context, tx db.DBTX, pluginID uuid.UUID) error {
@@ -68,8 +72,11 @@ func Sync(ctx context.Context, tx db.DBTX, versionID uuid.UUID) error {
 	}
 	raw := round.ListingDraft
 	draft, err := ParseDraft(raw)
-	if err != nil || draft == nil {
-		return err
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrUnreadableDraft, err)
+	}
+	if draft == nil {
+		return nil
 	}
 	superseded, err := q.SubmissionNewerDraftApplied(ctx, db.SubmissionNewerDraftAppliedParams{
 		PluginID:  version.PluginID,

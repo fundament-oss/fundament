@@ -144,16 +144,19 @@ type ConfigSchemaEntry struct {
 
 // PluginMetadata holds the identifying information for a plugin.
 type PluginMetadata struct {
-	Name        string     `yaml:"name"`
-	DisplayName string     `yaml:"displayName"`
-	Version     string     `yaml:"version"`
-	Description string     `yaml:"description"`
-	Author      string     `yaml:"author"`
-	License     string     `yaml:"license"`
-	Icon        string     `yaml:"icon"`
-	IconDark    string     `yaml:"iconDark"`
-	URLs        PluginURLs `yaml:"urls"`
-	Tags        []string   `yaml:"tags"`
+	Name        string `yaml:"name"`
+	DisplayName string `yaml:"displayName"`
+	Version     string `yaml:"version"`
+	Description string `yaml:"description"`
+	Author      string `yaml:"author"`
+	License     string `yaml:"license"`
+	// Icon and IconDark are retired: the listing logo is uploaded in the
+	// marketplace. Still read so stored manifests of older versions parse;
+	// ValidateIcons refuses them on push.
+	Icon     string     `yaml:"icon"`
+	IconDark string     `yaml:"iconDark"`
+	URLs     PluginURLs `yaml:"urls"`
+	Tags     []string   `yaml:"tags"`
 	// Marketplace categories by name, from the registry's curated set (its
 	// ListCategories). functl resolves them when it creates the listing; a
 	// plugin with none is listed under Other.

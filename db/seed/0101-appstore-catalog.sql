@@ -42,12 +42,17 @@ INSERT INTO appstore.tags (id, name) VALUES
     ('019b4000-5000-7000-8000-000000000007', 'Elasticsearch'),
     ('019b4000-5000-7000-8000-000000000008', 'Authentication'),
     ('019b4000-5000-7000-8000-000000000009', 'Secrets'),
-    ('019b4000-5000-7000-8000-00000000000a', 'Grafana stack'),
-    -- cert-manager's, spelled as its definition.yaml spells them
+    ('019b4000-5000-7000-8000-00000000000a', 'Grafana stack')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+
+-- cert-manager's, spelled as its definition.yaml spells them. Keyed on the
+-- name: a version push or approval may already have created one under a
+-- random id.
+INSERT INTO appstore.tags (id, name) VALUES
     ('019b4000-5000-7000-8000-00000000000b', 'certificates'),
     ('019b4000-5000-7000-8000-00000000000c', 'tls'),
     ('019b4000-5000-7000-8000-00000000000d', 'security')
-ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+ON CONFLICT (name, deleted) DO NOTHING;
 
 -- Plugins
 INSERT INTO appstore.plugins (id, organization_id, name, display_name, description_short, description, author_name, author_url, repository_url, image) VALUES
@@ -422,10 +427,6 @@ WITH seeded_tags (plugin_id, tag_id) AS (VALUES
     ('019b4000-3000-7000-8000-000000000001', '019b4000-5000-7000-8000-000000000002'),
     ('019b4000-3000-7000-8000-000000000001', '019b4000-5000-7000-8000-000000000003'),
     ('019b4000-3000-7000-8000-000000000001', '019b4000-5000-7000-8000-00000000000a'),
-    -- cert-manager: certificates, tls, security
-    ('019b4000-3000-7000-8000-000000000002', '019b4000-5000-7000-8000-00000000000b'),
-    ('019b4000-3000-7000-8000-000000000002', '019b4000-5000-7000-8000-00000000000c'),
-    ('019b4000-3000-7000-8000-000000000002', '019b4000-5000-7000-8000-00000000000d'),
     -- CloudNativePG: PostgreSQL
     ('019b4000-3000-7000-8000-000000000003', '019b4000-5000-7000-8000-000000000006'),
     -- ECK operator: Elasticsearch
@@ -463,6 +464,19 @@ WHERE NOT EXISTS (
     WHERE appstore.plugin_definitions.plugin_id = seeded_tags.plugin_id::uuid
       AND appstore.plugin_definitions.published IS NOT NULL
 )
+ON CONFLICT (plugin_id, tag_id) DO NOTHING;
+
+-- cert-manager: certificates, tls, security, looked up by name (see above).
+INSERT INTO appstore.plugins_tags (plugin_id, tag_id)
+SELECT '019b4000-3000-7000-8000-000000000002'::uuid, appstore.tags.id
+FROM appstore.tags
+WHERE appstore.tags.name IN ('certificates', 'tls', 'security')
+  AND appstore.tags.deleted IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM appstore.plugin_definitions
+      WHERE appstore.plugin_definitions.plugin_id = '019b4000-3000-7000-8000-000000000002'::uuid
+        AND appstore.plugin_definitions.published IS NOT NULL
+  )
 ON CONFLICT (plugin_id, tag_id) DO NOTHING;
 
 -- Test data for presets

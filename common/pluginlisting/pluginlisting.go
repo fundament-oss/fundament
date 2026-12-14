@@ -89,7 +89,7 @@ func (f *Fields) Validate() error {
 	if n := utf8.RuneCountInString(f.License); n > MaxLicense {
 		return fmt.Errorf("metadata.license is %d characters, the maximum is %d", n, MaxLicense)
 	}
-	if f.RepositoryURL != "" && !isWebURL(f.RepositoryURL) {
+	if f.RepositoryURL != "" && !IsWebURL(f.RepositoryURL) {
 		return fmt.Errorf("metadata.urls.repository %q is not an http or https URL", f.RepositoryURL)
 	}
 	if len(f.Tags) > MaxTags {
@@ -103,10 +103,11 @@ func (f *Fields) Validate() error {
 	return nil
 }
 
-// isWebURL reports whether value is an absolute http(s) URL with a host. The
-// listing renders it as a link, so other schemes are refused.
-func isWebURL(value string) bool {
-	if strings.ContainsAny(value, " \t\r\n") {
+// IsWebURL reports whether value is an absolute http(s) URL with a host. A
+// listing renders it as a link, so other schemes are refused. Characters
+// outside RFC 3986 are refused too, as the API's uri rule refuses them.
+func IsWebURL(value string) bool {
+	if !isRFC3986(value) {
 		return false
 	}
 	u, err := url.Parse(value)
@@ -114,6 +115,31 @@ func isWebURL(value string) bool {
 		return false
 	}
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+const uriChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;="
+
+// isRFC3986 reports whether value holds only URI characters, with every % the
+// start of a percent-encoded octet.
+func isRFC3986(value string) bool {
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c == '%' {
+			if i+2 >= len(value) || !isHex(value[i+1]) || !isHex(value[i+2]) {
+				return false
+			}
+			i += 2
+			continue
+		}
+		if !strings.ContainsRune(uriChars, rune(c)) {
+			return false
+		}
+	}
+	return true
+}
+
+func isHex(c byte) bool {
+	return ('0' <= c && c <= '9') || ('a' <= c && c <= 'f') || ('A' <= c && c <= 'F')
 }
 
 // IsNewest reports whether version sorts at or above every one of others by

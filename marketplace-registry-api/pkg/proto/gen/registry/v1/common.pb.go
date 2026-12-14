@@ -97,8 +97,6 @@ type Plugin struct {
 	xxx_hidden_Labels                   []v1.PluginLabel         `protobuf:"varint,220,rep,packed,name=labels,enum=marketplace.v1.PluginLabel"`
 	xxx_hidden_Logo                     string                   `protobuf:"bytes,230,opt,name=logo"`
 	xxx_hidden_LogoDark                 string                   `protobuf:"bytes,240,opt,name=logo_dark,json=logoDark"`
-	xxx_hidden_ListingLogo              string                   `protobuf:"bytes,250,opt,name=listing_logo,json=listingLogo"`
-	xxx_hidden_ListingLogoDark          string                   `protobuf:"bytes,260,opt,name=listing_logo_dark,json=listingLogoDark"`
 	xxx_hidden_PendingListing           *v1.ListingDraft         `protobuf:"bytes,270,opt,name=pending_listing,json=pendingListing"`
 	unknownFields                       protoimpl.UnknownFields
 	sizeCache                           protoimpl.SizeCache
@@ -294,20 +292,6 @@ func (x *Plugin) GetLogoDark() string {
 	return ""
 }
 
-func (x *Plugin) GetListingLogo() string {
-	if x != nil {
-		return x.xxx_hidden_ListingLogo
-	}
-	return ""
-}
-
-func (x *Plugin) GetListingLogoDark() string {
-	if x != nil {
-		return x.xxx_hidden_ListingLogoDark
-	}
-	return ""
-}
-
 func (x *Plugin) GetPendingListing() *v1.ListingDraft {
 	if x != nil {
 		return x.xxx_hidden_PendingListing
@@ -407,14 +391,6 @@ func (x *Plugin) SetLogoDark(v string) {
 	x.xxx_hidden_LogoDark = v
 }
 
-func (x *Plugin) SetListingLogo(v string) {
-	x.xxx_hidden_ListingLogo = v
-}
-
-func (x *Plugin) SetListingLogoDark(v string) {
-	x.xxx_hidden_ListingLogoDark = v
-}
-
 func (x *Plugin) SetPendingListing(v *v1.ListingDraft) {
 	x.xxx_hidden_PendingListing = v
 }
@@ -494,14 +470,10 @@ type Plugin_builder struct {
 	// Trust and support badges. Fundament assigns them, so CreatePlugin and
 	// UpdatePlugin do not accept them; the developer only reads them back.
 	Labels []v1.PluginLabel
-	// Logo shown for the plugin, as a data URI: the uploaded listing logo, else
-	// the newest pushed version's. Empty when neither exists.
+	// The listing's logos, uploaded through UpdatePlugin, as data URIs. Empty
+	// when none is uploaded.
 	Logo     string
 	LogoDark string
-	// The listing's own logos, as data URIs; empty when it has none and logo
-	// falls back to the version's.
-	ListingLogo     string
-	ListingLogoDark string
 	// Edits from UpdatePlugin that wait for review: submitting a version sends
 	// them along, and approving it makes them live. Absent when there are none.
 	PendingListing *v1.ListingDraft
@@ -534,8 +506,6 @@ func (b0 Plugin_builder) Build() *Plugin {
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_Logo = b.Logo
 	x.xxx_hidden_LogoDark = b.LogoDark
-	x.xxx_hidden_ListingLogo = b.ListingLogo
-	x.xxx_hidden_ListingLogoDark = b.ListingLogoDark
 	x.xxx_hidden_PendingListing = b.PendingListing
 	return m0
 }
@@ -781,7 +751,7 @@ var File_registry_v1_common_proto protoreflect.FileDescriptor
 
 const file_registry_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x18registry/v1/common.proto\x12\vregistry.v1\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bmarketplace/v1/common.proto\"\xd2\b\n" +
+	"\x18registry/v1/common.proto\x12\vregistry.v1\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bmarketplace/v1/common.proto\"\xb2\b\n" +
 	"\x06Plugin\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x12\n" +
@@ -810,10 +780,8 @@ const file_registry_v1_common_proto_rawDesc = "" +
 	"\aupdated\x18\xd2\x01 \x01(\v2\x1a.google.protobuf.TimestampR\aupdated\x124\n" +
 	"\x06labels\x18\xdc\x01 \x03(\x0e2\x1b.marketplace.v1.PluginLabelR\x06labels\x12\x13\n" +
 	"\x04logo\x18\xe6\x01 \x01(\tR\x04logo\x12\x1c\n" +
-	"\tlogo_dark\x18\xf0\x01 \x01(\tR\blogoDark\x12\"\n" +
-	"\flisting_logo\x18\xfa\x01 \x01(\tR\vlistingLogo\x12+\n" +
-	"\x11listing_logo_dark\x18\x84\x02 \x01(\tR\x0flistingLogoDark\x12F\n" +
-	"\x0fpending_listing\x18\x8e\x02 \x01(\v2\x1c.marketplace.v1.ListingDraftR\x0ependingListing\"\xc7\x03\n" +
+	"\tlogo_dark\x18\xf0\x01 \x01(\tR\blogoDark\x12F\n" +
+	"\x0fpending_listing\x18\x8e\x02 \x01(\v2\x1c.marketplace.v1.ListingDraftR\x0ependingListingJ\x06\b\xfa\x01\x10\xfb\x01J\x06\b\x84\x02\x10\x85\x02R\flisting_logoR\x11listing_logo_dark\"\xc7\x03\n" +
 	"\rPluginVersion\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x1b\n" +

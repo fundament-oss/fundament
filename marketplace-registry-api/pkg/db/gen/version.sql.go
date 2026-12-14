@@ -50,7 +50,7 @@ func (q *Queries) CategoryList(ctx context.Context) ([]CategoryListRow, error) {
 const pluginVersionCreate = `-- name: PluginVersionCreate :one
 INSERT INTO appstore.plugin_definitions (
 	plugin_id, plugin_version, manifest, hash, image, release_notes, status,
-	logo, logo_dark, menu_icons
+	menu_icons
 ) VALUES (
 	$1::uuid,
 	$2::text,
@@ -59,9 +59,7 @@ INSERT INTO appstore.plugin_definitions (
 	$5::text,
 	$6::text,
 	'draft',
-	$7::text,
-	$8::text,
-	$9::jsonb
+	$7::jsonb
 )
 RETURNING id, created
 `
@@ -73,8 +71,6 @@ type PluginVersionCreateParams struct {
 	Hash          string
 	Image         string
 	ReleaseNotes  string
-	Logo          string
-	LogoDark      string
 	MenuIcons     []byte
 }
 
@@ -93,8 +89,6 @@ func (q *Queries) PluginVersionCreate(ctx context.Context, arg PluginVersionCrea
 		arg.Hash,
 		arg.Image,
 		arg.ReleaseNotes,
-		arg.Logo,
-		arg.LogoDark,
 		arg.MenuIcons,
 	)
 	var i PluginVersionCreateRow

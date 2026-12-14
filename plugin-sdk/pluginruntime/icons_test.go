@@ -25,26 +25,46 @@ func pngOfSize(width, height int) []byte {
 	return buf.Bytes()
 }
 
-func TestValidateIcons_PNGAtMaxDimension(t *testing.T) {
+func TestLogoDataURI(t *testing.T) {
+	got, err := LogoDataURI([]byte(testSVG))
+	require.NoError(t, err)
+	assert.Equal(t, dataURI("image/svg+xml", []byte(testSVG)), got)
+
 	content := pngOfSize(MaxPNGDimension, MaxPNGDimension)
 	require.LessOrEqual(t, len(content), MaxLogoBytes)
-
-	got, err := ValidateIcons(iconDef(IconDigest(content), ""), fileSet(content))
+	got, err = LogoDataURI(content)
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(got.Logo, "data:image/png;base64,"))
+	assert.True(t, strings.HasPrefix(got, "data:image/png;base64,"))
+}
+
+func TestLogoDataURI_Rejects(t *testing.T) {
+	tests := []struct {
+		name    string
+		content []byte
+		want    string
+	}{
+		{"oversized", svgWithComment(MaxLogoBytes), "logo"},
+		{"text", []byte("just some text"), "SVG or PNG"},
+		{"png too wide", pngOfSize(MaxPNGDimension+1, 1), "1025x1"},
+		{"png too tall", pngOfSize(1, MaxPNGDimension+1), "1x1025"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := LogoDataURI(tt.content)
+			require.ErrorContains(t, err, tt.want)
+		})
+	}
 }
 
 func TestValidateIcons_AllowsBuiltInNames(t *testing.T) {
 	for _, name := range []string{"", "globe", "boxes-3", "shield-check-mark"} {
-		_, err := ValidateIcons(iconDef(name, "", name), nil)
+		_, err := ValidateIcons(menuDef(name), nil)
 		require.NoError(t, err, name)
 	}
 }
 
-func iconDef(logo, dark string, menu ...string) *PluginDefinition {
+func menuDef(menu ...string) *PluginDefinition {
 	def := &PluginDefinition{}
-	def.Metadata.Icon = logo
-	def.Metadata.IconDark = dark
 	for _, m := range menu {
 		def.Spec.Menu.Organization = append(def.Spec.Menu.Organization, MenuEntry{CRD: "x", Icon: m})
 	}
@@ -64,57 +84,49 @@ func svgWithComment(size int) []byte {
 }
 
 func TestValidateIcons_Valid(t *testing.T) {
-	dark := []byte(strings.Replace(testSVG, "M0 0", "M0 1", 1))
 	m1 := []byte(strings.Replace(testSVG, "M0 0", "M0 2", 1))
 	m2 := []byte(strings.Replace(testSVG, "M0 0", "M0 3", 1))
-	def := iconDef(IconDigest([]byte(testSVG)), IconDigest(dark), IconDigest(m1), IconDigest(m2))
 
-	got, err := ValidateIcons(def, fileSet([]byte(testSVG), dark, m1, m2))
+	got, err := ValidateIcons(menuDef(IconDigest(m1), IconDigest(m2)), fileSet(m1, m2))
 	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(got.Logo, "data:image/svg+xml;base64,"))
-	assert.Equal(t, dataURI("image/svg+xml", []byte(testSVG)), got.Logo)
-	assert.Equal(t, dataURI("image/svg+xml", dark), got.LogoDark)
 	assert.Equal(t, map[string]string{
 		IconDigest(m1): dataURI("image/svg+xml", m1),
 		IconDigest(m2): dataURI("image/svg+xml", m2),
 	}, got.MenuIcons)
-
-	got, err = ValidateIcons(iconDef(IconDigest(testPNG), ""), fileSet(testPNG))
-	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(got.Logo, "data:image/png;base64,"))
 }
 
 func TestValidateIcons_NoCustomIcons(t *testing.T) {
-	got, err := ValidateIcons(iconDef("globe", "", "boxes-3", "database"), nil)
+	got, err := ValidateIcons(menuDef("boxes-3", "database"), nil)
 	require.NoError(t, err)
-	assert.Empty(t, got.Logo)
-	assert.Empty(t, got.LogoDark)
 	assert.NotNil(t, got.MenuIcons)
 	assert.Empty(t, got.MenuIcons)
 }
 
 func TestValidateIcons_SharedFile(t *testing.T) {
 	d := IconDigest([]byte(testSVG))
-	got, err := ValidateIcons(iconDef("", "", d, d), fileSet([]byte(testSVG)))
+	got, err := ValidateIcons(menuDef(d, d), fileSet([]byte(testSVG)))
 	require.NoError(t, err)
 	assert.Len(t, got.MenuIcons, 1)
 }
 
-func TestValidateIcons_SharedFileUsesStricterLimit(t *testing.T) {
-	big := svgWithComment(10 * 1024)
-	d := IconDigest(big)
-	_, err := ValidateIcons(iconDef(d, "", d), fileSet(big))
-	require.ErrorContains(t, err, "menu icon")
-	require.ErrorContains(t, err, fmt.Sprint(MaxMenuIconBytes))
+// The listing logo is uploaded in the marketplace, never pushed.
+func TestValidateIcons_RefusesMetadataIcons(t *testing.T) {
+	svgDigest := IconDigest([]byte(testSVG))
+	for name, def := range map[string]*PluginDefinition{
+		"icon file": {Metadata: PluginMetadata{Icon: svgDigest}},
+		"icon name": {Metadata: PluginMetadata{Icon: "globe"}},
+		"iconDark":  {Metadata: PluginMetadata{IconDark: svgDigest}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ValidateIcons(def, fileSet([]byte(testSVG)))
+			require.ErrorContains(t, err, "metadata.icon")
+		})
+	}
 }
 
 func TestValidateIcons_Rejects(t *testing.T) {
 	svgDigest := IconDigest([]byte(testSVG))
-	bigLogo := svgWithComment(MaxLogoBytes)
 	bigMenu := svgWithComment(MaxMenuIconBytes)
-	text := []byte("just some text")
-	widePNG := pngOfSize(MaxPNGDimension+1, 1)
-	tallPNG := pngOfSize(1, MaxPNGDimension+1)
 	tooMany := map[string][]byte{}
 	for i := range MaxIconFiles + 1 {
 		c := fmt.Appendf(nil, `<svg xmlns="http://www.w3.org/2000/svg"><!--%d--></svg>`, i)
@@ -127,28 +139,20 @@ func TestValidateIcons_Rejects(t *testing.T) {
 		files map[string][]byte
 		want  string
 	}{
-		{"unresolved path", iconDef("icons/a.svg", ""), nil, "icons/a.svg"},
-		{"url", iconDef("https://x/y.png", ""), nil, "https://x/y.png"},
-		{"data uri", iconDef("", "", "data:image/png;base64,AA"), nil, "data:image/png"},
-		{"digest without file", iconDef(svgDigest, ""), nil, "no file"},
-		{"digest mismatch", iconDef(svgDigest, ""), map[string][]byte{svgDigest: []byte(strings.ToUpper(testSVG))}, "does not match"},
-		{"unreferenced file", iconDef("globe", ""), fileSet([]byte(testSVG)), "not referenced"},
-		{"oversized logo", iconDef(IconDigest(bigLogo), ""), fileSet(bigLogo), "logo"},
-		{"oversized menu icon", iconDef("", "", IconDigest(bigMenu)), fileSet(bigMenu), "menu icon"},
-		{"png menu icon", iconDef("", "", IconDigest(testPNG)), fileSet(testPNG), "menu icon"},
-		{"text logo", iconDef(IconDigest(text), ""), fileSet(text), "SVG or PNG"},
-		{"iconDark without file icon", iconDef("globe", svgDigest), fileSet([]byte(testSVG)), "iconDark"},
-		{"iconDark without icon", iconDef("", svgDigest), fileSet([]byte(testSVG)), "iconDark"},
-		{"iconDark nldd name", iconDef(svgDigest, "moon"), fileSet([]byte(testSVG)), "iconDark"},
-		{"malformed digest upper", iconDef("", "", "sha256:ABC"), nil, "not a valid digest"},
-		{"malformed digest lower", iconDef("sha256:abc", ""), nil, "not a valid digest"},
-		{"too many files", iconDef("globe", ""), tooMany, "too many"},
-		{"unsupported logo format", iconDef("logo.jpg", ""), nil, `"logo.jpg" is not a built-in icon name`},
-		{"unsupported menu format", iconDef("", "", "menu.webp"), nil, `"menu.webp" is not a built-in icon name`},
-		{"name with capitals", iconDef("Globe", ""), nil, `"Globe" is not a built-in icon name`},
-		{"name with spaces", iconDef("", "", "my icon"), nil, `"my icon" is not a built-in icon name`},
-		{"png too wide", iconDef(IconDigest(widePNG), ""), fileSet(widePNG), "1025x1"},
-		{"png too tall", iconDef(IconDigest(tallPNG), ""), fileSet(tallPNG), "1x1025"},
+		{"unresolved path", menuDef("icons/a.svg"), nil, "icons/a.svg"},
+		{"url", menuDef("https://x/y.svg"), nil, "https://x/y.svg"},
+		{"data uri", menuDef("data:image/png;base64,AA"), nil, "data:image/png"},
+		{"digest without file", menuDef(svgDigest), nil, "no file"},
+		{"digest mismatch", menuDef(svgDigest), map[string][]byte{svgDigest: []byte(strings.ToUpper(testSVG))}, "does not match"},
+		{"unreferenced file", menuDef("globe"), fileSet([]byte(testSVG)), "not referenced"},
+		{"oversized menu icon", menuDef(IconDigest(bigMenu)), fileSet(bigMenu), "menu icon"},
+		{"png menu icon", menuDef(IconDigest(testPNG)), fileSet(testPNG), "menu icon"},
+		{"malformed digest upper", menuDef("sha256:ABC"), nil, "not a valid digest"},
+		{"malformed digest lower", menuDef("sha256:abc"), nil, "not a valid digest"},
+		{"too many files", menuDef("globe"), tooMany, "too many"},
+		{"unsupported menu format", menuDef("menu.webp"), nil, `"menu.webp" is not a built-in icon name`},
+		{"name with capitals", menuDef("Globe"), nil, `"Globe" is not a built-in icon name`},
+		{"name with spaces", menuDef("my icon"), nil, `"my icon" is not a built-in icon name`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,7 +164,7 @@ func TestValidateIcons_Rejects(t *testing.T) {
 
 const svgNS = `xmlns="http://www.w3.org/2000/svg"`
 
-func TestValidateIcons_RejectsUnsafeSVG(t *testing.T) {
+func TestLogoDataURI_RejectsUnsafeSVG(t *testing.T) {
 	tests := []struct{ name, svg, want string }{
 		{"not xml", `not xml at all`, "text outside the root"},
 		{"truncated", `<svg ` + svgNS + `><path>`, "unexpected EOF"},
@@ -213,14 +217,13 @@ func TestValidateIcons_RejectsUnsafeSVG(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			content := []byte(tt.svg)
-			_, err := ValidateIcons(iconDef(IconDigest(content), ""), fileSet(content))
+			_, err := LogoDataURI([]byte(tt.svg))
 			require.ErrorContains(t, err, tt.want)
 		})
 	}
 }
 
-func TestValidateIcons_AllowsSafeSVG(t *testing.T) {
+func TestLogoDataURI_AllowsSafeSVG(t *testing.T) {
 	tests := []string{
 		`<svg ` + svgNS + ` xmlns:xlink="http://www.w3.org/1999/xlink"><defs><linearGradient id="a"/></defs><use href="#a"/><use xlink:href="#a"/><rect fill="url(#a)" style="stroke:url(#a)"/><style>rect{fill:url(#a)}</style></svg>`,
 		`<?xml version="1.0" encoding="UTF-8"?><svg ` + svgNS + `/>`,
@@ -228,8 +231,7 @@ func TestValidateIcons_AllowsSafeSVG(t *testing.T) {
 		`<svg ` + svgNS + `><!-- ok --></svg>`,
 	}
 	for _, svg := range tests {
-		content := []byte(svg)
-		_, err := ValidateIcons(iconDef(IconDigest(content), ""), fileSet(content))
+		_, err := LogoDataURI([]byte(svg))
 		require.NoError(t, err, svg)
 	}
 }

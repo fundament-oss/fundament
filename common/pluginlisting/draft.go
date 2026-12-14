@@ -22,8 +22,8 @@ type Draft struct {
 	Image              string      `json:"image"`
 	AuthorName         string      `json:"authorName"`
 	AuthorURL          string      `json:"authorUrl"`
-	Logo               string      `json:"logo"`     // data: URI; empty shows the version's
-	LogoDark           string      `json:"logoDark"` // data: URI; empty shows the version's
+	Logo               string      `json:"logo"`     // data: URI; empty means none
+	LogoDark           string      `json:"logoDark"` // data: URI; empty means none
 	Features           []Feature   `json:"features"`
 	DocumentationLinks []Link      `json:"documentationLinks"`
 }

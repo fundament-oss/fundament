@@ -7,7 +7,6 @@ metadata:
   description: "A demo plugin."
   author: "Demo Author"
   license: "MIT"
-  icon: puzzle-piece
   urls:
     homepage: https://example.com
     repository: https://example.com/demo-plugin

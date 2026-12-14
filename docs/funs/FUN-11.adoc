@@ -106,7 +106,7 @@ The definition is validated by `plugin-sdk/pluginruntime/LoadDefinition()` which
 
 === Definition structure
 
-* **metadata** (top-level): Identifying information (name, displayName, version, description, author, license, icon, iconDark, urls, tags). `icon` is a built-in icon name or, once published, the digest of a logo file; `iconDark` is an optional dark-mode logo file.
+* **metadata** (top-level): Identifying information (name, displayName, version, description, author, license, urls, tags). The logo is not declared here: it is uploaded on the listing (link:/funs/fun-20[FUN-20]), and a definition that sets `icon` or `iconDark` is refused on push.
 * **spec**: Behavioral configuration of the plugin, containing the fields below.
 * **permissions**: What the plugin needs from the platform.
 ** `capabilities`: Simple string list (e.g. `internet_access`).
@@ -253,7 +253,7 @@ Project lists use a kube-api-proxy filter:
 
 The plugin SDK passes `projectId` in the `fundament:init` context on project pages, and `fundament.k8s.list({..., projectId})` adds `fundamentProjectId` to the request.
 
-Each menu entry can enable list, detail, and create views and can set its own icon; an entry without one shows a placeholder. A plugin without a logo shows a generic icon.
+Each menu entry can enable list, detail, and create views and can set its own icon; an entry without one shows a placeholder. A plugin without an uploaded logo shows a generic icon.
 
 The Plugin Runtime may serve console UI assets at `/console/` (via the `ConsoleProvider` interface), but it does NOT proxy data. Data access goes through the normal Kubernetes API with standard RBAC.
 

@@ -162,13 +162,11 @@ export default class PluginListingEditComponent implements OnInit {
         key: 'logo' as LogoVariant,
         label: 'Light mode',
         uploaded: listing.logo,
-        version: listing.versionLogo,
       },
       {
         key: 'logoDark' as LogoVariant,
         label: 'Dark mode',
         uploaded: listing.logoDark,
-        version: listing.versionLogoDark,
       },
     ];
   });

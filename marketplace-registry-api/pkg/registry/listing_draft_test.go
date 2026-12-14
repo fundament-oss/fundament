@@ -266,3 +266,23 @@ func TestUpdatePluginKeepsARevertMadeDuringReview(t *testing.T) {
 	require.NotNil(t, got.GetPendingListing())
 	assert.Equal(t, plugin.GetDescription(), got.GetPendingListing().GetDescription())
 }
+
+// An unreadable stored draft must not lock the listing: it is left out of
+// reads, and a new save replaces it.
+func TestUpdatePluginReplacesAnUnreadableDraft(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+	plugin := createPlugin(t, client, "postgres-operator")
+	_, err := env.adminPool.Exec(context.Background(),
+		`UPDATE appstore.plugins SET listing_draft = '{"features": "not a list"}'::jsonb WHERE id = $1`, plugin.GetId())
+	require.NoError(t, err)
+
+	assert.Nil(t, getPlugin(t, client, plugin.GetId()).GetPendingListing())
+
+	got := updatePlugin(t, client, registryv1.UpdatePluginRequest_builder{
+		PluginId:    plugin.GetId(),
+		Description: "Rewritten",
+		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+	}.Build())
+	assert.Equal(t, "Rewritten", got.GetPendingListing().GetDescription())
+}

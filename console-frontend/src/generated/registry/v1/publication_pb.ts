@@ -249,9 +249,8 @@ export type UpdatePluginRequest = Message<"registry.v1.UpdatePluginRequest"> & {
   authorUrl: string;
 
   /**
-   * SVG or PNG files shown instead of the version's logos. Empty clears the
-   * upload, so the version's logo shows again. The server applies the rules a
-   * pushed logo meets.
+   * The listing's logos, SVG or PNG files. Empty clears the upload, leaving
+   * the listing without one.
    *
    * @generated from field: bytes logo = 160;
    */

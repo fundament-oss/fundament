@@ -722,9 +722,8 @@ type UpdatePluginRequest_builder struct {
 	// Original author, which may differ from the publishing organization.
 	AuthorName string
 	AuthorUrl  string
-	// SVG or PNG files shown instead of the version's logos. Empty clears the
-	// upload, so the version's logo shows again. The server applies the rules a
-	// pushed logo meets.
+	// The listing's logos, SVG or PNG files. Empty clears the upload, leaving
+	// the listing without one.
 	Logo     []byte
 	LogoDark []byte
 }

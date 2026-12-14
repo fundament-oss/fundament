@@ -110,7 +110,7 @@ message ListingDraft {
   string image = 30;
   string author_name = 40;
   string author_url = 50;
-  // Data URIs; empty shows the version's logo.
+  // Data URIs; empty means no logo.
   string logo = 60;
   string logo_dark = 70;
   repeated FeatureBlock features = 80;
@@ -137,7 +137,9 @@ message PluginDefinitionMetadata {
   string description = 40;
   string author = 50;
   string license = 60;
-  string icon = 70;
+  // The listing logo is uploaded in the marketplace, not declared here.
+  reserved 70;
+  reserved icon;
   PluginURLs urls = 80;
   repeated string tags = 90;
 }

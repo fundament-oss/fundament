@@ -107,8 +107,8 @@ export type PluginSummary = Message<"catalog.v1.PluginSummary"> & {
   updated?: Timestamp | undefined;
 
   /**
-   * Logo of the newest published version: a data: URI (SVG or PNG), or empty when the
-   * plugin has none. logo_dark is the dark-theme variant, empty when absent.
+   * The listing's logo, uploaded in the marketplace: a data: URI (SVG or PNG), or
+   * empty when the plugin has none. logo_dark is the dark-theme variant, empty when absent.
    * Both are inlined in every ListPlugins entry, adding up to about 44 KB per plugin.
    *
    * @generated from field: string logo = 130;

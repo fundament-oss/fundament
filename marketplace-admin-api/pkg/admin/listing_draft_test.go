@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -207,4 +208,24 @@ func TestApprovingAnEarlierRoundAfterALaterOneKeepsTheLaterDraft(t *testing.T) {
 	approve(t, env, earlierRound)
 
 	assert.Equal(t, "Second.", readListing(t, env, pluginID).description)
+}
+
+// A round whose draft cannot be read still opens, without its changes, and
+// approving it fails with a reason the reviewer can act on.
+func TestAnUnreadableDraftCanBeOpenedButNotApproved(t *testing.T) {
+	env := newTestEnv(t)
+	seeded := seedPendingSubmission(t, env, "cert-manager")
+	freezeDraft(t, env, seeded.submissionID, []byte(`{"features": "not a list"}`))
+	client := newReviewer(t, env)
+
+	got, err := client.GetSubmission(context.Background(),
+		adminv1.GetSubmissionRequest_builder{SubmissionId: seeded.submissionID.String()}.Build())
+	require.NoError(t, err)
+	assert.Nil(t, got.GetSubmission().GetListingChanges())
+
+	_, err = client.ApproveSubmission(context.Background(),
+		adminv1.ApproveSubmissionRequest_builder{SubmissionId: seeded.submissionID.String()}.Build())
+	require.Error(t, err)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	assert.Contains(t, err.Error(), "reject it")
 }

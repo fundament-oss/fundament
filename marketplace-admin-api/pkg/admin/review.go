@@ -86,9 +86,12 @@ func (s *Server) submissionWithRoundStatus(ctx context.Context, row *adminSubmis
 		}
 		latestReviewedID = id
 	}
+	// An unreadable draft is logged and left out so the round can still be
+	// opened and rejected; approving it fails in pluginlisting.Sync.
 	draft, err := pluginlisting.ParseDraft(row.ListingDraft)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		s.logger.ErrorContext(ctx, "unreadable listing draft", "submission_id", row.ID, "error", err)
+		draft = nil
 	}
 	submission := submissionFromRow(row, roundStatus(row, latestReviewedID))
 	submission.SetListingChanges(draft.Proto())
@@ -282,7 +285,7 @@ func (s *Server) decide(ctx context.Context, submissionID uuid.UUID, d decision)
 // pluginlisting.Sync.
 func (s *Server) syncListing(ctx context.Context, tx pgx.Tx, versionID uuid.UUID) error {
 	err := pluginlisting.Sync(ctx, tx, versionID)
-	if errors.Is(err, pluginlisting.ErrInvalidDefinition) {
+	if errors.Is(err, pluginlisting.ErrInvalidDefinition) || errors.Is(err, pluginlisting.ErrUnreadableDraft) {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cannot approve: %w", err))
 	}
 	if err != nil {

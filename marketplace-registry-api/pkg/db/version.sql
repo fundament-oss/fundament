@@ -48,7 +48,7 @@ WHERE plugin_definitions.id = sqlc.arg('id')::uuid
 -- manifest bytes, never supplied by the client.
 INSERT INTO appstore.plugin_definitions (
 	plugin_id, plugin_version, manifest, hash, image, release_notes, status,
-	logo, logo_dark, menu_icons
+	menu_icons
 ) VALUES (
 	sqlc.arg('plugin_id')::uuid,
 	sqlc.arg('plugin_version')::text,
@@ -57,8 +57,6 @@ INSERT INTO appstore.plugin_definitions (
 	sqlc.arg('image')::text,
 	sqlc.arg('release_notes')::text,
 	'draft',
-	sqlc.arg('logo')::text,
-	sqlc.arg('logo_dark')::text,
 	sqlc.arg('menu_icons')::jsonb
 )
 RETURNING id, created;

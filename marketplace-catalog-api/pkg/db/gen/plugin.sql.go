@@ -85,7 +85,6 @@ func (q *Queries) PluginCategoriesListByPluginID(ctx context.Context, arg Plugin
 
 const pluginDefinitionGetByName = `-- name: PluginDefinitionGetByName :one
 SELECT appstore.plugin_definitions.manifest, appstore.plugin_definitions.hash,
-  COALESCE(NULLIF(appstore.plugins.logo, ''), appstore.plugin_definitions.logo)::text AS logo,
   appstore.plugin_definitions.menu_icons
 FROM appstore.plugin_definitions
 JOIN appstore.plugins ON appstore.plugins.id = appstore.plugin_definitions.plugin_id
@@ -104,7 +103,6 @@ type PluginDefinitionGetByNameParams struct {
 type PluginDefinitionGetByNameRow struct {
 	Manifest  []byte
 	Hash      string
-	Logo      string
 	MenuIcons []byte
 }
 
@@ -119,18 +117,12 @@ type PluginDefinitionGetByNameRow struct {
 func (q *Queries) PluginDefinitionGetByName(ctx context.Context, arg PluginDefinitionGetByNameParams) (PluginDefinitionGetByNameRow, error) {
 	row := q.db.QueryRow(ctx, pluginDefinitionGetByName, arg.OrganizationName, arg.PluginName, arg.Version)
 	var i PluginDefinitionGetByNameRow
-	err := row.Scan(
-		&i.Manifest,
-		&i.Hash,
-		&i.Logo,
-		&i.MenuIcons,
-	)
+	err := row.Scan(&i.Manifest, &i.Hash, &i.MenuIcons)
 	return i, err
 }
 
 const pluginDefinitionGetPublished = `-- name: PluginDefinitionGetPublished :one
 SELECT appstore.plugin_definitions.manifest, appstore.plugin_definitions.hash,
-  COALESCE(NULLIF(appstore.plugins.logo, ''), appstore.plugin_definitions.logo)::text AS logo,
   appstore.plugin_definitions.menu_icons
 FROM appstore.plugin_definitions
 JOIN appstore.plugins ON appstore.plugins.id = appstore.plugin_definitions.plugin_id
@@ -146,7 +138,6 @@ type PluginDefinitionGetPublishedParams struct {
 type PluginDefinitionGetPublishedRow struct {
 	Manifest  []byte
 	Hash      string
-	Logo      string
 	MenuIcons []byte
 }
 
@@ -161,12 +152,7 @@ type PluginDefinitionGetPublishedRow struct {
 func (q *Queries) PluginDefinitionGetPublished(ctx context.Context, arg PluginDefinitionGetPublishedParams) (PluginDefinitionGetPublishedRow, error) {
 	row := q.db.QueryRow(ctx, pluginDefinitionGetPublished, arg.PluginID, arg.Version)
 	var i PluginDefinitionGetPublishedRow
-	err := row.Scan(
-		&i.Manifest,
-		&i.Hash,
-		&i.Logo,
-		&i.MenuIcons,
-	)
+	err := row.Scan(&i.Manifest, &i.Hash, &i.MenuIcons)
 	return i, err
 }
 
@@ -280,24 +266,8 @@ SELECT
     FROM appstore.plugin_definitions
     WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
   ) AS published,
-  COALESCE(NULLIF(appstore.plugins.logo, ''), (
-    SELECT appstore.plugin_definitions.logo
-    FROM appstore.plugin_definitions
-    WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
-      AND appstore.plugin_definitions.deleted IS NULL
-      AND appstore.plugin_definitions.published IS NOT NULL
-    ORDER BY appstore.plugin_definitions.published DESC, appstore.plugin_definitions.id DESC
-    LIMIT 1
-  ), '')::text AS logo,
-  COALESCE(NULLIF(appstore.plugins.logo_dark, ''), (
-    SELECT appstore.plugin_definitions.logo_dark
-    FROM appstore.plugin_definitions
-    WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
-      AND appstore.plugin_definitions.deleted IS NULL
-      AND appstore.plugin_definitions.published IS NOT NULL
-    ORDER BY appstore.plugin_definitions.published DESC, appstore.plugin_definitions.id DESC
-    LIMIT 1
-  ), '')::text AS logo_dark,
+  appstore.plugins.logo,
+  appstore.plugins.logo_dark,
   appstore.plugins.updated
 FROM appstore.plugins
 WHERE appstore.plugins.id = $1::uuid
@@ -471,24 +441,8 @@ SELECT
     FROM appstore.plugin_definitions
     WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
   ) AS published,
-  COALESCE(NULLIF(appstore.plugins.logo, ''), (
-    SELECT appstore.plugin_definitions.logo
-    FROM appstore.plugin_definitions
-    WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
-      AND appstore.plugin_definitions.deleted IS NULL
-      AND appstore.plugin_definitions.published IS NOT NULL
-    ORDER BY appstore.plugin_definitions.published DESC, appstore.plugin_definitions.id DESC
-    LIMIT 1
-  ), '')::text AS logo,
-  COALESCE(NULLIF(appstore.plugins.logo_dark, ''), (
-    SELECT appstore.plugin_definitions.logo_dark
-    FROM appstore.plugin_definitions
-    WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
-      AND appstore.plugin_definitions.deleted IS NULL
-      AND appstore.plugin_definitions.published IS NOT NULL
-    ORDER BY appstore.plugin_definitions.published DESC, appstore.plugin_definitions.id DESC
-    LIMIT 1
-  ), '')::text AS logo_dark,
+  appstore.plugins.logo,
+  appstore.plugins.logo_dark,
   appstore.plugins.updated
 FROM appstore.plugins
 WHERE
@@ -566,8 +520,7 @@ type PluginListRow struct {
 // small and unpaginated, and FTS would cost a tsvector column plus a trigger.
 // 'query' is a LIKE pattern fragment, not raw user input: callers must run it
 // through escapeLikePattern first so % and _ stay literal.
-// Every logo here prefers the one uploaded on the listing (plugins.logo) over
-// the version's.
+// The logos are the listing's, uploaded in the marketplace.
 func (q *Queries) PluginList(ctx context.Context, arg PluginListParams) ([]PluginListRow, error) {
 	rows, err := q.db.Query(ctx, pluginList, arg.Query, arg.CategoryID, arg.Sort)
 	if err != nil {

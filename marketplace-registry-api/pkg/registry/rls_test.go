@@ -75,7 +75,7 @@ func TestRLSRefusesWritingAnotherOrganizationsPlugin(t *testing.T) {
 	// The UPDATE matches no visible row rather than erroring, which is the point:
 	// the row is unreachable, so the write silently affects nothing.
 	tag, err := conn.Exec(context.Background(),
-		`UPDATE appstore.plugins SET display_name = 'hijacked' WHERE id = $1`, theirPluginID)
+		`UPDATE appstore.plugins SET visibility = 'restricted' WHERE id = $1`, theirPluginID)
 	require.NoError(t, err)
 	assert.Zero(t, tag.RowsAffected(), "a write must not reach another organization's listing")
 }
@@ -96,20 +96,24 @@ func TestRLSRefusesInsertingIntoAnotherOrganization(t *testing.T) {
 	assert.True(t, isRLSDenied(err), "expected SQLSTATE 42501, got %v", err)
 }
 
-// Separate USING and WITH CHECK expressions are what make this fail; with only
-// USING, an owner could move their plugin to another organization.
-func TestRLSRefusesTransferringAPluginToAnotherOrganization(t *testing.T) {
+// Live listing fields change only on approval, so the registry's column grants
+// keep them, and the owning organization, out of its reach.
+func TestRegistryRoleCannotWriteLiveListingColumns(t *testing.T) {
 	env := newTestEnv(t)
 	otherOrgID := seedOrganization(t, env, "acme")
 	myPluginID := seedPluginAs(t, env, seededOrganizationID, "postgres-operator")
 
 	conn := registryConn(t, env, seededOrganizationID)
 
-	_, err := conn.Exec(context.Background(),
-		`UPDATE appstore.plugins SET organization_id = $1 WHERE id = $2`, otherOrgID, myPluginID)
-
-	require.Error(t, err)
-	assert.True(t, isRLSDenied(err), "expected SQLSTATE 42501, got %v", err)
+	for _, stmt := range []string{
+		`UPDATE appstore.plugins SET organization_id = $2 WHERE id = $1`,
+		`UPDATE appstore.plugins SET display_name = 'Unreviewed' WHERE id = $1 AND $2::uuid IS NOT NULL`,
+		`UPDATE appstore.plugins SET logo = 'data:image/png;base64,AA==' WHERE id = $1 AND $2::uuid IS NOT NULL`,
+	} {
+		_, err := conn.Exec(context.Background(), stmt, myPluginID, otherOrgID)
+		require.Error(t, err, stmt)
+		assert.True(t, isRLSDenied(err), "expected insufficient_privilege, got: %v", err)
+	}
 }
 
 // plugin_definitions reaches the owning organization through its plugin, so a

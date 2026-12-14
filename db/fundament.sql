@@ -1484,9 +1484,9 @@ COMMENT ON COLUMN appstore.plugins.name IS E'Stable identifier, matching the plu
 -- ddl-end --
 COMMENT ON COLUMN appstore.plugins.display_name IS E'Human-readable name shown in the Console, matching the plugin''s definition.yaml metadata.displayName (e.g. "Cert Manager").';
 -- ddl-end --
-COMMENT ON COLUMN appstore.plugins.logo IS E'Logo as a data: URI, uploaded through UpdatePlugin. Empty means the newest version''s logo is shown.';
+COMMENT ON COLUMN appstore.plugins.logo IS E'Logo as a data: URI, uploaded through UpdatePlugin. Empty means none.';
 -- ddl-end --
-COMMENT ON COLUMN appstore.plugins.logo_dark IS E'Dark-mode logo as a data: URI, uploaded through UpdatePlugin. Empty means the newest version''s dark logo is shown.';
+COMMENT ON COLUMN appstore.plugins.logo_dark IS E'Dark-mode logo as a data: URI, uploaded through UpdatePlugin. Empty means none.';
 -- ddl-end --
 COMMENT ON COLUMN appstore.plugins.listing_draft IS E'Listing edits from UpdatePlugin awaiting review, as a pluginlisting.Draft. Copied onto a submission when a version is submitted and applied when that version is approved; NULL when the listing has no pending edits.';
 -- ddl-end --
@@ -1537,8 +1537,6 @@ CREATE TABLE appstore.plugin_definitions (
 	manifest bytea NOT NULL,
 	hash text NOT NULL,
 	image text NOT NULL DEFAULT '',
-	logo text NOT NULL DEFAULT '',
-	logo_dark text NOT NULL DEFAULT '',
 	menu_icons jsonb NOT NULL DEFAULT '{}',
 	status text NOT NULL DEFAULT 'draft',
 	published timestamptz,
@@ -1551,10 +1549,6 @@ CREATE TABLE appstore.plugin_definitions (
 );
 -- ddl-end --
 COMMENT ON COLUMN appstore.plugin_definitions.image IS E'Denormalized from the manifest at write time so lists never parse YAML; the pinned manifest stays the source of truth.';
--- ddl-end --
-COMMENT ON COLUMN appstore.plugin_definitions.logo IS E'Logo as a data: URI, written at publish.';
--- ddl-end --
-COMMENT ON COLUMN appstore.plugin_definitions.logo_dark IS E'Dark-mode logo as a data: URI, written at publish.';
 -- ddl-end --
 COMMENT ON COLUMN appstore.plugin_definitions.menu_icons IS E'Map of sha256: digest to data: URI for menu icons, written at publish.';
 -- ddl-end --
@@ -5863,8 +5857,40 @@ GRANT INSERT
 -- ddl-end --
 
 
--- object: grant_raw_04e3e3c135 | type: PERMISSION --
-GRANT SELECT,INSERT,UPDATE
+-- object: grant_ra_04e3e3c135 | type: PERMISSION --
+GRANT SELECT,INSERT
+   ON TABLE appstore.plugins
+   TO fun_marketplace_registry_api;
+
+-- ddl-end --
+
+
+-- object: grant_w_dfe3a4d178 | type: PERMISSION --
+GRANT UPDATE(visibility)
+   ON TABLE appstore.plugins
+   TO fun_marketplace_registry_api;
+
+-- ddl-end --
+
+
+-- object: grant_w_2c218bb068 | type: PERMISSION --
+GRANT UPDATE(listing_draft)
+   ON TABLE appstore.plugins
+   TO fun_marketplace_registry_api;
+
+-- ddl-end --
+
+
+-- object: grant_w_2dc281ae45 | type: PERMISSION --
+GRANT UPDATE(updated)
+   ON TABLE appstore.plugins
+   TO fun_marketplace_registry_api;
+
+-- ddl-end --
+
+
+-- object: grant_w_ecfd94ab95 | type: PERMISSION --
+GRANT UPDATE(deleted)
    ON TABLE appstore.plugins
    TO fun_marketplace_registry_api;
 

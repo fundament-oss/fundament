@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -98,8 +97,7 @@ func (s *Server) draftFromRequest(ctx context.Context, q *db.Queries, req *regis
 // checkWebURL refuses a URL the marketplace would render as a link unless it
 // is absolute http(s): javascript: and data: URLs run in the visitor's page.
 func checkWebURL(field, value string) error {
-	parsed, err := url.Parse(value)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if !pluginlisting.IsWebURL(value) {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be an http or https URL", field))
 	}
 	return nil
@@ -206,19 +204,9 @@ func liveDraft(live *registryv1.Plugin) (*pluginlisting.Draft, error) {
 		Image:              live.GetImage(),
 		AuthorName:         live.GetAuthorName(),
 		AuthorURL:          live.GetAuthorUrl(),
-		Logo:               live.GetListingLogo(),
-		LogoDark:           live.GetListingLogoDark(),
+		Logo:               live.GetLogo(),
+		LogoDark:           live.GetLogoDark(),
 		Features:           features,
 		DocumentationLinks: links,
 	}, nil
-}
-
-// pendingListing is the stored draft as Plugin.pending_listing; nil when the
-// listing has none.
-func pendingListing(raw []byte) (*marketplacev1.ListingDraft, error) {
-	draft, err := pluginlisting.ParseDraft(raw)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	return draft.Proto(), nil
 }

@@ -9,12 +9,13 @@ WHERE id = sqlc.arg('id')::uuid
 
 -- name: PluginLock :one
 -- Serializes concurrent approvals of one plugin, so each sees the other's
--- published version before deciding which is newest.
+-- published version before deciding which is newest. NO KEY: inserts that
+-- reference the plugin (a version push, a tag) need not wait for it.
 SELECT id
 FROM appstore.plugins
 WHERE id = sqlc.arg('id')::uuid
   AND deleted IS NULL
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- name: VersionsPublishedExcept :many
 SELECT plugin_version

@@ -27,19 +27,6 @@ SELECT
 	    AND plugin_definitions.deleted IS NULL
 	  ORDER BY plugin_definitions.published DESC
 	  LIMIT 1) AS latest_published_version_id,
-	-- An uploaded listing logo wins over the newest version's.
-	COALESCE(NULLIF(logo, ''), (SELECT plugin_definitions.logo
-	   FROM appstore.plugin_definitions
-	  WHERE plugin_definitions.plugin_id = plugins.id
-	    AND plugin_definitions.deleted IS NULL
-	  ORDER BY plugin_definitions.created DESC
-	  LIMIT 1), '')::text AS effective_logo,
-	COALESCE(NULLIF(logo_dark, ''), (SELECT plugin_definitions.logo_dark
-	   FROM appstore.plugin_definitions
-	  WHERE plugin_definitions.plugin_id = plugins.id
-	    AND plugin_definitions.deleted IS NULL
-	  ORDER BY plugin_definitions.created DESC
-	  LIMIT 1), '')::text AS effective_logo_dark,
 	logo,
 	logo_dark,
 	listing_draft
@@ -70,19 +57,6 @@ SELECT
 	    AND plugin_definitions.deleted IS NULL
 	  ORDER BY plugin_definitions.published DESC
 	  LIMIT 1) AS latest_published_version_id,
-	-- An uploaded listing logo wins over the newest version's.
-	COALESCE(NULLIF(logo, ''), (SELECT plugin_definitions.logo
-	   FROM appstore.plugin_definitions
-	  WHERE plugin_definitions.plugin_id = plugins.id
-	    AND plugin_definitions.deleted IS NULL
-	  ORDER BY plugin_definitions.created DESC
-	  LIMIT 1), '')::text AS effective_logo,
-	COALESCE(NULLIF(logo_dark, ''), (SELECT plugin_definitions.logo_dark
-	   FROM appstore.plugin_definitions
-	  WHERE plugin_definitions.plugin_id = plugins.id
-	    AND plugin_definitions.deleted IS NULL
-	  ORDER BY plugin_definitions.created DESC
-	  LIMIT 1), '')::text AS effective_logo_dark,
 	logo,
 	logo_dark,
 	listing_draft

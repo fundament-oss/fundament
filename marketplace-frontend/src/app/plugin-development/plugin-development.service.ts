@@ -97,13 +97,9 @@ export interface PluginListing {
   allowedOrganizationIds: string[];
   authorName: string;
   authorUrl: string;
-  // The listing's own logos as data URIs, shown instead of the version's;
-  // empty when it has none.
+  // The listing's logos as data URIs; empty when none is uploaded.
   logo: string;
   logoDark: string;
-  // The newest version's logos, known only while no upload hides them.
-  versionLogo: string;
-  versionLogoDark: string;
 }
 
 // The bytes of a base64 data: URI, which is how logos are read and uploaded.
@@ -264,11 +260,7 @@ export default class PluginDevelopmentService {
   }
 
   private static toListing(plugin: RegistryPlugin): PluginListing {
-    const edits = plugin.pendingListing ?? {
-      ...plugin,
-      logo: plugin.listingLogo,
-      logoDark: plugin.listingLogoDark,
-    };
+    const edits = plugin.pendingListing ?? plugin;
     return {
       id: plugin.id,
       pendingReview: plugin.pendingListing !== undefined,
@@ -295,8 +287,6 @@ export default class PluginDevelopmentService {
       authorUrl: edits.authorUrl,
       logo: edits.logo,
       logoDark: edits.logoDark,
-      versionLogo: plugin.listingLogo ? '' : plugin.logo,
-      versionLogoDark: plugin.listingLogoDark ? '' : plugin.logoDark,
     };
   }
 

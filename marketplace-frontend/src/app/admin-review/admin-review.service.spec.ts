@@ -210,13 +210,15 @@ describe('AdminReviewService.getSubmission', () => {
                 submission: {
                   ...round('s1', 'v1', '2026-11-04'),
                   organizationId: 'o1',
+                  logo: 'data:image/svg+xml;base64,bGl2ZQ==',
+                  logoDark: 'data:image/svg+xml;base64,bGl2ZQ==',
                   listingChanges: {
                     description: '## Rewritten',
                     categoryIds: ['c1'],
                     authorName: 'Jetstack',
                     authorUrl: '',
                     image: '',
-                    logo: '',
+                    logo: 'data:image/svg+xml;base64,bmV3',
                     logoDark: '',
                     features: [{ id: '', title: 'Issuers', body: 'Many.' }],
                     documentationLinks: [],
@@ -253,6 +255,8 @@ describe('AdminReviewService.getSubmission', () => {
 
     expect(submission?.description).toBe('## Rewritten');
     expect(submission?.categories).toEqual(['Security']);
+    expect(submission?.logo).toBe('data:image/svg+xml;base64,bmV3');
+    expect(submission?.logoDark).toBe('');
     expect(submission?.listingChanges).toEqual(
       expect.objectContaining({
         descriptionChanged: true,

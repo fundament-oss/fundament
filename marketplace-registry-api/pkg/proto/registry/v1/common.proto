@@ -61,14 +61,12 @@ message Plugin {
   // Trust and support badges. Fundament assigns them, so CreatePlugin and
   // UpdatePlugin do not accept them; the developer only reads them back.
   repeated marketplace.v1.PluginLabel labels = 220;
-  // Logo shown for the plugin, as a data URI: the uploaded listing logo, else
-  // the newest pushed version's. Empty when neither exists.
+  // The listing's logos, uploaded through UpdatePlugin, as data URIs. Empty
+  // when none is uploaded.
   string logo = 230;
   string logo_dark = 240;
-  // The listing's own logos, as data URIs; empty when it has none and logo
-  // falls back to the version's.
-  string listing_logo = 250;
-  string listing_logo_dark = 260;
+  reserved 250, 260;
+  reserved listing_logo, listing_logo_dark;
   // Edits from UpdatePlugin that wait for review: submitting a version sends
   // them along, and approving it makes them live. Absent when there are none.
   marketplace.v1.ListingDraft pending_listing = 270;

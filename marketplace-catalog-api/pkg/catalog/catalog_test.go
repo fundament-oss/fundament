@@ -122,62 +122,31 @@ func TestListPluginsSortsByNameAscending(t *testing.T) {
 	assert.IsIncreasing(t, names)
 }
 
-func seedLogo(t *testing.T, env *testEnv, definitionID uuid.UUID, logo, logoDark string) {
-	t.Helper()
-	_, err := env.adminPool.Exec(context.Background(),
-		`UPDATE appstore.plugin_definitions SET logo = $2, logo_dark = $3 WHERE id = $1`, definitionID, logo, logoDark)
-	require.NoError(t, err)
-}
-
-// seedLogoVersions publishes v1 (logo A) and v2 (logo B), then adds a draft v3 (logo C).
-func seedLogoVersions(t *testing.T, env *testEnv, name string) uuid.UUID {
+// seedListingLogo publishes a plugin and uploads logos on its listing.
+func seedListingLogo(t *testing.T, env *testEnv, name string) uuid.UUID {
 	t.Helper()
 	pluginID := seedPlugin(t, env, seedOptions{Name: name, Visibility: "public", Published: true})
 	_, err := env.adminPool.Exec(context.Background(),
-		`UPDATE appstore.plugin_definitions SET logo = 'logo-a', logo_dark = 'dark-a' WHERE plugin_id = $1`, pluginID)
+		`UPDATE appstore.plugins SET logo = 'logo-listing', logo_dark = 'dark-listing' WHERE id = $1`, pluginID)
 	require.NoError(t, err)
-	seedLogo(t, env, seedVersion(t, env, pluginID, "2.0.0", true), "logo-b", "dark-b")
-	seedLogo(t, env, seedVersion(t, env, pluginID, "3.0.0", false), "logo-c", "dark-c")
 	return pluginID
 }
 
-func TestListPlugins_LogoFromLatestPublished(t *testing.T) {
+func TestListPlugins_LogoIsTheListings(t *testing.T) {
 	env := newTestEnv(t)
-	pluginID := seedLogoVersions(t, env, "logo-latest")
-	srv := newServer(t, env)
-
-	list, err := srv.ListPlugins(context.Background(), catalogv1.ListPluginsRequest_builder{Query: "logo-latest"}.Build())
-	require.NoError(t, err)
-	require.Len(t, list.GetPlugins(), 1)
-	assert.Equal(t, "logo-b", list.GetPlugins()[0].GetLogo())
-	assert.Equal(t, "dark-b", list.GetPlugins()[0].GetLogoDark())
-
-	got, err := srv.GetPlugin(context.Background(), catalogv1.GetPluginRequest_builder{PluginId: pluginID.String()}.Build())
-	require.NoError(t, err)
-	assert.Equal(t, "logo-b", got.GetPlugin().GetLogo())
-	assert.Equal(t, "dark-b", got.GetPlugin().GetLogoDark())
-}
-
-// A logo uploaded on the listing wins over the published version's; an
-// upload of only one variant leaves the other with the version.
-func TestListPlugins_ListingLogoWinsOverTheVersions(t *testing.T) {
-	env := newTestEnv(t)
-	pluginID := seedLogoVersions(t, env, "logo-listing")
-	_, err := env.adminPool.Exec(context.Background(),
-		`UPDATE appstore.plugins SET logo = 'logo-uploaded' WHERE id = $1`, pluginID)
-	require.NoError(t, err)
+	pluginID := seedListingLogo(t, env, "logo-listing")
 	srv := newServer(t, env)
 
 	list, err := srv.ListPlugins(context.Background(), catalogv1.ListPluginsRequest_builder{Query: "logo-listing"}.Build())
 	require.NoError(t, err)
 	require.Len(t, list.GetPlugins(), 1)
-	assert.Equal(t, "logo-uploaded", list.GetPlugins()[0].GetLogo())
-	assert.Equal(t, "dark-b", list.GetPlugins()[0].GetLogoDark())
+	assert.Equal(t, "logo-listing", list.GetPlugins()[0].GetLogo())
+	assert.Equal(t, "dark-listing", list.GetPlugins()[0].GetLogoDark())
 
 	got, err := srv.GetPlugin(context.Background(), catalogv1.GetPluginRequest_builder{PluginId: pluginID.String()}.Build())
 	require.NoError(t, err)
-	assert.Equal(t, "logo-uploaded", got.GetPlugin().GetLogo())
-	assert.Equal(t, "dark-b", got.GetPlugin().GetLogoDark())
+	assert.Equal(t, "logo-listing", got.GetPlugin().GetLogo())
+	assert.Equal(t, "dark-listing", got.GetPlugin().GetLogoDark())
 }
 
 func TestListPlugins_NoCustomLogo(t *testing.T) {

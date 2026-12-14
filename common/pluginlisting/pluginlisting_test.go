@@ -101,11 +101,11 @@ func TestFromDefinitionNormalizesTags(t *testing.T) {
 }
 
 func TestValidateRepositoryURL(t *testing.T) {
-	for _, value := range []string{"https://github.com/example/repo", "http://example.com"} {
+	for _, value := range []string{"https://github.com/example/repo", "http://example.com", "https://x/a%20b?q=1#top"} {
 		f := Fields{RepositoryURL: value}
 		require.NoError(t, f.Validate(), value)
 	}
-	for _, value := range []string{"javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://", "https://x/a b"} {
+	for _, value := range []string{"javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://", "https://x/a b", "https://example.com/a|b", "https://x/{y}", "https://x/a^b", "https://x/%zz", "https://x/%4"} {
 		f := Fields{RepositoryURL: value}
 		require.ErrorContains(t, f.Validate(), "urls.repository", value)
 	}

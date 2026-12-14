@@ -822,7 +822,7 @@ type ListingDraft_builder struct {
 	Image       string
 	AuthorName  string
 	AuthorUrl   string
-	// Data URIs; empty shows the version's logo.
+	// Data URIs; empty means no logo.
 	Logo               string
 	LogoDark           string
 	Features           []*FeatureBlock
@@ -1059,7 +1059,6 @@ type PluginDefinitionMetadata struct {
 	xxx_hidden_Description string                 `protobuf:"bytes,40,opt,name=description"`
 	xxx_hidden_Author      string                 `protobuf:"bytes,50,opt,name=author"`
 	xxx_hidden_License     string                 `protobuf:"bytes,60,opt,name=license"`
-	xxx_hidden_Icon        string                 `protobuf:"bytes,70,opt,name=icon"`
 	xxx_hidden_Urls        *PluginURLs            `protobuf:"bytes,80,opt,name=urls"`
 	xxx_hidden_Tags        []string               `protobuf:"bytes,90,rep,name=tags"`
 	unknownFields          protoimpl.UnknownFields
@@ -1133,13 +1132,6 @@ func (x *PluginDefinitionMetadata) GetLicense() string {
 	return ""
 }
 
-func (x *PluginDefinitionMetadata) GetIcon() string {
-	if x != nil {
-		return x.xxx_hidden_Icon
-	}
-	return ""
-}
-
 func (x *PluginDefinitionMetadata) GetUrls() *PluginURLs {
 	if x != nil {
 		return x.xxx_hidden_Urls
@@ -1178,10 +1170,6 @@ func (x *PluginDefinitionMetadata) SetLicense(v string) {
 	x.xxx_hidden_License = v
 }
 
-func (x *PluginDefinitionMetadata) SetIcon(v string) {
-	x.xxx_hidden_Icon = v
-}
-
 func (x *PluginDefinitionMetadata) SetUrls(v *PluginURLs) {
 	x.xxx_hidden_Urls = v
 }
@@ -1210,7 +1198,6 @@ type PluginDefinitionMetadata_builder struct {
 	Description string
 	Author      string
 	License     string
-	Icon        string
 	Urls        *PluginURLs
 	Tags        []string
 }
@@ -1225,7 +1212,6 @@ func (b0 PluginDefinitionMetadata_builder) Build() *PluginDefinitionMetadata {
 	x.xxx_hidden_Description = b.Description
 	x.xxx_hidden_Author = b.Author
 	x.xxx_hidden_License = b.License
-	x.xxx_hidden_Icon = b.Icon
 	x.xxx_hidden_Urls = b.Urls
 	x.xxx_hidden_Tags = b.Tags
 	return m0
@@ -2237,7 +2223,7 @@ const file_marketplace_v1_common_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2&.marketplace.v1.PluginComponentMappingR\x05value:\x028\x01\x1aX\n" +
 	"\fUiHintsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
-	"\x05value\x18\x02 \x01(\v2\x1c.marketplace.v1.PluginUIHintR\x05value:\x028\x01\"\x97\x02\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.marketplace.v1.PluginUIHintR\x05value:\x028\x01\"\x8f\x02\n" +
 	"\x18PluginDefinitionMetadata\x12\x12\n" +
 	"\x04name\x18\n" +
 	" \x01(\tR\x04name\x12!\n" +
@@ -2245,10 +2231,9 @@ const file_marketplace_v1_common_proto_rawDesc = "" +
 	"\aversion\x18\x1e \x01(\tR\aversion\x12 \n" +
 	"\vdescription\x18( \x01(\tR\vdescription\x12\x16\n" +
 	"\x06author\x182 \x01(\tR\x06author\x12\x18\n" +
-	"\alicense\x18< \x01(\tR\alicense\x12\x12\n" +
-	"\x04icon\x18F \x01(\tR\x04icon\x12.\n" +
+	"\alicense\x18< \x01(\tR\alicense\x12.\n" +
 	"\x04urls\x18P \x01(\v2\x1a.marketplace.v1.PluginURLsR\x04urls\x12\x12\n" +
-	"\x04tags\x18Z \x03(\tR\x04tags\"n\n" +
+	"\x04tags\x18Z \x03(\tR\x04tagsJ\x04\bF\x10GR\x04icon\"n\n" +
 	"\n" +
 	"PluginURLs\x12\x1a\n" +
 	"\bhomepage\x18\n" +

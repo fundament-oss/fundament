@@ -119,8 +119,6 @@ func (s *Server) CreatePluginVersion(
 		Hash:          manifest.hash,
 		Image:         manifest.image,
 		ReleaseNotes:  req.GetReleaseNotes(),
-		Logo:          manifest.icons.Logo,
-		LogoDark:      manifest.icons.LogoDark,
 		MenuIcons:     menuIcons,
 	}
 

@@ -14,9 +14,9 @@ import (
 
 // definitionFromManifest parses a stored manifest for the console. The decode
 // tolerates unknown fields, as configSchemaFromManifest does: a manifest from a
-// newer plugin-sdk must not lose its menu. Icon digests resolve to the stored
-// logo and menu icons.
-func definitionFromManifest(manifest []byte, logo string, menuIcons []byte) (*marketplacev1.PluginDefinition, error) {
+// newer plugin-sdk must not lose its menu. Menu icon digests resolve to the
+// stored menu icons.
+func definitionFromManifest(manifest, menuIcons []byte) (*marketplacev1.PluginDefinition, error) {
 	var def pluginruntime.PluginDefinition
 	if err := yaml.Unmarshal(manifest, &def); err != nil {
 		return nil, fmt.Errorf("parsing plugin definition: %w", err)
@@ -24,7 +24,7 @@ func definitionFromManifest(manifest []byte, logo string, menuIcons []byte) (*ma
 	if def.Metadata.Name == "" {
 		return nil, errors.New("plugin definition is missing metadata.name")
 	}
-	return pluginDefinitionToProto(&def, logo, decodeMenuIcons(menuIcons)), nil
+	return pluginDefinitionToProto(&def, decodeMenuIcons(menuIcons)), nil
 }
 
 // decodeMenuIcons parses the stored digest-to-data-URI map; an unreadable value
@@ -50,14 +50,13 @@ func resolveIcon(value string, uris map[string]string) string {
 	}
 }
 
-func pluginDefinitionToProto(def *pluginruntime.PluginDefinition, logo string, menuIcons map[string]string) *marketplacev1.PluginDefinition {
+func pluginDefinitionToProto(def *pluginruntime.PluginDefinition, menuIcons map[string]string) *marketplacev1.PluginDefinition {
 	rbac := make([]*marketplacev1.PluginPolicyRule, 0, len(def.Spec.Permissions.RBAC))
 	for _, r := range def.Spec.Permissions.RBAC {
 		rbac = append(rbac, marketplacev1.PluginPolicyRule_builder{
 			ApiGroups: r.APIGroups, Resources: r.Resources, Verbs: r.Verbs,
 		}.Build())
 	}
-	icon := resolveIcon(def.Metadata.Icon, map[string]string{def.Metadata.Icon: logo})
 	mapMenu := func(entries []pluginruntime.MenuEntry) []*marketplacev1.PluginMenuEntry {
 		out := make([]*marketplacev1.PluginMenuEntry, 0, len(entries))
 		for _, e := range entries {
@@ -107,7 +106,7 @@ func pluginDefinitionToProto(def *pluginruntime.PluginDefinition, logo string, m
 		Metadata: marketplacev1.PluginDefinitionMetadata_builder{
 			Name: def.Metadata.Name, DisplayName: def.Metadata.DisplayName, Version: def.Metadata.Version,
 			Description: def.Metadata.Description, Author: def.Metadata.Author, License: def.Metadata.License,
-			Icon: icon, Tags: def.Metadata.Tags,
+			Tags: def.Metadata.Tags,
 			Urls: marketplacev1.PluginURLs_builder{
 				Homepage: def.Metadata.URLs.Homepage, Repository: def.Metadata.URLs.Repository, Documentation: def.Metadata.URLs.Documentation,
 			}.Build(),

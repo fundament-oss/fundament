@@ -29,20 +29,13 @@ func pngIcon(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func iconManifest(icon, iconDark, menuIcon string) string {
+func iconManifest(menuIcon string) string {
 	manifest := `apiVersion: fundament.io/v1
 kind: PluginDefinition
 metadata:
   name: postgres-operator
   version: 1.2.3
-`
-	if icon != "" {
-		manifest += "  icon: " + icon + "\n"
-	}
-	if iconDark != "" {
-		manifest += "  iconDark: " + iconDark + "\n"
-	}
-	manifest += `spec:
+spec:
   image: ghcr.io/example/postgres-operator@sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
 `
 	if menuIcon != "" {
@@ -91,24 +84,51 @@ func storedMenuIcons(t *testing.T, env *testEnv, pluginID string) string {
 	return menuIcons
 }
 
-func TestCreatePluginVersion_StoresIcons(t *testing.T) {
+func TestCreatePluginVersion_StoresMenuIcons(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	logo, dark, menu := pngIcon(t), svgIcon("circle"), svgIcon("rect")
-	manifest := iconManifest(pluginruntime.IconDigest(logo), pluginruntime.IconDigest(dark), pluginruntime.IconDigest(menu))
-	require.NoError(t, pushIcons(context.Background(), client, plugin.GetId(), manifest, filesOf(logo, dark, menu), false))
+	menu := svgIcon("rect")
+	require.NoError(t, pushIcons(context.Background(), client, plugin.GetId(), iconManifest(pluginruntime.IconDigest(menu)), filesOf(menu), false))
 
-	got := getPlugin(t, client, plugin.GetId())
-	assert.Contains(t, got.GetLogo(), "data:image/png;base64,")
-	assert.Contains(t, got.GetLogoDark(), "data:image/svg+xml;base64,")
 	assert.Contains(t, storedMenuIcons(t, env, plugin.GetId()), pluginruntime.IconDigest(menu))
+	assert.Empty(t, getPlugin(t, client, plugin.GetId()).GetLogo(), "a push never sets the listing logo")
+}
+
+// The listing logo is uploaded through UpdatePlugin, never pushed.
+func TestCreatePluginVersion_RefusesMetadataIcons(t *testing.T) {
+	logo := svgIcon("circle")
+	withIcon := func(line string) string {
+		return strings.Replace(iconManifest(""), "  version: 1.2.3\n", "  version: 1.2.3\n"+line+"\n", 1)
+	}
+
+	tests := []struct {
+		name     string
+		manifest string
+		files    map[string][]byte
+	}{
+		{"icon file", withIcon("  icon: " + pluginruntime.IconDigest(logo)), filesOf(logo)},
+		{"icon name", withIcon("  icon: globe"), nil},
+		{"iconDark", withIcon("  iconDark: " + pluginruntime.IconDigest(logo)), filesOf(logo)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newTestEnv(t)
+			_, client := newOrgClient(t, env)
+			plugin := createPlugin(t, client, "postgres-operator")
+
+			err := pushIcons(context.Background(), client, plugin.GetId(), tt.manifest, tt.files, false)
+			require.Error(t, err)
+			assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+			assert.Contains(t, err.Error(), "metadata.icon")
+		})
+	}
 }
 
 func TestCreatePluginVersion_RejectsBadIcons(t *testing.T) {
-	logo := svgIcon("circle")
-	digest := pluginruntime.IconDigest(logo)
+	menu := svgIcon("circle")
+	digest := pluginruntime.IconDigest(menu)
 	unsafe := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
 
 	tests := []struct {
@@ -116,9 +136,9 @@ func TestCreatePluginVersion_RejectsBadIcons(t *testing.T) {
 		manifest string
 		files    map[string][]byte
 	}{
-		{"digest mismatch", iconManifest(digest, "", ""), map[string][]byte{digest: svgIcon("rect")}},
-		{"missing file", iconManifest(digest, "", ""), nil},
-		{"unsafe svg", iconManifest(pluginruntime.IconDigest(unsafe), "", ""), filesOf(unsafe)},
+		{"digest mismatch", iconManifest(digest), map[string][]byte{digest: svgIcon("rect")}},
+		{"missing file", iconManifest(digest), nil},
+		{"unsafe svg", iconManifest(pluginruntime.IconDigest(unsafe)), filesOf(unsafe)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,11 +163,8 @@ func TestCreatePluginVersion_NoIcons(t *testing.T) {
 	_, client := newOrgClient(t, env)
 	plugin := createPlugin(t, client, "postgres-operator")
 
-	require.NoError(t, pushIcons(context.Background(), client, plugin.GetId(), iconManifest("", "", ""), nil, false))
+	require.NoError(t, pushIcons(context.Background(), client, plugin.GetId(), iconManifest(""), nil, false))
 
-	got := getPlugin(t, client, plugin.GetId())
-	assert.Empty(t, got.GetLogo())
-	assert.Empty(t, got.GetLogoDark())
 	assert.JSONEq(t, `{}`, storedMenuIcons(t, env, plugin.GetId()))
 }
 
@@ -158,15 +175,12 @@ func TestCreatePluginVersion_ReplaceSwapsIcons(t *testing.T) {
 
 	first, second := svgIcon("circle"), svgIcon("rect")
 	ctx := context.Background()
-	require.NoError(t, pushIcons(ctx, client, plugin.GetId(), iconManifest(pluginruntime.IconDigest(first), "", ""), filesOf(first), false))
-	before := getPlugin(t, client, plugin.GetId()).GetLogo()
-	require.NotEmpty(t, before)
+	require.NoError(t, pushIcons(ctx, client, plugin.GetId(), iconManifest(pluginruntime.IconDigest(first)), filesOf(first), false))
+	require.NoError(t, pushIcons(ctx, client, plugin.GetId(), iconManifest(pluginruntime.IconDigest(second)), filesOf(second), true))
 
-	require.NoError(t, pushIcons(ctx, client, plugin.GetId(), iconManifest(pluginruntime.IconDigest(second), "", ""), filesOf(second), true))
-
-	after := getPlugin(t, client, plugin.GetId()).GetLogo()
-	assert.NotEmpty(t, after)
-	assert.NotEqual(t, before, after)
+	stored := storedMenuIcons(t, env, plugin.GetId())
+	assert.Contains(t, stored, pluginruntime.IconDigest(second))
+	assert.NotContains(t, stored, pluginruntime.IconDigest(first))
 }
 
 // A JSON client's base64 makes the largest valid request about 2.1 MB, so that
@@ -212,51 +226,38 @@ func updateLogos(ctx context.Context, client registryClient, pluginID string, lo
 	return resp.GetPlugin(), nil
 }
 
-// approveIconVersion pushes and approves a version whose logo is icon, so
-// the listing's pending logos go live with it.
-func approveIconVersion(t *testing.T, env *testEnv, client registryClient, pluginID, version string, icon []byte) {
+// approveEmptyVersion pushes and approves a version without icons, so the
+// listing's pending logos go live with it.
+func approveEmptyVersion(t *testing.T, env *testEnv, client registryClient, pluginID, version string) {
 	t.Helper()
 
-	manifest := strings.Replace(iconManifest(pluginruntime.IconDigest(icon), "", ""), "version: 1.2.3", "version: "+version, 1)
-	resp, err := client.CreatePluginVersion(context.Background(), registryv1.CreatePluginVersionRequest_builder{
-		PluginId:  pluginID,
-		Version:   version,
-		Manifest:  []byte(manifest),
-		IconFiles: filesOf(icon),
-	}.Build())
-	require.NoError(t, err)
-	approveVersion(t, env, client, resp.GetVersion().GetId())
+	manifest := strings.Replace(iconManifest(""), "version: 1.2.3", "version: "+version, 1)
+	approveVersion(t, env, client, pushVersion(t, client, pluginID, version, manifest))
 }
 
-func TestUpdatePlugin_ListingLogoWinsOverTheVersions(t *testing.T) {
+func TestUpdatePlugin_LogoGoesLiveOnApproval(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 	plugin := createPlugin(t, client, "postgres-operator")
-	pushed := svgIcon("circle")
 
-	uploaded := pngIcon(t)
-	got, err := updateLogos(context.Background(), client, plugin.GetId(), uploaded, nil)
+	got, err := updateLogos(context.Background(), client, plugin.GetId(), pngIcon(t), nil)
 	require.NoError(t, err)
 	assert.Contains(t, got.GetPendingListing().GetLogo(), "data:image/png;base64,")
-	assert.Empty(t, got.GetListingLogo(), "an upload waits for review")
+	assert.Empty(t, got.GetLogo(), "an upload waits for review")
 
-	approveIconVersion(t, env, client, plugin.GetId(), "1.2.3", pushed)
+	approveEmptyVersion(t, env, client, plugin.GetId(), "1.2.3")
 	got = getPlugin(t, client, plugin.GetId())
 	assert.Contains(t, got.GetLogo(), "data:image/png;base64,")
-	assert.Equal(t, got.GetLogo(), got.GetListingLogo())
-	// No dark upload: the version's dark logo (none here) still applies.
-	assert.Empty(t, got.GetListingLogoDark())
+	assert.Empty(t, got.GetLogoDark())
 
-	// Clearing the upload brings the version's logo back.
+	// Clearing the upload leaves the listing without a logo.
 	_, err = updateLogos(context.Background(), client, plugin.GetId(), nil, nil)
 	require.NoError(t, err)
-	approveIconVersion(t, env, client, plugin.GetId(), "1.2.4", pushed)
-	got = getPlugin(t, client, plugin.GetId())
-	assert.Contains(t, got.GetLogo(), "data:image/svg+xml;base64,")
-	assert.Empty(t, got.GetListingLogo())
+	approveEmptyVersion(t, env, client, plugin.GetId(), "1.2.4")
+	assert.Empty(t, getPlugin(t, client, plugin.GetId()).GetLogo())
 }
 
-func TestUpdatePlugin_RejectsALogoAPushWouldReject(t *testing.T) {
+func TestUpdatePlugin_RejectsAnUnsafeLogo(t *testing.T) {
 	env := newTestEnv(t)
 	_, client := newOrgClient(t, env)
 	plugin := createPlugin(t, client, "postgres-operator")

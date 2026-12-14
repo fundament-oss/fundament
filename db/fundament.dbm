@@ -1807,11 +1807,11 @@ END;]]> </definition>
 	</column>
 	<column name="logo" not-null="true" default-value="''">
 		<type name="text" length="0"/>
-		<comment> <![CDATA[Logo as a data: URI, uploaded through UpdatePlugin. Empty means the newest version's logo is shown.]]> </comment>
+		<comment> <![CDATA[Logo as a data: URI, uploaded through UpdatePlugin. Empty means none.]]> </comment>
 	</column>
 	<column name="logo_dark" not-null="true" default-value="''">
 		<type name="text" length="0"/>
-		<comment> <![CDATA[Dark-mode logo as a data: URI, uploaded through UpdatePlugin. Empty means the newest version's dark logo is shown.]]> </comment>
+		<comment> <![CDATA[Dark-mode logo as a data: URI, uploaded through UpdatePlugin. Empty means none.]]> </comment>
 	</column>
 	<column name="listing_draft">
 		<type name="jsonb" length="0"/>
@@ -1884,14 +1884,6 @@ END;]]> </definition>
 	<column name="image" not-null="true" default-value="''">
 		<type name="text" length="0"/>
 		<comment> <![CDATA[Denormalized from the manifest at write time so lists never parse YAML; the pinned manifest stays the source of truth.]]> </comment>
-	</column>
-	<column name="logo" not-null="true" default-value="''">
-		<type name="text" length="0"/>
-		<comment> <![CDATA[Logo as a data: URI, written at publish.]]> </comment>
-	</column>
-	<column name="logo_dark" not-null="true" default-value="''">
-		<type name="text" length="0"/>
-		<comment> <![CDATA[Dark-mode logo as a data: URI, written at publish.]]> </comment>
 	</column>
 	<column name="menu_icons" not-null="true" default-value="'{}'">
 		<type name="jsonb" length="0"/>
@@ -6501,7 +6493,27 @@ ORDER BY node_pool_id, outbox_id DESC]]> </definition>
 <permission>
 	<object name="appstore.plugins" type="table"/>
 	<roles names="fun_marketplace_registry_api"/>
-	<privileges select="true" insert="true" update="true"/>
+	<privileges select="true" insert="true"/>
+</permission>
+<permission>
+	<object name="visibility" parent="appstore.plugins" type="column"/>
+	<roles names="fun_marketplace_registry_api"/>
+	<privileges update="true"/>
+</permission>
+<permission>
+	<object name="listing_draft" parent="appstore.plugins" type="column"/>
+	<roles names="fun_marketplace_registry_api"/>
+	<privileges update="true"/>
+</permission>
+<permission>
+	<object name="updated" parent="appstore.plugins" type="column"/>
+	<roles names="fun_marketplace_registry_api"/>
+	<privileges update="true"/>
+</permission>
+<permission>
+	<object name="deleted" parent="appstore.plugins" type="column"/>
+	<roles names="fun_marketplace_registry_api"/>
+	<privileges update="true"/>
 </permission>
 <permission>
 	<object name="appstore.plugin_definitions" type="table"/>

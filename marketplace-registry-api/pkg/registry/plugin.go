@@ -43,18 +43,7 @@ func (s *Server) ListPlugins(
 
 	plugins := make([]*registryv1.Plugin, 0, len(rows))
 	for i := range rows {
-		row := pluginRowFromList(&rows[i])
-		// One unreadable draft must not blank the whole list: that listing is
-		// served without its pending edits.
-		if _, err := pluginlisting.ParseDraft(row.ListingDraft); err != nil {
-			s.logger.ErrorContext(ctx, "unreadable listing draft", "plugin_id", row.ID, "error", err)
-			row.ListingDraft = nil
-		}
-		plugin, err := pluginFromRow(row, children)
-		if err != nil {
-			return nil, err
-		}
-		plugins = append(plugins, plugin)
+		plugins = append(plugins, s.pluginFromRow(ctx, pluginRowFromList(&rows[i]), children))
 	}
 
 	return registryv1.ListPluginsResponse_builder{Plugins: plugins}.Build(), nil
@@ -76,12 +65,7 @@ func (s *Server) GetPlugin(
 		return nil, err
 	}
 
-	plugin, err := pluginFromRow(pluginRowFromGet(&row), children)
-	if err != nil {
-		return nil, err
-	}
-
-	return registryv1.GetPluginResponse_builder{Plugin: plugin}.Build(), nil
+	return registryv1.GetPluginResponse_builder{Plugin: s.pluginFromRow(ctx, pluginRowFromGet(&row), children)}.Build(), nil
 }
 
 func (s *Server) CreatePlugin(
@@ -315,8 +299,6 @@ type registryPluginRow struct {
 	LatestPublishedVersionID uuid.UUID
 	Logo                     string
 	LogoDark                 string
-	ListingLogo              string
-	ListingLogoDark          string
 	ListingDraft             []byte
 }
 
@@ -337,10 +319,8 @@ func pluginRowFromList(row *db.PluginListRow) *registryPluginRow {
 		Created:                  timestamptzOrNil(row.Created),
 		Updated:                  timestamptzOrNil(row.Updated),
 		LatestPublishedVersionID: row.LatestPublishedVersionID,
-		Logo:                     row.EffectiveLogo,
-		LogoDark:                 row.EffectiveLogoDark,
-		ListingLogo:              row.Logo,
-		ListingLogoDark:          row.LogoDark,
+		Logo:                     row.Logo,
+		LogoDark:                 row.LogoDark,
 		ListingDraft:             row.ListingDraft,
 	}
 }
@@ -362,10 +342,8 @@ func pluginRowFromGet(row *db.PluginGetByIDRow) *registryPluginRow {
 		Created:                  timestamptzOrNil(row.Created),
 		Updated:                  timestamptzOrNil(row.Updated),
 		LatestPublishedVersionID: row.LatestPublishedVersionID,
-		Logo:                     row.EffectiveLogo,
-		LogoDark:                 row.EffectiveLogoDark,
-		ListingLogo:              row.Logo,
-		ListingLogoDark:          row.LogoDark,
+		Logo:                     row.Logo,
+		LogoDark:                 row.LogoDark,
 		ListingDraft:             row.ListingDraft,
 	}
 }
@@ -383,7 +361,7 @@ func (s *Server) loadPlugin(ctx context.Context, q *db.Queries, pluginID uuid.UU
 		return nil, err
 	}
 
-	return pluginFromRow(pluginRowFromGet(&row), children)
+	return s.pluginFromRow(ctx, pluginRowFromGet(&row), children), nil
 }
 
 // pluginChildren is the child rows of a set of listings, keyed by plugin id.
@@ -483,10 +461,13 @@ func (s *Server) loadPluginChildren(ctx context.Context, q *db.Queries, pluginID
 	return children, nil
 }
 
-func pluginFromRow(row *registryPluginRow, children *pluginChildren) (*registryv1.Plugin, error) {
-	pending, err := pendingListing(row.ListingDraft)
+// pluginFromRow builds the message. An unreadable draft is logged and left
+// out, so the listing still opens and a new save can replace the draft.
+func (s *Server) pluginFromRow(ctx context.Context, row *registryPluginRow, children *pluginChildren) *registryv1.Plugin {
+	draft, err := pluginlisting.ParseDraft(row.ListingDraft)
 	if err != nil {
-		return nil, err
+		s.logger.ErrorContext(ctx, "unreadable listing draft", "plugin_id", row.ID, "error", err)
+		draft = nil
 	}
 	return registryv1.Plugin_builder{
 		Id:                       row.ID.String(),
@@ -512,10 +493,8 @@ func pluginFromRow(row *registryPluginRow, children *pluginChildren) (*registryv
 		Labels:                   children.labels[row.ID],
 		Logo:                     row.Logo,
 		LogoDark:                 row.LogoDark,
-		ListingLogo:              row.ListingLogo,
-		ListingLogoDark:          row.ListingLogoDark,
-		PendingListing:           pending,
-	}.Build(), nil
+		PendingListing:           draft.Proto(),
+	}.Build()
 }
 
 // uploadedLogo validates an uploaded logo as a pushed one would be and returns
