@@ -13,12 +13,12 @@ Every API in Fundament is scoped to one organization: row security in the databa
 
 This FUN adds two views across organizations, for two audiences:
 
-* A *public page* in the console, `/platform`, without login. It lists the organizations that chose to be listed, with their number of clusters, projects and namespaces, plus totals over them. It shows no cluster or namespace names.
+* A *public page* in the console, `/platform`, without login. It lists every organization with its number of clusters, projects and namespaces, plus totals over them. Only organizations that chose to be listed are named; the others appear anonymously. It shows no cluster or namespace names.
 * A *staff section* in DCIM, `/platform`. It shows every organization plus cluster and namespace names, nodes and pods per cluster, status, and drift between the database and Gardener.
 
 The pattern, not the code, comes from https://github.com/gardener/inventory[gardener/inventory]: a periodic collector per cluster upserts what it sees with a `last_seen` time, a Gardener-side inventory makes drift visible, and the views are SQL on top. gardener/inventory does not look inside shoots, so collecting nodes, pods and namespaces is our own.
 
-This FUN is in discussion. Three choices in it need the team's agreement: whether organizations are listed publicly at all (<<Organizations opt in>>), how the numbers are collected (<<Options>>), and where the staff API lives (<<Options>>).
+This FUN is in discussion. Three choices in it need the team's agreement: whether organizations are named publicly at all (<<Organizations opt in>>), how the numbers are collected (<<Options>>), and where the staff API lives (<<Options>>).
 
 == Two audiences, two deployables
 
@@ -63,9 +63,9 @@ The staff side has the same audience and credential as `dcim-api` and `marketpla
 
 == The public boundary
 
-`platform-public-api` reads through one function, `tenant.platform_overview()`. It is `SECURITY DEFINER`, owned by `fun_owner`, with `search_path` pinned to `pg_catalog, pg_temp`, and returns per listed organization its name, alias and the number of live clusters, projects and namespaces. It counts along the chain organization, cluster, project, namespace, with every level live.
+`platform-public-api` reads through one function, `tenant.platform_overview()`. It is `SECURITY DEFINER`, owned by `fun_owner`, with `search_path` pinned to `pg_catalog, pg_temp`, and returns per live organization the number of live clusters, projects and namespaces, plus its name and alias if it is listed publicly. It counts along the chain organization, cluster, project, namespace, with every level live.
 
-The function is the whole boundary. The public role has no table grants, so even a compromised handler can learn names and counts and nothing else: no ids, no cluster or namespace names, no member data. The API returns no ids either.
+The function is the whole boundary. The public role has no table grants, so even a compromised handler can learn counts and the names of listed organizations and nothing else: no unlisted names, no ids, no cluster or namespace names, no member data. The API returns no ids either.
 
 EXECUTE on a new function goes to `PUBLIC` by default. This one bypasses row security, so EXECUTE is revoked from `PUBLIC` and granted to `fun_platform_public_api` alone: a tenant-scoped role such as `fun_fundament_api` cannot use it to read across organizations.
 
@@ -75,11 +75,13 @@ An environment that does not run `platform-public-api` leaves `platformApiUrl` e
 
 == Organizations opt in
 
-NOTE: *Temporarily off for the fieldlab.* `tenant.platform_overview()` does not read `listed_publicly` for now, so every live organization except the system organization is listed and counted. The column, its default and the test seed's `ListPublicly` stay, so opting in can come back by restoring the filter. Refining this after the fieldlab is in <<Deferred>>. The rest of this section describes the opt-in as designed.
+Every live organization except the system organization is on the page and in the totals, but only one that opted in is named. `tenant.platform_overview()` returns the name and alias only where `tenant.organizations.listed_publicly` is set, and NULL for every other organization, so the public role never receives an unlisted organization's name. The column defaults to false, so a new organization, and every existing one, appears anonymously until it opts in.
 
-An organization is listed only once `tenant.organizations.listed_publicly` is set. It defaults to false, so a new organization, and every existing one, stays off the page until it opts in. Organizations that are not listed are not in the totals either: the totals add up the rows, so the page cannot be used to count who is hidden.
+The rows are ordered by size: clusters, then projects, then namespaces, largest first. Ordering by name would place an anonymous row by its hidden name; by size, a row's position says no more than its counts already do. Anonymous rows with equal counts cannot be told apart, so how they tie reveals nothing.
 
-For now a platform operator sets the column when an organization asks. A setting in the console's organization page is deferred. Relaxing the rule later, to listed by default, takes a new column default, which lists new organizations only. The existing ones keep false, and a false set on purpose cannot be told from one never set, so listing them too means asking them first.
+What an anonymous row still gives away is its counts. An organization that knows another's size can recognize its row, and with few organizations on the platform that is not hard. That is the price of showing per-organization rows rather than totals alone.
+
+For now a platform operator sets the column when an organization asks. A setting in the console's organization page is deferred. Relaxing the rule later, to named by default, takes a new column default, which names new organizations only. The existing ones keep false, and a false set on purpose cannot be told from one never set, so naming them too means asking them first.
 
 The seeded system organization owns the first-party plugins and is no tenant. `tenant.system_organization_id()` names it once, and every cross-organization query, public or staff, leaves it out through that function.
 
@@ -202,7 +204,6 @@ Open. Either way the code layout should be picked on purpose: marketplace has on
 
 * *Viewer kubeconfig.* Collect with Gardener's read-only `viewerkubeconfig` instead of admin credentials; see <<Options>>.
 * *Trends.* History of the snapshots, once the metrics follow-up to ADR-0025 settles where fleet-wide data lives.
-* *Opt-in after the fieldlab.* For the fieldlab `listed_publicly` is ignored, so every live organization except the system organization is listed (see <<Organizations opt in>>). Afterwards, decide how listing should work for good: restore the `listed_publicly` filter in `tenant.platform_overview()`, keep listing everyone and add an opt-out, or something in between. Restoring the filter hides every organization again, since nobody has set the column, so the organizations listed during the fieldlab have to be asked first.
 * *Opt-in setting in the console.* Let an organization's admins set `listed_publicly` themselves.
 * *Finding history in the view.* Resolved findings are kept; the staff view shows open ones only.
 * *Unlabeled shoots.* List shoots in Fundament's garden projects without the cluster id label, to report shoots nobody can trace back to a cluster.

@@ -160,7 +160,7 @@ type GetPlatformOverviewResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Totals *PlatformTotals
-	// Ordered by alias, then name.
+	// Largest first: by clusters, then projects, then namespaces.
 	Organizations []*OrganizationOverview
 	// When the counts were read from the database.
 	GeneratedAt *timestamppb.Timestamp
@@ -371,6 +371,8 @@ func (x *OrganizationOverview) SetNamespaces(v int32) {
 type OrganizationOverview_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// Name and alias are empty unless the organization is listed publicly: every
+	// organization is counted, but only those that opted in are named.
 	Name       string
 	Alias      string
 	Clusters   int32

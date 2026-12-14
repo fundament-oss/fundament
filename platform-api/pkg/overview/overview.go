@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	platformv1 "github.com/fundament-oss/fundament/platform-api/pkg/proto/gen/platform/v1"
@@ -86,15 +87,17 @@ func (s *Server) read(ctx context.Context) (*platformv1.GetPlatformOverviewRespo
 	var organizations []*platformv1.OrganizationOverview
 	for rows.Next() {
 		var (
-			name, alias                    string
+			// NULL for an organization that is not listed publicly: it is
+			// counted, but goes out without its name and alias.
+			name, alias                    pgtype.Text
 			clusters, projects, namespaces int64
 		)
 		if err := rows.Scan(&name, &alias, &clusters, &projects, &namespaces); err != nil {
 			return nil, fmt.Errorf("scan platform overview: %w", err)
 		}
 		organizations = append(organizations, platformv1.OrganizationOverview_builder{
-			Name:       name,
-			Alias:      alias,
+			Name:       name.String,
+			Alias:      alias.String,
 			Clusters:   int32(clusters),   //nolint:gosec // counts of one organization's objects
 			Projects:   int32(projects),   //nolint:gosec // counts of one organization's objects
 			Namespaces: int32(namespaces), //nolint:gosec // counts of one organization's objects

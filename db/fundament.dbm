@@ -135,7 +135,7 @@ CAUTION: Do not modify this file unless you know what you are doing.
 	</column>
 	<column name="listed_publicly" not-null="true" default-value="false">
 		<type name="boolean" length="0"/>
-		<comment> <![CDATA[Whether the public platform overview (FUN-23) names this organization. Not read for now: until the fieldlab is over every organization is listed.]]> </comment>
+		<comment> <![CDATA[Whether the public platform overview (FUN-23) names this organization. Every live organization is counted there; one that is not listed appears without its name and alias.]]> </comment>
 	</column>
 	<constraint name="organizations_pk" type="pk-constr" table="tenant.organizations">
 		<columns names="id" ref-type="src-columns"/>
@@ -4662,15 +4662,17 @@ SELECT '019b4000-0000-7000-8000-000000000000'::uuid]]> </definition>
 	<definition> <![CDATA[-- The public platform page (FUN-23) reads through here only: its role has no
 -- table grants, so names and counts are all it can ever see. Counts follow the
 -- chain organization -> cluster -> project -> namespace with every level live.
--- Every live organization is named, the system organization never. Until the
--- fieldlab is over listed_publicly is not read: everyone is listed by default.
+-- Every live organization is counted, the system organization never. Only an
+-- organization that set listed_publicly is named: for every other one the name
+-- and alias are NULL. The rows are ordered by size, so their order says no
+-- more about who is unnamed than the counts already do.
 -- plpgsql, not sql: a sql body is checked at CREATE, and trek's diff creates
 -- functions before the columns they read, so a sql body here cannot migrate.
 BEGIN
 RETURN QUERY
 SELECT
-    tenant.organizations.name,
-    tenant.organizations.alias,
+    CASE WHEN tenant.organizations.listed_publicly THEN tenant.organizations.name END,
+    CASE WHEN tenant.organizations.listed_publicly THEN tenant.organizations.alias END,
     count(DISTINCT tenant.clusters.id),
     count(DISTINCT tenant.projects.id),
     count(DISTINCT tenant.namespaces.id)
@@ -4686,8 +4688,11 @@ LEFT JOIN tenant.namespaces
     AND tenant.namespaces.deleted IS NULL
 WHERE tenant.organizations.deleted IS NULL
     AND tenant.organizations.id <> tenant.system_organization_id()
-GROUP BY tenant.organizations.id, tenant.organizations.name, tenant.organizations.alias
-ORDER BY tenant.organizations.alias, tenant.organizations.name;
+GROUP BY tenant.organizations.id, tenant.organizations.name, tenant.organizations.alias, tenant.organizations.listed_publicly
+-- By position: the output columns share their names with the OUT parameters.
+-- Unnamed rows with equal counts are indistinguishable, so how they tie
+-- reveals nothing.
+ORDER BY 3 DESC, 4 DESC, 5 DESC, 2 NULLS LAST, 1 NULLS LAST;
 END;]]> </definition>
 </function>
 
