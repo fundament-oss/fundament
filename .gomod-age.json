@@ -1,5 +1,5 @@
 {
   "age": "7d",
   "ignore": ["buf.build/*"],
-  "allow": [{ "module": "golang.org/x/net", "version": "v0.60.0", "reason": "same-day security release: the HTTP/2 fixes for CVE-2026-97032 and friends that the h2c services need" }]
+  "allow": [{ "module": "golang.org/x/net", "version": "v0.64.0", "reason": "security release: fixes GO-2026-7051 and GO-2026-7052 in the HTTP/2 server" }]
 }
