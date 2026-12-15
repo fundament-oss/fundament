@@ -112,6 +112,16 @@ const NOT_READY_DISPLAY: InstallStatusDisplay = {
   inProgress: false,
 };
 
+/**
+ * An installation's status message in full, for a place that has room for it
+ * and labels it as the installation's own words: line breaks kept, nothing cut
+ * off, the whitespace around it trimmed. '' for none. Shown as text,
+ * never as HTML: it can be the plugin's own words.
+ */
+export function reportedStatusDetail(message: string): string {
+  return message.trim();
+}
+
 /** What to show for an installation that is not running as it should; null for
  *  one that is, or that has no status to go by. */
 export function installIssue(

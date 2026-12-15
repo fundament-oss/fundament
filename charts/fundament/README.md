@@ -14,6 +14,46 @@ each environment adds one file on top.
 | `values-sandbox.yaml` | PR preview environments, see `docs/developer/fundament/preview-environments.md` |
 | `values-example-prod.yaml` | the `env-production` Skaffold profile, which has no target cluster yet |
 
+## Gateway and HTTPS
+
+Each service with an enabled `httproute` block gets an HTTPRoute attached to the Gateway in its
+`parentRefs`. The chart does not create that Gateway: its owner provides TLS, the redirect
+from HTTP and the HSTS header.
+
+A parentRef without `sectionName` attaches to every listener of the Gateway that accepts
+the route. When the Gateway also has an HTTP listener on port 80, for example for ACME
+http-01 challenges, every service is then reachable over plain HTTP. Give each parentRef
+the name of the HTTPS listener that serves its hostname:
+
+```yaml
+consoleFrontend:
+  httproute:
+    enabled: true
+    parentRefs:
+      - name: gateway
+        namespace: gateway-ns
+        sectionName: https
+    hostnames:
+      - console.example.com
+```
+
+A Gateway in another namespace than the chart release must allow routes from the release
+namespace on that listener (`allowedRoutes.namespaces`).
+
+The Gateway owner provides:
+
+- a permanent redirect (301) from HTTP to HTTPS on the HTTP listener;
+- `Strict-Transport-Security: max-age=31536000` on HTTPS responses;
+- TLS 1.2 as the minimum protocol version.
+
+Check every hostname:
+
+```sh
+curl -sI http://console.example.com/       # 301, location: https://console.example.com/
+curl -sI https://console.example.com/ | grep -i strict-transport-security
+curl -sI --tls-max 1.1 https://console.example.com/   # fails the TLS handshake
+```
+
 ## Immediate cluster deletion
 
 `clusterWorker.gardenerImmediateClusterDeletion` is off when unset. When on, deleting a

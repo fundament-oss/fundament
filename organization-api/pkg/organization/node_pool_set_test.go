@@ -213,7 +213,7 @@ func Test_NodePool_Set_IsAllOrNothing(t *testing.T) {
 	before := q.livePoolsByName(t, clusterID)
 
 	err = q.setNodePools(clusterID, spec("workers", "n1-standard-1", 1, 3), spec("more", "n1-standard-1", 1, 1))
-	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3")
+	requireResourceExhausted(t, err, "node pools of machine type n1-standard-1 in region eu-west-1 would total 4 nodes, over the organization's quota of 3"+quotaAdvice)
 	assert.Equal(t, before, q.livePoolsByName(t, clusterID))
 
 	err = q.setNodePools(clusterID, spec("other", "n1-highmem-99", 1, 1))

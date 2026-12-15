@@ -9,6 +9,8 @@ const (
 	HintClusterQuotaExceeded = "cluster_quota_exceeded"
 	// HintNodePoolRegionMismatch can be thrown by tenant.node_pool_region_match_trigger.
 	HintNodePoolRegionMismatch = "node_pool_region_mismatch"
+	// HintNodePoolMachineTypeUnavailable can be thrown by tenant.node_pools_tr_verify_quota.
+	HintNodePoolMachineTypeUnavailable = "node_pool_machine_type_unavailable"
 	// HintNodePoolQuotaExceeded can be thrown by tenant.node_pools_tr_verify_quota.
 	HintNodePoolQuotaExceeded = "node_pool_quota_exceeded"
 	// HintNodePoolQuotaUnresolvable can be thrown by tenant.node_pools_tr_verify_quota.

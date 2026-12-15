@@ -50,7 +50,7 @@ For service-to-service communication and the primary API definition, we use Prot
 * Strong typing with code generation
 * Efficient binary serialization
 * Built-in versioning through protobuf evolution rules
-* gRPC-Gateway for REST/JSON translation
+* Connect RPC serves every method over HTTP/1.1 with JSON or binary bodies; there is no separate REST translation layer (link:/adr/0028-rpc-framework[ADR-0028])
 
 === OpenAPI for HTTP APIs
 

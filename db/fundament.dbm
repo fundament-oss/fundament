@@ -541,15 +541,16 @@ BEGIN
     v_quota := coalesce(v_quota, 0);
 
     -- No quota means no pool of this kind at all, however small: a maximum of
-    -- 0 would otherwise slip under the sum check.
+    -- 0 would otherwise slip under the sum check. It is told apart from a quota
+    -- that is used up, as only an operator can make the machine type available.
     IF v_quota = 0 THEN
         SELECT catalog.machine_types.name, catalog.regions.name INTO v_machine_type, v_region
         FROM catalog.region_machine_types
         JOIN catalog.machine_types ON catalog.machine_types.id = catalog.region_machine_types.machine_type_id
         JOIN catalog.regions ON catalog.regions.id = catalog.region_machine_types.region_id
         WHERE catalog.region_machine_types.id = v_offering;
-        RAISE EXCEPTION 'the organization has no quota for machine type % in region %', v_machine_type, v_region
-                    USING HINT = 'node_pool_quota_exceeded';
+        RAISE EXCEPTION 'machine type % is not available for this organization in region %; ask a platform operator for access', v_machine_type, v_region
+                    USING HINT = 'node_pool_machine_type_unavailable';
     END IF;
 
     v_in_use := tenant.organization_nodes_in_use(v_organization_id, v_offering);
@@ -559,7 +560,7 @@ BEGIN
         JOIN catalog.machine_types ON catalog.machine_types.id = catalog.region_machine_types.machine_type_id
         JOIN catalog.regions ON catalog.regions.id = catalog.region_machine_types.region_id
         WHERE catalog.region_machine_types.id = v_offering;
-        RAISE EXCEPTION 'node pools of machine type % in region % would total % nodes, over the organization''s quota of %', v_machine_type, v_region, v_in_use, v_quota
+        RAISE EXCEPTION 'node pools of machine type % in region % would total % nodes, over the organization''s quota of %; lower a node pool''s maximum or ask a platform operator for a higher quota', v_machine_type, v_region, v_in_use, v_quota
                     USING HINT = 'node_pool_quota_exceeded';
     END IF;
     RETURN NULL;

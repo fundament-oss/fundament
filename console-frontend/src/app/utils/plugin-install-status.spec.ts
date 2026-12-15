@@ -3,6 +3,7 @@ import {
   installIssue,
   installPollDelay,
   installTransitionNotice,
+  reportedStatusDetail,
   reportedStatusMessage,
 } from './plugin-install-status';
 import type { PluginInstallationItem } from '../plugin-resources/types';
@@ -123,5 +124,19 @@ describe('installTransitionNotice', () => {
 
   it('says nothing for a change that needs no notice', () => {
     expect(installTransitionNotice('Running', 'Degraded', 'Ceph', 'c1')).toBeNull();
+  });
+});
+
+describe('reportedStatusDetail', () => {
+  // The one-line form stops at 200 characters and joins the lines; the full
+  // form is what a team needs to act on the error.
+  it('keeps the whole message and its line breaks', () => {
+    const message = `connection refused\n  at pg.connect\n${'x'.repeat(500)}`;
+    expect(reportedStatusDetail(message)).toBe(message);
+  });
+
+  it('trims the whitespace around it', () => {
+    expect(reportedStatusDetail('\n  failed  \n')).toBe('failed');
+    expect(reportedStatusDetail('   ')).toBe('');
   });
 });

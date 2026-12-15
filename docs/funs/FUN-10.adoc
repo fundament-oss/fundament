@@ -25,7 +25,9 @@ For global styles, use the Tailwind CSS `@apply` directive and keep custom CSS t
 
 == Accessibility
 
-The Console frontend must conform to the Web Content Accessibility Guidelines (WCAG, preferably level AA). All interactive elements, color choices, and layouts should meet accessibility standards, including sufficient color contrast ratios and proper semantic markup.
+The Console frontend, like every other user-facing Fundament frontend (Marketplace, DCIM and the documentation site), must conform to the Web Content Accessibility Guidelines (WCAG) 2.1 level AA, the level required by EN 301 549. All interactive elements, color choices, and layouts must meet these criteria, including sufficient color contrast ratios and proper semantic markup.
+
+Conformance is currently checked by the angular-eslint template accessibility rules (`templateAccessibility`), which the Console, Marketplace and DCIM frontends enable in their ESLint configuration and run with `bun run lint`. These rules cover only part of WCAG. The frontend lint does not run in CI, and the end-to-end tests in `e2e/` do not include accessibility checks.
 
 == Color system
 

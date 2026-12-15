@@ -20,6 +20,7 @@
     "@connectrpc/connect-node": "2.1.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@cucumber/cucumber": "13.2.1",
     "@playwright/test": "1.62.1",
     "@types/node": "26.2.0",

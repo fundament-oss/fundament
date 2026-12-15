@@ -116,8 +116,8 @@ describe('shared node pools form under a node quota', () => {
     form.nodeQuotas = quotas;
     form.selectMachineType(0, 'local-small');
     expect(form.hasNoQuota('local-small')).toBe(true);
-    expect(form.machineTypeNote(0, 'local-small')).toBe('No quota in this organization');
-    expect(form.getMachineTypeQuotaError(0)).toContain('no quota for local-small');
+    expect(form.machineTypeNote(0, 'local-small')).toBe('Not available for this organization');
+    expect(form.getMachineTypeQuotaError(0)).toContain('local-small is not available for this organization');
     expect(form.nodePoolsForm.invalid).toBe(true);
   });
 
@@ -240,7 +240,7 @@ describe('shared node pools form with existing pools', () => {
     form.machineTypeOptions = machineTypeOptions;
     form.nodeQuotas = new Map();
     expect(form.nodePoolsForm.valid).toBe(true);
-    expect(form.machineTypeNote(0, 'local-medium')).toBe('No quota in this organization');
+    expect(form.machineTypeNote(0, 'local-medium')).toBe('Not available for this organization');
 
     form.nodePools.at(0).get('autoscaleMax')?.setValue(4);
     expect(form.getMachineTypeQuotaError(0)).toContain('can keep or lower its maximum');
