@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,12 +48,18 @@ func TestPublicRoleReadsNoTable(t *testing.T) {
 
 func TestPublicRoleRunsOverviewFunction(t *testing.T) {
 	env := testpg.NewEnv(t, testDBPort)
-	env.Seed(t).ListPublicly(env.Seed(t).Organization("listed", "Listed"))
+	seed := env.Seed(t)
+	seed.ClearOrganizations()
+	seed.ListPublicly(seed.Organization("listed", "Listed"))
+	seed.Organization("unlisted", "Unlisted")
 	pool := env.RolePool(t, "fun_platform_public_api")
 
-	var count int
-	require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM tenant.platform_overview()`).Scan(&count))
-	assert.Positive(t, count)
+	rows, err := pool.Query(t.Context(), `SELECT organization_name FROM tenant.platform_overview()`)
+	require.NoError(t, err)
+	names, err := pgx.CollectRows(rows, pgx.RowTo[*string])
+	require.NoError(t, err)
+	require.Len(t, names, 2)
+	assert.ElementsMatch(t, []*string{new("listed"), nil}, names)
 
 	// The binary refuses to start against an unknown schema, so the role must
 	// be able to read the migration version.

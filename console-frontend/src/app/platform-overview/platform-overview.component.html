@@ -17,7 +17,10 @@
     </nldd-title>
     <nldd-spacer size="12"></nldd-spacer>
     <nldd-rich-text spacing="flat">
-      <p>The organizations on Fundament, with the clusters, projects and namespaces they run.</p>
+      <p>
+        The organizations on Fundament, with the clusters, projects and namespaces they run. Only
+        organizations that chose to be listed are shown by name.
+      </p>
     </nldd-rich-text>
     <nldd-spacer size="24"></nldd-spacer>
     @if (unavailable()) {
@@ -76,19 +79,23 @@
                   <p>As of {{ asOf() }}</p>
                 </nldd-rich-text>
               </nldd-toolbar-item>
-              <nldd-toolbar-item
-                slot="end"
-                priority="2"
-                width="280px"
-                min-width="180px"
-              >
-                <nldd-search-field
-                  placeholder="Filter organizations"
-                  accessible-label="Filter organizations"
-                  [attr.value]="query()"
-                  (input)="query.set($any($event.target).value)"
-                ></nldd-search-field>
-              </nldd-toolbar-item>
+              <!-- Only names can be searched, so there is nothing to filter
+                   while every organization is anonymous. -->
+              @if (anyNamed()) {
+                <nldd-toolbar-item
+                  slot="end"
+                  priority="2"
+                  width="280px"
+                  min-width="180px"
+                >
+                  <nldd-search-field
+                    placeholder="Filter organizations"
+                    accessible-label="Filter organizations"
+                    [attr.value]="query()"
+                    (input)="query.set($any($event.target).value)"
+                  ></nldd-search-field>
+                </nldd-toolbar-item>
+              }
             </nldd-toolbar>
             <nldd-spacer size="16"></nldd-spacer>
             <nldd-table
@@ -111,11 +118,13 @@
                   horizontal-alignment="right"
                 ></nldd-text-cell>
               </nldd-table-row>
-              @for (organization of matching(); track organization.name) {
+              <!-- By position: anonymous organizations share an empty name. -->
+              @for (organization of matching(); track $index) {
                 <nldd-table-row>
+                  <!-- The backend names an organization only once it opted in. -->
                   <nldd-text-cell
-                    [attr.text]="organization.alias"
-                    [attr.supporting-text]="organization.name"
+                    [attr.text]="organization.alias || 'Anonymous organization'"
+                    [attr.supporting-text]="organization.name || null"
                     [attr.query]="query()"
                   ></nldd-text-cell>
                   <nldd-text-cell

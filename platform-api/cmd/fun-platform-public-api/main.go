@@ -1,7 +1,8 @@
 // Command fun-platform-public-api serves platform.v1.OverviewService, the
 // anonymous public platform page (FUN-23). Its database role can run
 // tenant.platform_overview() and read no table, so even a compromised handler
-// sees organization names and counts and nothing else.
+// sees counts, and the names of organizations that are listed publicly, and
+// nothing else.
 package main
 
 import (

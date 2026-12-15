@@ -1315,23 +1315,13 @@ export const logLines: DemoLogLine[] = [
 ];
 
 // The public platform overview (FUN-23): the demo organization among a few
-// neighbours, so the page shows a table rather than a single row.
+// neighbours, so the page shows a table rather than a single row. Only the
+// demo organization opted in to be named; the backend sends the others without
+// name and alias, largest first.
 export const platformOrganizations = [
+  { clusters: 3, projects: 12, namespaces: 40 },
   { name: organization.name, alias: organization.alias, clusters: 3, projects: 5, namespaces: 12 },
-  {
-    name: 'gemeente-utrecht',
-    alias: 'Gemeente Utrecht',
-    clusters: 3,
-    projects: 12,
-    namespaces: 40,
-  },
-  { name: 'gemeente-zwolle', alias: 'Gemeente Zwolle', clusters: 1, projects: 4, namespaces: 9 },
-  {
-    name: 'rvo',
-    alias: 'Rijksdienst voor Ondernemend Nederland',
-    clusters: 2,
-    projects: 7,
-    namespaces: 21,
-  },
-  { name: 'vng', alias: 'VNG', clusters: 2, projects: 6, namespaces: 14 },
+  { clusters: 2, projects: 7, namespaces: 21 },
+  { clusters: 2, projects: 6, namespaces: 14 },
+  { clusters: 1, projects: 4, namespaces: 9 },
 ].map((o) => create(OrganizationOverviewSchema, o));
