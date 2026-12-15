@@ -29,6 +29,8 @@ spec:
     - backendRefs:
         - name: organization-api
           port: 8080
+{{- /* Envoy Gateway only: on a cluster with another gateway the kind does not exist, and one unknown kind fails the whole release. */}}
+{{- if $.Capabilities.APIVersions.Has "gateway.envoyproxy.io/v1alpha1/BackendTrafficPolicy" }}
 ---
 # Envoy also resets a stream that carries no bytes for 5 minutes. The metrics
 # streams send every 15s, but TailLogs only sends when an entry arrives, so a
@@ -51,4 +53,5 @@ spec:
   timeout:
     http:
       streamIdleTimeout: 1h
+{{- end }}
 {{- end }}
