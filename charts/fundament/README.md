@@ -40,6 +40,10 @@ consoleFrontend:
 A Gateway in another namespace than the chart release must allow routes from the release
 namespace on that listener (`allowedRoutes.namespaces`).
 
+The chart adds a `BackendTrafficPolicy` for the live log stream of `organization-api` only when
+the cluster has that Envoy Gateway kind. With another gateway, the gateway's own idle timeout
+applies to that stream.
+
 The Gateway owner provides:
 
 - a permanent redirect (301) from HTTP to HTTPS on the HTTP listener;
