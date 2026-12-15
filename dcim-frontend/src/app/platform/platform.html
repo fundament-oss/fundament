@@ -114,6 +114,9 @@
               <nldd-title size="3">
                 <p>{{ tile.value }}</p>
               </nldd-title>
+              @if (tile.caption) {
+                <nldd-text color="secondary">{{ tile.caption }}</nldd-text>
+              }
             </nldd-container>
           </nldd-card>
         }
@@ -127,11 +130,12 @@
               [attr.max]="summary.podAllocatable || 1"
               [attr.value-text]="summary.pods + ' / ' + summary.podAllocatable"
             ></nldd-progress-bar>
+            <nldd-text color="secondary">{{ counted() }}</nldd-text>
           </nldd-container>
         </nldd-card>
       </nldd-collection>
       <nldd-rich-text spacing="flat">
-        <p>{{ freshness() }}.</p>
+        <p>{{ countingNote() }} {{ freshness() }}.</p>
       </nldd-rich-text>
 
       <!-- No box around the section: the table draws its own surface, and a
@@ -160,22 +164,31 @@
             </nldd-toolbar-item>
           </nldd-toolbar>
           <nldd-spacer size="8"></nldd-spacer>
-          <nldd-text color="secondary">{{ organizationCount() }}</nldd-text>
+          <nldd-text color="secondary"
+            >{{ organizationCount() }}. Nodes and pods {{ counted() }}.</nldd-text
+          >
           <nldd-spacer size="8"></nldd-spacer>
         }
-        <nldd-table
-          accessible-label="Organizations"
-          columns="minmax(180px, 1fr) 80px 100px 110px 80px 110px"
-          md-columns="minmax(160px, 1fr) 80px 100px 110px"
-          sm-columns="minmax(140px, 1fr) 80px 100px"
-        >
+        <nldd-table accessible-label="Organizations" [appFittedColumns]="organizationColumns">
           <nldd-table-row slot="header">
             <nldd-text-cell text="Organization"></nldd-text-cell>
             <nldd-text-cell text="Clusters"></nldd-text-cell>
-            <nldd-text-cell text="Unhealthy"></nldd-text-cell>
-            <nldd-text-cell text="Nodes" hide-below="md"></nldd-text-cell>
-            <nldd-text-cell text="Pods" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="Namespaces" hide-below="lg"></nldd-text-cell>
+            <nldd-text-cell
+              text="Unhealthy"
+              [attr.hide-below]="organizationColumns.unhealthy.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Nodes"
+              [attr.hide-below]="organizationColumns.nodes.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Pods"
+              [attr.hide-below]="organizationColumns.pods.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Namespaces"
+              [attr.hide-below]="organizationColumns.namespaces.hideBelow"
+            ></nldd-text-cell>
           </nldd-table-row>
           @for (organization of filteredOrganizations(); track organization.id) {
             <nldd-table-row>
@@ -188,16 +201,20 @@
               </nldd-text-cell>
               <nldd-text-cell [attr.text]="organization.clusters"></nldd-text-cell>
               <nldd-text-cell
+                [attr.hide-below]="organizationColumns.unhealthy.hideBelow"
                 [attr.text]="organization.clustersUnhealthy"
                 [attr.color]="organization.clustersUnhealthy > 0 ? 'critical' : null"
               ></nldd-text-cell>
               <nldd-text-cell
-                hide-below="md"
-                [attr.text]="organization.nodesReady + ' / ' + organization.nodes"
+                [attr.hide-below]="organizationColumns.nodes.hideBelow"
+                [attr.text]="nodesText(organization)"
               ></nldd-text-cell>
-              <nldd-text-cell hide-below="lg" [attr.text]="organization.pods"></nldd-text-cell>
               <nldd-text-cell
-                hide-below="lg"
+                [attr.hide-below]="organizationColumns.pods.hideBelow"
+                [attr.text]="organization.pods"
+              ></nldd-text-cell>
+              <nldd-text-cell
+                [attr.hide-below]="organizationColumns.namespaces.hideBelow"
                 [attr.text]="organization.namespaces"
               ></nldd-text-cell>
             </nldd-table-row>
@@ -232,6 +249,7 @@
     <nldd-container layout="stack" gap="24" sm-gap="16">
       <nldd-rich-text spacing="flat">
         <p>{{ organization.name }}, created {{ date(organization.created) }}</p>
+        <p>{{ countingNote() }}</p>
       </nldd-rich-text>
       <nldd-container>
         <nldd-title size="4">
@@ -264,22 +282,42 @@
           <nldd-text color="secondary">{{ clusterCount() }}</nldd-text>
           <nldd-spacer size="8"></nldd-spacer>
         }
-        <nldd-table
-          accessible-label="Clusters"
-          columns="minmax(160px, 1fr) 130px 100px 110px 160px 180px 160px 110px 130px"
-          md-columns="minmax(140px, 1fr) 130px 160px 130px"
-          sm-columns="minmax(120px, 1fr) 130px"
-        >
+        <nldd-table accessible-label="Clusters" [appFittedColumns]="clusterColumns">
           <nldd-table-row slot="header">
             <nldd-text-cell text="Name"></nldd-text-cell>
             <nldd-text-cell text="Status"></nldd-text-cell>
-            <nldd-text-cell text="Kubernetes" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="Region" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="Nodes" hide-below="md"></nldd-text-cell>
-            <nldd-text-cell text="Pods" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="CPU and memory" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="Created" hide-below="lg"></nldd-text-cell>
-            <nldd-text-cell text="Observed" hide-below="md"></nldd-text-cell>
+            <nldd-text-cell
+              text="Kubernetes"
+              [attr.hide-below]="clusterColumns.kubernetes.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Region"
+              [attr.hide-below]="clusterColumns.region.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Nodes"
+              [attr.hide-below]="clusterColumns.nodes.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Autoscaling"
+              [attr.hide-below]="clusterColumns.autoscaling.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Pods"
+              [attr.hide-below]="clusterColumns.pods.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Capacity"
+              [attr.hide-below]="clusterColumns.capacity.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Created"
+              [attr.hide-below]="clusterColumns.created.hideBelow"
+            ></nldd-text-cell>
+            <nldd-text-cell
+              text="Observed"
+              [attr.hide-below]="clusterColumns.observed.hideBelow"
+            ></nldd-text-cell>
           </nldd-table-row>
           @for (cluster of filteredClusters(); track cluster.id) {
             <nldd-table-row>
@@ -298,30 +336,62 @@
                 ></nldd-tag>
               </nldd-cell>
               <nldd-text-cell
-                hide-below="lg"
+                [attr.hide-below]="clusterColumns.kubernetes.hideBelow"
                 [attr.text]="cluster.kubernetesVersion"
               ></nldd-text-cell>
-              <nldd-text-cell hide-below="lg" [attr.text]="cluster.region"></nldd-text-cell>
-              <nldd-text-cell hide-below="md" [attr.text]="nodesText(cluster)"></nldd-text-cell>
-              <nldd-cell hide-below="lg">
+              <nldd-text-cell
+                [attr.hide-below]="clusterColumns.region.hideBelow"
+                [attr.text]="cluster.region"
+              ></nldd-text-cell>
+              <nldd-text-cell
+                [attr.hide-below]="clusterColumns.nodes.hideBelow"
+                [attr.color]="countedColor(cluster)"
+                [attr.text]="cluster.snapshot?.observed ? nodesText(cluster.snapshot!) : ''"
+                [attr.supporting-text]="countedText(cluster)"
+              ></nldd-text-cell>
+              <nldd-text-cell
+                [attr.hide-below]="clusterColumns.autoscaling.hideBelow"
+                [attr.text]="autoscalingText(cluster.nodesMin, cluster.nodesMax)"
+              ></nldd-text-cell>
+              <nldd-cell [attr.hide-below]="clusterColumns.pods.hideBelow">
                 @if (cluster.snapshot?.observed) {
-                  <nldd-progress-bar
-                    size="sm"
-                    [attr.accessible-label]="'Pods on ' + cluster.name"
-                    [attr.value]="cluster.snapshot!.pods"
-                    [attr.max]="cluster.snapshot!.podAllocatable || 1"
-                    [attr.value-text]="
-                      cluster.snapshot!.pods + ' / ' + cluster.snapshot!.podAllocatable
-                    "
-                  ></nldd-progress-bar>
+                  <!-- No bar for a cluster nobody counts anymore: it would read
+                       as a load that is there now. -->
+                  @if (isCounted(cluster.status)) {
+                    <nldd-progress-bar
+                      size="sm"
+                      [attr.accessible-label]="'Pods on ' + cluster.name"
+                      [attr.value]="cluster.snapshot!.pods"
+                      [attr.max]="cluster.snapshot!.podAllocatable || 1"
+                      [attr.value-text]="
+                        cluster.snapshot!.pods + ' / ' + cluster.snapshot!.podAllocatable
+                      "
+                    ></nldd-progress-bar>
+                  } @else {
+                    <nldd-text color="secondary"
+                      >{{ cluster.snapshot!.pods }} /
+                      {{ cluster.snapshot!.podAllocatable }}</nldd-text
+                    >
+                  }
                 }
               </nldd-cell>
               <nldd-text-cell
-                hide-below="lg"
-                [attr.text]="capacityText(cluster.snapshot)"
+                [attr.hide-below]="clusterColumns.capacity.hideBelow"
+                [attr.color]="countedColor(cluster)"
+                [attr.text]="
+                  cluster.snapshot?.observed ? formatCores(cluster.snapshot!.cpuAllocatableM) : ''
+                "
+                [attr.supporting-text]="
+                  cluster.snapshot?.observed
+                    ? formatMemory(cluster.snapshot!.memoryAllocatableMi)
+                    : ''
+                "
               ></nldd-text-cell>
-              <nldd-text-cell hide-below="lg" [attr.text]="date(cluster.created)"></nldd-text-cell>
-              <nldd-cell hide-below="md">
+              <nldd-text-cell
+                [attr.hide-below]="clusterColumns.created.hideBelow"
+                [attr.text]="date(cluster.created)"
+              ></nldd-text-cell>
+              <nldd-cell [attr.hide-below]="clusterColumns.observed.hideBelow">
                 <ng-container
                   *ngTemplateOutlet="observedCell; context: { $implicit: cluster }"
                 ></ng-container>
@@ -370,6 +440,9 @@
   } @else if (api.cluster(); as detail) {
     @if (detail.cluster; as cluster) {
       <nldd-container layout="stack" gap="24" sm-gap="16">
+        <nldd-rich-text spacing="flat">
+          <p>{{ countingNote() }}</p>
+        </nldd-rich-text>
         <nldd-container>
           <nldd-title size="4">
             <h2>Facts</h2>
@@ -416,18 +489,55 @@
             </nldd-table-row>
             <nldd-table-row>
               <nldd-text-cell text="Nodes"></nldd-text-cell>
-              <nldd-text-cell [attr.text]="nodesText(cluster)"></nldd-text-cell>
+              <nldd-text-cell
+                [attr.color]="countedColor(cluster)"
+                [attr.text]="cluster.snapshot?.observed ? nodesText(cluster.snapshot!) : ''"
+                [attr.supporting-text]="countedText(cluster)"
+              ></nldd-text-cell>
             </nldd-table-row>
+            <nldd-table-row>
+              <nldd-text-cell text="Autoscaling"></nldd-text-cell>
+              <nldd-text-cell
+                [attr.text]="autoscalingText(cluster.nodesMin, cluster.nodesMax) + ' nodes'"
+                supporting-text="The node pools' bounds, added up"
+              ></nldd-text-cell>
+            </nldd-table-row>
+            @if (availableNodes(); as available) {
+              <nldd-table-row>
+                <nldd-text-cell text="Available nodes"></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.text]="available.count"
+                  [attr.supporting-text]="
+                    'Free machines (' +
+                    available.machineTypes.join(', ') +
+                    '), shared with other clusters' +
+                    freeMachinesAge()
+                  "
+                ></nldd-text-cell>
+              </nldd-table-row>
+            }
             @if (cluster.snapshot?.observed) {
               <nldd-table-row>
                 <nldd-text-cell text="Pods"></nldd-text-cell>
                 <nldd-text-cell
-                  [attr.text]="cluster.snapshot!.pods + ' / ' + cluster.snapshot!.podAllocatable"
+                  [attr.color]="countedColor(cluster)"
+                  [attr.text]="
+                    cluster.snapshot!.pods + ' of at most ' + cluster.snapshot!.podAllocatable
+                  "
+                  [attr.supporting-text]="countedText(cluster)"
                 ></nldd-text-cell>
               </nldd-table-row>
               <nldd-table-row>
                 <nldd-text-cell text="CPU and memory"></nldd-text-cell>
-                <nldd-text-cell [attr.text]="capacityText(cluster.snapshot)"></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.color]="countedColor(cluster)"
+                  [attr.text]="
+                    formatCores(cluster.snapshot!.cpuAllocatableM) +
+                    ', ' +
+                    formatMemory(cluster.snapshot!.memoryAllocatableMi)
+                  "
+                  [attr.supporting-text]="countedText(cluster)"
+                ></nldd-text-cell>
               </nldd-table-row>
             }
             <nldd-table-row>
@@ -468,33 +578,77 @@
             <h2>Node pools</h2>
           </nldd-title>
           <nldd-spacer size="12"></nldd-spacer>
-          <nldd-table
-            accessible-label="Node pools"
-            columns="minmax(140px, 1fr) 150px 60px 60px 70px 70px 140px"
-            md-columns="minmax(120px, 1fr) 60px 60px 70px 140px"
-            sm-columns="minmax(120px, 1fr) 70px 140px"
-          >
+          @let free = freeMachines();
+          @let poolColumns = free ? nodePoolColumnsAvailable : nodePoolColumns;
+          <nldd-text color="secondary"
+            >Nodes {{ countedText(cluster) || 'not counted' }}.
+            @if (free) {
+              Available: free machines of the pool's type, shared with other clusters{{
+                freeMachinesAge()
+              }}.
+            }
+          </nldd-text>
+          <nldd-spacer size="8"></nldd-spacer>
+          <nldd-table accessible-label="Node pools" [appFittedColumns]="poolColumns">
             <nldd-table-row slot="header">
               <nldd-text-cell text="Name"></nldd-text-cell>
-              <nldd-text-cell text="Machine type" hide-below="lg"></nldd-text-cell>
-              <nldd-text-cell text="Min" hide-below="md"></nldd-text-cell>
-              <nldd-text-cell text="Max" hide-below="md"></nldd-text-cell>
+              <nldd-text-cell
+                text="Machine type"
+                [attr.hide-below]="poolColumns.machineType.hideBelow"
+              ></nldd-text-cell>
+              <nldd-text-cell
+                text="Min"
+                [attr.hide-below]="poolColumns.min.hideBelow"
+              ></nldd-text-cell>
+              <nldd-text-cell
+                text="Max"
+                [attr.hide-below]="poolColumns.max.hideBelow"
+              ></nldd-text-cell>
               <nldd-text-cell text="Nodes"></nldd-text-cell>
-              <nldd-text-cell text="Ready" hide-below="lg"></nldd-text-cell>
+              <nldd-text-cell
+                text="Ready"
+                [attr.hide-below]="poolColumns.ready.hideBelow"
+              ></nldd-text-cell>
+              @if (free) {
+                <nldd-text-cell
+                  text="Available"
+                  [attr.hide-below]="nodePoolColumnsAvailable.available.hideBelow"
+                ></nldd-text-cell>
+              }
               <nldd-text-cell text=""></nldd-text-cell>
             </nldd-table-row>
             @for (pool of detail.nodePools; track pool.id) {
-              @let flag = poolFlag(pool);
+              <!-- Where a pool stood before its cluster went is no news. -->
+              @let flag = isCounted(cluster.status) ? poolFlag(pool) : null;
               <nldd-table-row>
                 <nldd-text-cell [attr.text]="pool.name"></nldd-text-cell>
-                <nldd-text-cell hide-below="lg" [attr.text]="pool.machineType"></nldd-text-cell>
-                <nldd-text-cell hide-below="md" [attr.text]="pool.autoscaleMin"></nldd-text-cell>
-                <nldd-text-cell hide-below="md" [attr.text]="pool.autoscaleMax"></nldd-text-cell>
-                <nldd-text-cell [attr.text]="pool.observed ? pool.nodes : ''"></nldd-text-cell>
                 <nldd-text-cell
-                  hide-below="lg"
+                  [attr.hide-below]="poolColumns.machineType.hideBelow"
+                  [attr.text]="pool.machineType"
+                ></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.hide-below]="poolColumns.min.hideBelow"
+                  [attr.text]="pool.autoscaleMin"
+                ></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.hide-below]="poolColumns.max.hideBelow"
+                  [attr.text]="pool.autoscaleMax"
+                ></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.color]="countedColor(cluster)"
+                  [attr.text]="pool.observed ? pool.nodes : ''"
+                ></nldd-text-cell>
+                <nldd-text-cell
+                  [attr.hide-below]="poolColumns.ready.hideBelow"
+                  [attr.color]="countedColor(cluster)"
                   [attr.text]="pool.observed ? pool.nodesReady : ''"
                 ></nldd-text-cell>
+                @if (free) {
+                  <nldd-text-cell
+                    [attr.hide-below]="nodePoolColumnsAvailable.available.hideBelow"
+                    [attr.text]="free.get(pool.machineType) ?? ''"
+                  ></nldd-text-cell>
+                }
                 <nldd-cell>
                   @if (flag) {
                     <nldd-tag
@@ -515,13 +669,12 @@
             <h2>Namespaces</h2>
           </nldd-title>
           <nldd-spacer size="12"></nldd-spacer>
-          <nldd-table
-            accessible-label="Namespaces"
-            columns="minmax(140px, 1fr) minmax(140px, 1fr) 70px 120px"
-            sm-columns="minmax(120px, 1fr) 70px 120px"
-          >
+          <nldd-table accessible-label="Namespaces" [appFittedColumns]="namespaceColumns">
             <nldd-table-row slot="header">
-              <nldd-text-cell text="Project" hide-below="md"></nldd-text-cell>
+              <nldd-text-cell
+                text="Project"
+                [attr.hide-below]="namespaceColumns.project.hideBelow"
+              ></nldd-text-cell>
               <nldd-text-cell text="Namespace"></nldd-text-cell>
               <nldd-text-cell text="Pods"></nldd-text-cell>
               <nldd-text-cell text="Observed"></nldd-text-cell>
@@ -531,16 +684,17 @@
                 @let seen = observed(namespace.observed);
                 <nldd-table-row>
                   <nldd-text-cell
-                    hide-below="md"
+                    [attr.hide-below]="namespaceColumns.project.hideBelow"
                     [attr.text]="first ? project.alias : ''"
                     [attr.supporting-text]="first ? project.name : ''"
                   ></nldd-text-cell>
                   <nldd-text-cell [attr.text]="namespace.name"></nldd-text-cell>
                   <nldd-text-cell
+                    [attr.color]="countedColor(cluster)"
                     [attr.text]="namespace.observed ? namespace.pods : ''"
                   ></nldd-text-cell>
                   <nldd-cell>
-                    @if (seen.stale) {
+                    @if (seen.stale && isCounted(cluster.status)) {
                       <nldd-tag size="sm" color="warning" [attr.text]="seen.text"></nldd-tag>
                     } @else {
                       <nldd-text color="secondary">{{ seen.text }}</nldd-text>
@@ -596,18 +750,22 @@
     <nldd-spacer size="8"></nldd-spacer>
   }
   <nldd-container>
-    <nldd-table
-      accessible-label="Drift findings"
-      columns="200px minmax(140px, 1fr) minmax(160px, 1fr) 100px minmax(200px, 2fr)"
-      md-columns="190px minmax(160px, 1fr) 100px"
-      sm-columns="190px minmax(140px, 1fr)"
-    >
+    <nldd-table accessible-label="Drift findings" [appFittedColumns]="driftColumns">
       <nldd-table-row slot="header">
         <nldd-text-cell text="Kind"></nldd-text-cell>
-        <nldd-text-cell text="Organization" hide-below="lg"></nldd-text-cell>
+        <nldd-text-cell
+          text="Organization"
+          [attr.hide-below]="driftColumns.organization.hideBelow"
+        ></nldd-text-cell>
         <nldd-text-cell text="Cluster or shoot"></nldd-text-cell>
-        <nldd-text-cell text="Since" hide-below="md"></nldd-text-cell>
-        <nldd-text-cell text="Detail" hide-below="lg"></nldd-text-cell>
+        <nldd-text-cell
+          text="Since"
+          [attr.hide-below]="driftColumns.since.hideBelow"
+        ></nldd-text-cell>
+        <nldd-text-cell
+          text="Detail"
+          [attr.hide-below]="driftColumns.detail.hideBelow"
+        ></nldd-text-cell>
       </nldd-table-row>
       @for (finding of filteredFindings(); track finding.id) {
         @let path = findingPath(finding);
@@ -619,7 +777,10 @@
               [attr.text]="driftKindTag(finding.kind).text"
             ></nldd-tag>
           </nldd-cell>
-          <nldd-text-cell hide-below="lg" [attr.text]="finding.organizationName"></nldd-text-cell>
+          <nldd-text-cell
+            [attr.hide-below]="driftColumns.organization.hideBelow"
+            [attr.text]="finding.organizationName"
+          ></nldd-text-cell>
           <nldd-text-cell
             [attr.supporting-text]="
               finding.shootName ? finding.shootNamespace + '/' + finding.shootName : ''
@@ -635,8 +796,14 @@
               {{ finding.clusterName || finding.clusterId }}
             }
           </nldd-text-cell>
-          <nldd-text-cell hide-below="md" [attr.text]="ago(finding.firstDetected)"></nldd-text-cell>
-          <nldd-text-cell hide-below="lg" [attr.text]="finding.detail"></nldd-text-cell>
+          <nldd-text-cell
+            [attr.hide-below]="driftColumns.since.hideBelow"
+            [attr.text]="ago(finding.firstDetected)"
+          ></nldd-text-cell>
+          <nldd-text-cell
+            [attr.hide-below]="driftColumns.detail.hideBelow"
+            [attr.text]="finding.detail"
+          ></nldd-text-cell>
         </nldd-table-row>
       }
       @if (filtering() && api.findings().length > 0) {
