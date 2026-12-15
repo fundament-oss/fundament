@@ -147,7 +147,7 @@ func TestReadTimeoutSparesUpgradedConnection(t *testing.T) {
 		_ = rw.Flush()
 	}))
 
-	conn, err := net.Dial("tcp", addr)
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", addr)
 	require.NoError(t, err)
 	defer func() { _ = conn.Close() }()
 	_, err = conn.Write([]byte("GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n"))
@@ -156,6 +156,7 @@ func TestReadTimeoutSparesUpgradedConnection(t *testing.T) {
 	br := bufio.NewReader(conn)
 	res, err := http.ReadResponse(br, nil)
 	require.NoError(t, err)
+	defer func() { _ = res.Body.Close() }()
 	require.Equal(t, http.StatusSwitchingProtocols, res.StatusCode)
 
 	time.Sleep(3 * testReadTimeout)
