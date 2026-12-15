@@ -196,6 +196,7 @@ func TestListPluginsKeepsChildRowsWithTheirOwnListing(t *testing.T) {
 	_, err := client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
 		PluginId:   first.GetId(),
 		Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+		Tags:       first.GetTags(),
 		Features: []*marketplacev1.FeatureBlock{
 			marketplacev1.FeatureBlock_builder{Title: "Backups", Body: "Nightly."}.Build(),
 		},
@@ -205,6 +206,7 @@ func TestListPluginsKeepsChildRowsWithTheirOwnListing(t *testing.T) {
 	_, err = client.UpdatePlugin(context.Background(), registryv1.UpdatePluginRequest_builder{
 		PluginId:   second.GetId(),
 		Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
+		Tags:       second.GetTags(),
 		DocumentationLinks: []*marketplacev1.DocumentationLink{
 			marketplacev1.DocumentationLink_builder{Title: "Guide", UrlName: "guide", Url: "https://example.com/guide"}.Build(),
 		},
@@ -343,9 +345,10 @@ func TestUpdatePluginKeepsDefinitionOwnedFields(t *testing.T) {
 		Name:             "postgres-operator",
 		DisplayName:      "Postgres Operator",
 		DescriptionShort: "Runs Postgres.",
-		Tags:             []string{"database"},
 		RepositoryUrl:    "https://example.com/repo",
 		License:          "Apache-2.0",
+		AuthorName:       "Example",
+		AuthorUrl:        "https://example.com",
 		Visibility:       registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 	}.Build())
 	require.NoError(t, err)
@@ -361,8 +364,9 @@ func TestUpdatePluginKeepsDefinitionOwnedFields(t *testing.T) {
 	assert.Equal(t, "A long write-up.", updated.GetPendingListing().GetDescription())
 	assert.Equal(t, "Postgres Operator", updated.GetDisplayName())
 	assert.Equal(t, "Runs Postgres.", updated.GetDescriptionShort())
-	assert.Equal(t, []string{"database"}, updated.GetTags())
 	assert.Equal(t, "https://example.com/repo", updated.GetRepositoryUrl())
+	assert.Equal(t, "Example", updated.GetAuthorName())
+	assert.Equal(t, "https://example.com", updated.GetAuthorUrl())
 	assert.Equal(t, "Apache-2.0", updated.GetLicense())
 }
 

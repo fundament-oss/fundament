@@ -479,3 +479,32 @@ func (q *Queries) SubmissionOpenByDefinitionID(ctx context.Context, arg Submissi
 	err := row.Scan(&i.ID, &i.Submitted)
 	return i, err
 }
+
+const tagList = `-- name: TagList :many
+SELECT name
+FROM appstore.tags
+WHERE deleted IS NULL
+ORDER BY name ASC
+`
+
+// The whole shared vocabulary. Not joined through plugins_tags: its policy only
+// shows the caller's own listings, which would hide every other publisher's.
+func (q *Queries) TagList(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, tagList)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

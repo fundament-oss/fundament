@@ -14,12 +14,14 @@ const listing: PluginListing = {
   synced: {
     displayName: 'Cert Manager',
     descriptionShort: 'Automated TLS certificate management.',
-    tags: ['certificates', 'tls'],
     repositoryUrl: 'https://github.com/cert-manager/cert-manager',
     license: 'Apache-2.0',
+    authorName: 'Fundament',
+    authorUrl: 'https://example.com',
   },
   description: '## Overview',
   categoryIds: ['c1'],
+  tags: ['certificates', 'tls'],
   image: '',
   features: [{ id: 'f1', title: 'Renewal', body: 'Renews before expiry.' }],
   documentationLinks: [
@@ -27,8 +29,6 @@ const listing: PluginListing = {
   ],
   visibility: 'public',
   allowedOrganizationIds: [],
-  authorName: 'Fundament',
-  authorUrl: 'https://example.com',
   logo: 'data:image/svg+xml;base64,PHN2Zy8+',
   logoDark: '',
 };
@@ -58,6 +58,7 @@ async function render(updateListing = vi.fn(async (value: PluginListing) => valu
             { id: 'c1', name: 'Security' },
             { id: 'c2', name: 'Networking' },
           ],
+          listTags: async () => ['certificates', 'dns', 'tls'],
           updateListing,
         },
       },
@@ -164,16 +165,28 @@ describe('PluginListingEditComponent', () => {
     );
   });
 
+  it('saves tags trimmed and deduplicated, and offers existing ones', async () => {
+    const { component, updateListing } = await render();
+
+    expect(component.tagSuggestions()).toEqual(['certificates', 'dns', 'tls']);
+    component.onTagsChange(
+      new CustomEvent('change', { detail: { values: ['tls', ' acme ', 'tls', ' '] } }),
+    );
+    await component.save();
+
+    expect(updateListing).toHaveBeenCalledWith(expect.objectContaining({ tags: ['tls', 'acme'] }));
+  });
+
   it('does not save a relative URL or an organization that is not an ID', async () => {
     const { component, updateListing } = await render();
 
-    component.onAuthorUrlInput(inputEvent('example.com'));
+    component.onLinkInput(0, 'url', inputEvent('example.com'));
     component.onVisibilityChange(new CustomEvent('change', { detail: { value: 'restricted' } }));
     component.onAllowedOrganizationsInput(inputEvent('acme'));
     await component.save();
 
     expect(updateListing).not.toHaveBeenCalled();
-    expect(component.error('authorUrl')).toContain('full URL');
+    expect(component.error('link-0')).toContain('full URL');
     expect(component.error('allowedOrganizations')).toContain('"acme"');
   });
 

@@ -81,20 +81,20 @@ export interface PluginSubmission {
 export interface DefinitionListing {
   displayName: string;
   descriptionShort: string;
-  tags: string[];
   repositoryUrl: string;
   license: string;
-  // Against the live listing; license and repository URL are not compared.
+  authorName: string;
+  authorUrl: string;
+  // Against the live listing; license, repository and author are not compared.
   displayNameChanged: boolean;
   descriptionShortChanged: boolean;
-  tagsChanged: boolean;
 }
 
 export interface ListingChanges {
   descriptionChanged: boolean;
   categoriesChanged: boolean;
-  authorName: string;
-  authorUrl: string;
+  tags: string[];
+  tagsChanged: boolean;
   image: string;
   // data: URIs; empty leaves the listing without a logo.
   logo: string;
@@ -237,12 +237,12 @@ export default class AdminReviewService {
     return {
       displayName: listing.displayName,
       descriptionShort: listing.descriptionShort,
-      tags: [...listing.tags],
       repositoryUrl: listing.repositoryUrl,
       license: listing.license,
+      authorName: listing.authorName,
+      authorUrl: listing.authorUrl,
       displayNameChanged: listing.displayName !== (plugin?.displayName ?? ''),
       descriptionShortChanged: listing.descriptionShort !== (plugin?.descriptionShort ?? ''),
-      tagsChanged: !sameMembers(listing.tags, plugin?.tags ?? []),
     };
   }
 
@@ -442,8 +442,8 @@ export default class AdminReviewService {
       listingChanges: changes && {
         descriptionChanged: changes.description !== (plugin?.description ?? ''),
         categoriesChanged: !sameMembers(changes.categoryIds, liveCategoryIds),
-        authorName: changes.authorName,
-        authorUrl: changes.authorUrl,
+        tags: [...changes.tags],
+        tagsChanged: !sameMembers(changes.tags, plugin?.tags ?? []),
         image: changes.image,
         logo: changes.logo,
         logoDark: changes.logoDark,

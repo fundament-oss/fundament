@@ -105,8 +105,8 @@ func pluginDefinitionToProto(def *pluginruntime.PluginDefinition, menuIcons map[
 	return marketplacev1.PluginDefinition_builder{
 		Metadata: marketplacev1.PluginDefinitionMetadata_builder{
 			Name: def.Metadata.Name, DisplayName: def.Metadata.DisplayName, Version: def.Metadata.Version,
-			Description: def.Metadata.Description, Author: def.Metadata.Author, License: def.Metadata.License,
-			Tags: def.Metadata.Tags,
+			Description: def.Metadata.Description, Author: def.Metadata.Author, AuthorUrl: def.Metadata.AuthorURL,
+			License: def.Metadata.License,
 			Urls: marketplacev1.PluginURLs_builder{
 				Homepage: def.Metadata.URLs.Homepage, Repository: def.Metadata.URLs.Repository, Documentation: def.Metadata.URLs.Documentation,
 			}.Build(),

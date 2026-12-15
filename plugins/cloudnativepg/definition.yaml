@@ -11,11 +11,6 @@ metadata:
     homepage: https://cloudnative-pg.io
     repository: https://github.com/cloudnative-pg/cloudnative-pg
     documentation: https://cloudnative-pg.io/docs/1.30/
-  tags:
-    - postgresql
-    - database
-  categories:
-    - Database
 spec:
   permissions:
     capabilities:

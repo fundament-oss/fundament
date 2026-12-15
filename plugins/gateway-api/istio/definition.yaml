@@ -11,13 +11,6 @@ metadata:
     homepage: https://gateway-api.sigs.k8s.io
     repository: https://github.com/istio/istio
     documentation: https://istio.io/latest/docs/tasks/traffic-management/ingress/gateway-api/
-  tags:
-    - networking
-    - gateway
-    - istio
-    - ingress
-  categories:
-    - Networking
 spec:
   permissions:
     capabilities:

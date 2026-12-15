@@ -675,9 +675,8 @@ type ListingDraft struct {
 	state                         protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Description        string                 `protobuf:"bytes,10,opt,name=description"`
 	xxx_hidden_CategoryIds        []string               `protobuf:"bytes,20,rep,name=category_ids,json=categoryIds"`
+	xxx_hidden_Tags               []string               `protobuf:"bytes,100,rep,name=tags"`
 	xxx_hidden_Image              string                 `protobuf:"bytes,30,opt,name=image"`
-	xxx_hidden_AuthorName         string                 `protobuf:"bytes,40,opt,name=author_name,json=authorName"`
-	xxx_hidden_AuthorUrl          string                 `protobuf:"bytes,50,opt,name=author_url,json=authorUrl"`
 	xxx_hidden_Logo               string                 `protobuf:"bytes,60,opt,name=logo"`
 	xxx_hidden_LogoDark           string                 `protobuf:"bytes,70,opt,name=logo_dark,json=logoDark"`
 	xxx_hidden_Features           *[]*FeatureBlock       `protobuf:"bytes,80,rep,name=features"`
@@ -725,23 +724,16 @@ func (x *ListingDraft) GetCategoryIds() []string {
 	return nil
 }
 
+func (x *ListingDraft) GetTags() []string {
+	if x != nil {
+		return x.xxx_hidden_Tags
+	}
+	return nil
+}
+
 func (x *ListingDraft) GetImage() string {
 	if x != nil {
 		return x.xxx_hidden_Image
-	}
-	return ""
-}
-
-func (x *ListingDraft) GetAuthorName() string {
-	if x != nil {
-		return x.xxx_hidden_AuthorName
-	}
-	return ""
-}
-
-func (x *ListingDraft) GetAuthorUrl() string {
-	if x != nil {
-		return x.xxx_hidden_AuthorUrl
 	}
 	return ""
 }
@@ -786,16 +778,12 @@ func (x *ListingDraft) SetCategoryIds(v []string) {
 	x.xxx_hidden_CategoryIds = v
 }
 
+func (x *ListingDraft) SetTags(v []string) {
+	x.xxx_hidden_Tags = v
+}
+
 func (x *ListingDraft) SetImage(v string) {
 	x.xxx_hidden_Image = v
-}
-
-func (x *ListingDraft) SetAuthorName(v string) {
-	x.xxx_hidden_AuthorName = v
-}
-
-func (x *ListingDraft) SetAuthorUrl(v string) {
-	x.xxx_hidden_AuthorUrl = v
 }
 
 func (x *ListingDraft) SetLogo(v string) {
@@ -819,9 +807,8 @@ type ListingDraft_builder struct {
 
 	Description string
 	CategoryIds []string
+	Tags        []string
 	Image       string
-	AuthorName  string
-	AuthorUrl   string
 	// Data URIs; empty means no logo.
 	Logo               string
 	LogoDark           string
@@ -835,9 +822,8 @@ func (b0 ListingDraft_builder) Build() *ListingDraft {
 	_, _ = b, x
 	x.xxx_hidden_Description = b.Description
 	x.xxx_hidden_CategoryIds = b.CategoryIds
+	x.xxx_hidden_Tags = b.Tags
 	x.xxx_hidden_Image = b.Image
-	x.xxx_hidden_AuthorName = b.AuthorName
-	x.xxx_hidden_AuthorUrl = b.AuthorUrl
 	x.xxx_hidden_Logo = b.Logo
 	x.xxx_hidden_LogoDark = b.LogoDark
 	x.xxx_hidden_Features = &b.Features
@@ -1058,9 +1044,9 @@ type PluginDefinitionMetadata struct {
 	xxx_hidden_Version     string                 `protobuf:"bytes,30,opt,name=version"`
 	xxx_hidden_Description string                 `protobuf:"bytes,40,opt,name=description"`
 	xxx_hidden_Author      string                 `protobuf:"bytes,50,opt,name=author"`
+	xxx_hidden_AuthorUrl   string                 `protobuf:"bytes,100,opt,name=author_url,json=authorUrl"`
 	xxx_hidden_License     string                 `protobuf:"bytes,60,opt,name=license"`
 	xxx_hidden_Urls        *PluginURLs            `protobuf:"bytes,80,opt,name=urls"`
-	xxx_hidden_Tags        []string               `protobuf:"bytes,90,rep,name=tags"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -1125,6 +1111,13 @@ func (x *PluginDefinitionMetadata) GetAuthor() string {
 	return ""
 }
 
+func (x *PluginDefinitionMetadata) GetAuthorUrl() string {
+	if x != nil {
+		return x.xxx_hidden_AuthorUrl
+	}
+	return ""
+}
+
 func (x *PluginDefinitionMetadata) GetLicense() string {
 	if x != nil {
 		return x.xxx_hidden_License
@@ -1135,13 +1128,6 @@ func (x *PluginDefinitionMetadata) GetLicense() string {
 func (x *PluginDefinitionMetadata) GetUrls() *PluginURLs {
 	if x != nil {
 		return x.xxx_hidden_Urls
-	}
-	return nil
-}
-
-func (x *PluginDefinitionMetadata) GetTags() []string {
-	if x != nil {
-		return x.xxx_hidden_Tags
 	}
 	return nil
 }
@@ -1166,16 +1152,16 @@ func (x *PluginDefinitionMetadata) SetAuthor(v string) {
 	x.xxx_hidden_Author = v
 }
 
+func (x *PluginDefinitionMetadata) SetAuthorUrl(v string) {
+	x.xxx_hidden_AuthorUrl = v
+}
+
 func (x *PluginDefinitionMetadata) SetLicense(v string) {
 	x.xxx_hidden_License = v
 }
 
 func (x *PluginDefinitionMetadata) SetUrls(v *PluginURLs) {
 	x.xxx_hidden_Urls = v
-}
-
-func (x *PluginDefinitionMetadata) SetTags(v []string) {
-	x.xxx_hidden_Tags = v
 }
 
 func (x *PluginDefinitionMetadata) HasUrls() bool {
@@ -1197,9 +1183,9 @@ type PluginDefinitionMetadata_builder struct {
 	Version     string
 	Description string
 	Author      string
+	AuthorUrl   string
 	License     string
 	Urls        *PluginURLs
-	Tags        []string
 }
 
 func (b0 PluginDefinitionMetadata_builder) Build() *PluginDefinitionMetadata {
@@ -1211,9 +1197,9 @@ func (b0 PluginDefinitionMetadata_builder) Build() *PluginDefinitionMetadata {
 	x.xxx_hidden_Version = b.Version
 	x.xxx_hidden_Description = b.Description
 	x.xxx_hidden_Author = b.Author
+	x.xxx_hidden_AuthorUrl = b.AuthorUrl
 	x.xxx_hidden_License = b.License
 	x.xxx_hidden_Urls = b.Urls
-	x.xxx_hidden_Tags = b.Tags
 	return m0
 }
 
@@ -2193,20 +2179,18 @@ const file_marketplace_v1_common_proto_rawDesc = "" +
 	" \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\xb0\x01\x01R\x02id\x12\x14\n" +
 	"\x05title\x18\x14 \x01(\tR\x05title\x12\x19\n" +
 	"\burl_name\x18\x1e \x01(\tR\aurlName\x12\x10\n" +
-	"\x03url\x18( \x01(\tR\x03url\"\xe8\x02\n" +
+	"\x03url\x18( \x01(\tR\x03url\"\xe1\x02\n" +
 	"\fListingDraft\x12 \n" +
 	"\vdescription\x18\n" +
 	" \x01(\tR\vdescription\x12!\n" +
-	"\fcategory_ids\x18\x14 \x03(\tR\vcategoryIds\x12\x14\n" +
-	"\x05image\x18\x1e \x01(\tR\x05image\x12\x1f\n" +
-	"\vauthor_name\x18( \x01(\tR\n" +
-	"authorName\x12\x1d\n" +
-	"\n" +
-	"author_url\x182 \x01(\tR\tauthorUrl\x12\x12\n" +
+	"\fcategory_ids\x18\x14 \x03(\tR\vcategoryIds\x12\x12\n" +
+	"\x04tags\x18d \x03(\tR\x04tags\x12\x14\n" +
+	"\x05image\x18\x1e \x01(\tR\x05image\x12\x12\n" +
 	"\x04logo\x18< \x01(\tR\x04logo\x12\x1b\n" +
 	"\tlogo_dark\x18F \x01(\tR\blogoDark\x128\n" +
 	"\bfeatures\x18P \x03(\v2\x1c.marketplace.v1.FeatureBlockR\bfeatures\x12R\n" +
-	"\x13documentation_links\x18Z \x03(\v2!.marketplace.v1.DocumentationLinkR\x12documentationLinks\"\xed\x05\n" +
+	"\x13documentation_links\x18Z \x03(\v2!.marketplace.v1.DocumentationLinkR\x12documentationLinksJ\x04\b(\x10)J\x04\b2\x103R\vauthor_nameR\n" +
+	"author_url\"\xed\x05\n" +
 	"\x10PluginDefinition\x12D\n" +
 	"\bmetadata\x18\n" +
 	" \x01(\v2(.marketplace.v1.PluginDefinitionMetadataR\bmetadata\x12\x14\n" +
@@ -2223,17 +2207,18 @@ const file_marketplace_v1_common_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2&.marketplace.v1.PluginComponentMappingR\x05value:\x028\x01\x1aX\n" +
 	"\fUiHintsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
-	"\x05value\x18\x02 \x01(\v2\x1c.marketplace.v1.PluginUIHintR\x05value:\x028\x01\"\x8f\x02\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.marketplace.v1.PluginUIHintR\x05value:\x028\x01\"\xa6\x02\n" +
 	"\x18PluginDefinitionMetadata\x12\x12\n" +
 	"\x04name\x18\n" +
 	" \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x14 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\aversion\x18\x1e \x01(\tR\aversion\x12 \n" +
 	"\vdescription\x18( \x01(\tR\vdescription\x12\x16\n" +
-	"\x06author\x182 \x01(\tR\x06author\x12\x18\n" +
+	"\x06author\x182 \x01(\tR\x06author\x12\x1d\n" +
+	"\n" +
+	"author_url\x18d \x01(\tR\tauthorUrl\x12\x18\n" +
 	"\alicense\x18< \x01(\tR\alicense\x12.\n" +
-	"\x04urls\x18P \x01(\v2\x1a.marketplace.v1.PluginURLsR\x04urls\x12\x12\n" +
-	"\x04tags\x18Z \x03(\tR\x04tagsJ\x04\bF\x10GR\x04icon\"n\n" +
+	"\x04urls\x18P \x01(\v2\x1a.marketplace.v1.PluginURLsR\x04urlsJ\x04\bF\x10GJ\x04\bZ\x10[R\x04iconR\x04tags\"n\n" +
 	"\n" +
 	"PluginURLs\x12\x1a\n" +
 	"\bhomepage\x18\n" +

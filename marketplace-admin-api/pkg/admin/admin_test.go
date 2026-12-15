@@ -757,6 +757,8 @@ func TestGetSbomServesCompletedAnalysis(t *testing.T) {
 }
 
 // listingManifest is testManifest with the listing fields definition.yaml owns.
+// It still sets the retired metadata.tags, as versions stored before they were
+// retired do: approval must accept it and leave the listing's tags alone.
 func listingManifest(version, displayName string) string {
 	return `apiVersion: fundament.io/v1
 kind: PluginDefinition
@@ -765,6 +767,8 @@ metadata:
   displayName: ` + displayName + `
   version: ` + version + `
   description: Issues certificates.
+  author: Jetstack
+  authorUrl: https://jetstack.io
   license: Apache-2.0
   urls:
     repository: https://example.com/cert-manager
@@ -790,7 +794,7 @@ func seedVersionWithManifest(t *testing.T, env *testEnv, pluginID uuid.UUID, ver
 
 type listingRow struct {
 	displayName, descriptionShort, description, license string
-	repositoryURL                                       *string
+	repositoryURL, authorName, authorURL                *string
 	tags                                                []string
 }
 
@@ -800,12 +804,14 @@ func readListing(t *testing.T, env *testEnv, pluginID uuid.UUID) listingRow {
 	var row listingRow
 	err := env.superPool.QueryRow(context.Background(), `
 		SELECT display_name, description_short, description, license, repository_url,
+		       author_name, author_url,
 		       COALESCE((SELECT array_agg(tags.name ORDER BY tags.name)
 		                   FROM appstore.plugins_tags
 		                   JOIN appstore.tags ON tags.id = plugins_tags.tag_id
 		                  WHERE plugins_tags.plugin_id = plugins.id), '{}')
 		FROM appstore.plugins WHERE id = $1`, pluginID).
-		Scan(&row.displayName, &row.descriptionShort, &row.description, &row.license, &row.repositoryURL, &row.tags)
+		Scan(&row.displayName, &row.descriptionShort, &row.description, &row.license, &row.repositoryURL,
+			&row.authorName, &row.authorURL, &row.tags)
 	require.NoError(t, err)
 
 	return row
@@ -837,7 +843,11 @@ func TestApproveSyncsDefinitionOwnedListingFields(t *testing.T) {
 	assert.Equal(t, "Apache-2.0", listing.license)
 	require.NotNil(t, listing.repositoryURL)
 	assert.Equal(t, "https://example.com/cert-manager", *listing.repositoryURL)
-	assert.Equal(t, []string{"security", "tls"}, listing.tags)
+	require.NotNil(t, listing.authorName)
+	assert.Equal(t, "Jetstack", *listing.authorName)
+	require.NotNil(t, listing.authorURL)
+	assert.Equal(t, "https://jetstack.io", *listing.authorURL)
+	assert.Empty(t, listing.tags, "tags belong to the listing, so a manifest's tags are ignored")
 	assert.Equal(t, "Long write-up.", listing.description, "the long description belongs to the listing")
 }
 

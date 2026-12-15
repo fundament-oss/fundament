@@ -56,10 +56,9 @@ func (s *Server) draftFromRequest(ctx context.Context, q *db.Queries, req *regis
 		return nil, err
 	}
 
-	if req.GetAuthorUrl() != "" {
-		if err := checkWebURL("author_url", req.GetAuthorUrl()); err != nil {
-			return nil, err
-		}
+	tags, err := pluginlisting.NormalizeTags(req.GetTags())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	for _, link := range req.GetDocumentationLinks() {
 		if err := checkWebURL("documentation link", link.GetUrl()); err != nil {
@@ -84,9 +83,8 @@ func (s *Server) draftFromRequest(ctx context.Context, q *db.Queries, req *regis
 	return &pluginlisting.Draft{
 		Description:        req.GetDescription(),
 		CategoryIDs:        categoryIDs,
+		Tags:               tags,
 		Image:              req.GetImage(),
-		AuthorName:         req.GetAuthorName(),
-		AuthorURL:          req.GetAuthorUrl(),
 		Logo:               logo,
 		LogoDark:           logoDark,
 		Features:           features,
@@ -201,9 +199,8 @@ func liveDraft(live *registryv1.Plugin) (*pluginlisting.Draft, error) {
 	return &pluginlisting.Draft{
 		Description:        live.GetDescription(),
 		CategoryIDs:        categoryIDs,
+		Tags:               live.GetTags(),
 		Image:              live.GetImage(),
-		AuthorName:         live.GetAuthorName(),
-		AuthorURL:          live.GetAuthorUrl(),
 		Logo:               live.GetLogo(),
 		LogoDark:           live.GetLogoDark(),
 		Features:           features,

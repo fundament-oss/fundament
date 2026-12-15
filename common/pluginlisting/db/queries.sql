@@ -31,6 +31,8 @@ UPDATE appstore.plugins SET
 	description_short = sqlc.arg('description_short')::text,
 	repository_url = sqlc.narg('repository_url')::text,
 	license = sqlc.arg('license')::text,
+	author_name = sqlc.narg('author_name')::text,
+	author_url = sqlc.narg('author_url')::text,
 	updated = now()
 WHERE id = sqlc.arg('id')::uuid
   AND deleted IS NULL;
@@ -84,8 +86,6 @@ SELECT EXISTS (
 UPDATE appstore.plugins SET
 	description = sqlc.arg('description')::text,
 	image = sqlc.arg('image')::text,
-	author_name = sqlc.narg('author_name')::text,
-	author_url = sqlc.narg('author_url')::text,
 	logo = sqlc.arg('logo')::text,
 	logo_dark = sqlc.arg('logo_dark')::text,
 	updated = now()

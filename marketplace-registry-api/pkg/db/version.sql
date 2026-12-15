@@ -177,3 +177,11 @@ SELECT id, name
 FROM appstore.categories
 WHERE deleted IS NULL
 ORDER BY name ASC;
+
+-- name: TagList :many
+-- The whole shared vocabulary. Not joined through plugins_tags: its policy only
+-- shows the caller's own listings, which would hide every other publisher's.
+SELECT name
+FROM appstore.tags
+WHERE deleted IS NULL
+ORDER BY name ASC;

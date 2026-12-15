@@ -34,7 +34,7 @@ const (
 func testManifest(name, version string) string {
 	return "apiVersion: fundament.io/v1\nkind: PluginDefinition\nmetadata:\n" +
 		"  name: " + name + "\n  displayName: Logging Operator\n  version: " + version + "\n" +
-		"  description: Ships logs.\n  license: Apache-2.0\n" +
+		"  description: Ships logs.\n  license: Apache-2.0\n  author: Globex\n" +
 		"  urls:\n    repository: https://example.com/" + name + "\n  tags: [logging]\n" +
 		"spec:\n  image: ghcr.io/example/" + name + "@sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae\n"
 }
@@ -127,20 +127,22 @@ func TestPluginApprove_SyncsListingFields(t *testing.T) {
 		Plugin: pluginID.String(), Version: "1.0.0", Reviewer: testReviewerAliceID,
 	}).Run(ctx))
 
-	var displayName, descriptionShort, repositoryURL, license string
+	var displayName, descriptionShort, repositoryURL, license, authorName string
 	var tags []string
 	err := ctx.DB.Pool.QueryRow(t.Context(), `
 		SELECT plugins.display_name, plugins.description_short, plugins.repository_url, plugins.license,
+		       plugins.author_name,
 		       ARRAY(SELECT tags.name FROM appstore.plugins_tags
 		               JOIN appstore.tags ON tags.id = plugins_tags.tag_id
 		              WHERE plugins_tags.plugin_id = plugins.id)
-		FROM appstore.plugins WHERE id = $1`, pluginID).Scan(&displayName, &descriptionShort, &repositoryURL, &license, &tags)
+		FROM appstore.plugins WHERE id = $1`, pluginID).Scan(&displayName, &descriptionShort, &repositoryURL, &license, &authorName, &tags)
 	require.NoError(t, err)
 	assert.Equal(t, "Logging Operator", displayName)
 	assert.Equal(t, "Ships logs.", descriptionShort)
 	assert.Equal(t, "https://example.com/logging-operator", repositoryURL)
 	assert.Equal(t, "Apache-2.0", license)
-	assert.Equal(t, []string{"logging"}, tags)
+	assert.Equal(t, "Globex", authorName)
+	assert.Empty(t, tags, "tags belong to the listing, so a manifest's tags are ignored")
 }
 
 // The listing edits frozen on the round go live with the approval.
@@ -149,7 +151,7 @@ func TestPluginApprove_AppliesTheSubmittedListingDraft(t *testing.T) {
 	pluginID, defID := seedPluginVersion(t, ctx, testOrgGlobexID, "logging-operator", "1.0.0", dbconst.PluginDefinitionStatus_Pending)
 	seedOpenRound(t, ctx, defID)
 
-	draft := `{"description": "Reviewed write-up.", "authorName": "Globex"}`
+	draft := `{"description": "Reviewed write-up.", "tags": ["logging"]}`
 	_, err := ctx.DB.Pool.Exec(t.Context(),
 		`UPDATE appstore.plugins SET listing_draft = $2 WHERE id = $1`, pluginID, draft)
 	require.NoError(t, err)
@@ -161,14 +163,20 @@ func TestPluginApprove_AppliesTheSubmittedListingDraft(t *testing.T) {
 		Plugin: pluginID.String(), Version: "1.0.0", Reviewer: testReviewerAliceID,
 	}).Run(ctx))
 
-	var description, authorName string
+	var description string
+	var tags []string
 	var pending []byte
-	err = ctx.DB.Pool.QueryRow(t.Context(),
-		`SELECT description, author_name, listing_draft FROM appstore.plugins WHERE id = $1`, pluginID).
-		Scan(&description, &authorName, &pending)
+	err = ctx.DB.Pool.QueryRow(t.Context(), `
+		SELECT description,
+		       ARRAY(SELECT tags.name FROM appstore.plugins_tags
+		               JOIN appstore.tags ON tags.id = plugins_tags.tag_id
+		              WHERE plugins_tags.plugin_id = plugins.id),
+		       listing_draft
+		FROM appstore.plugins WHERE id = $1`, pluginID).
+		Scan(&description, &tags, &pending)
 	require.NoError(t, err)
 	assert.Equal(t, "Reviewed write-up.", description)
-	assert.Equal(t, "Globex", authorName)
+	assert.Equal(t, []string{"logging"}, tags)
 	assert.Nil(t, pending)
 }
 

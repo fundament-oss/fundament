@@ -109,9 +109,10 @@ func (s *Server) GetPluginVersion(
 		definitionListing = adminv1.DefinitionListing_builder{
 			DisplayName:      fields.DisplayName,
 			DescriptionShort: fields.DescriptionShort,
-			Tags:             fields.Tags,
 			RepositoryUrl:    fields.RepositoryURL,
 			License:          fields.License,
+			AuthorName:       fields.AuthorName,
+			AuthorUrl:        fields.AuthorURL,
 		}.Build()
 	}
 

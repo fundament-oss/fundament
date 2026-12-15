@@ -104,26 +104,10 @@ func syncDefinitionFields(ctx context.Context, q *db.Queries, pluginID uuid.UUID
 		DescriptionShort: fields.DescriptionShort,
 		RepositoryUrl:    optionalText(fields.RepositoryURL),
 		License:          fields.License,
+		AuthorName:       optionalText(fields.AuthorName),
+		AuthorUrl:        optionalText(fields.AuthorURL),
 	}); err != nil {
 		return fmt.Errorf("syncing listing: %w", err)
-	}
-
-	if err := q.PluginTagsDelete(ctx, db.PluginTagsDeleteParams{PluginID: pluginID}); err != nil {
-		return fmt.Errorf("clearing tags: %w", err)
-	}
-	for _, name := range fields.Tags {
-		// Insert-then-select: either this call created the tag or a committed
-		// one already exists, so the select finds it in both cases.
-		if err := q.TagInsertIfMissing(ctx, db.TagInsertIfMissingParams{Name: name}); err != nil {
-			return fmt.Errorf("creating tag: %w", err)
-		}
-		tagID, err := q.TagGetByName(ctx, db.TagGetByNameParams{Name: name})
-		if err != nil {
-			return fmt.Errorf("resolving tag: %w", err)
-		}
-		if err := q.PluginTagInsert(ctx, db.PluginTagInsertParams{PluginID: pluginID, TagID: tagID}); err != nil {
-			return fmt.Errorf("attaching tag: %w", err)
-		}
 	}
 	return nil
 }

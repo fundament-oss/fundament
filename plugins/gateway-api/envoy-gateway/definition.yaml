@@ -11,13 +11,6 @@ metadata:
     homepage: https://gateway.envoyproxy.io
     repository: https://github.com/envoyproxy/gateway
     documentation: https://gateway.envoyproxy.io/docs/
-  tags:
-    - networking
-    - gateway
-    - envoy
-    - ingress
-  categories:
-    - Networking
 spec:
   permissions:
     capabilities:

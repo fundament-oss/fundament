@@ -5,15 +5,11 @@ metadata:
   displayName: Cert Manager
   version: v1.21.3
   description: Automated TLS certificate management for Kubernetes using cert-manager.
+  author: cert-manager maintainers
+  authorUrl: https://cert-manager.io
   license: Apache-2.0
   urls:
     repository: https://github.com/cert-manager/cert-manager
-  tags:
-    - certificates
-    - tls
-    - security
-  categories:
-    - Security
 spec:
   permissions:
     capabilities:

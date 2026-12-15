@@ -345,13 +345,13 @@
             <dt
               class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
             >
-              Tags
-              @if (fromDefinition.tagsChanged) {
-                <span class="ml-2 font-normal tracking-normal normal-case">(changed)</span>
-              }
+              Author
             </dt>
             <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
-              {{ fromDefinition.tags.length ? fromDefinition.tags.join(', ') : 'None' }}
+              {{ fromDefinition.authorName || 'None' }}
+              @if (fromDefinition.authorUrl; as url) {
+                · <span class="break-all">{{ url }}</span>
+              }
             </dd>
           </div>
           <div>
@@ -393,13 +393,13 @@
             <dt
               class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
             >
-              Author
-            </dt>
-            <dd class="mt-2 text-gray-600 dark:text-gray-300">
-              {{ changes.authorName || 'None' }}
-              @if (changes.authorUrl; as url) {
-                · <span class="break-all">{{ url }}</span>
+              Tags
+              @if (changes.tagsChanged) {
+                <span class="ml-2 font-normal tracking-normal normal-case">(changed)</span>
               }
+            </dt>
+            <dd class="mt-2 break-words text-gray-600 dark:text-gray-300">
+              {{ changes.tags.length ? changes.tags.join(', ') : 'None' }}
             </dd>
           </div>
           <div>

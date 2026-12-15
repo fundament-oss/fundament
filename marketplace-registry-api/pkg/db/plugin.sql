@@ -69,7 +69,7 @@ WHERE id = sqlc.arg('id')::uuid
 -- has something to compare; the policy rejects any value but the caller's own.
 INSERT INTO appstore.plugins (
 	organization_id, name, display_name, description_short, description,
-	image, repository_url, license, visibility
+	image, repository_url, license, author_name, author_url, visibility
 ) VALUES (
 	sqlc.arg('organization_id')::uuid,
 	sqlc.arg('name')::text,
@@ -79,6 +79,8 @@ INSERT INTO appstore.plugins (
 	sqlc.arg('image')::text,
 	sqlc.narg('repository_url')::text,
 	sqlc.arg('license')::text,
+	sqlc.narg('author_name')::text,
+	sqlc.narg('author_url')::text,
 	sqlc.arg('visibility')::text
 )
 RETURNING id;

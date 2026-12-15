@@ -72,25 +72,27 @@
             </dt>
             <dd class="mt-2 break-all">{{ listing.synced.repositoryUrl || '—' }}</dd>
           </div>
-          <div class="sm:col-span-2">
+          <div>
             <dt
               class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
             >
-              Tags
+              Author
             </dt>
-            <dd class="mt-2 flex flex-wrap gap-2">
-              @for (tag of listing.synced.tags; track tag) {
-                <nldd-tag color="neutral" [text]="tag"></nldd-tag>
-              } @empty {
-                —
-              }
-            </dd>
+            <dd class="mt-2">{{ listing.synced.authorName || '—' }}</dd>
+          </div>
+          <div>
+            <dt
+              class="text-sm font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400"
+            >
+              Author URL
+            </dt>
+            <dd class="mt-2 break-all">{{ listing.synced.authorUrl || '—' }}</dd>
           </div>
         </dl>
       </div>
     </nldd-card>
 
-    <!-- Description and author -->
+    <!-- Description and image -->
     <nldd-card class="mb-6 block">
       <div class="space-y-6 p-6">
         <h2 class="text-lg font-semibold">Listing</h2>
@@ -110,35 +112,6 @@
           <nldd-validation-list>
             <nldd-validation-item id="listing-description-error">{{
               error('description')
-            }}</nldd-validation-item>
-          </nldd-validation-list>
-        </nldd-form-field>
-
-        <nldd-form-field label="Author name">
-          <nldd-text-field
-            [value]="listing.authorName"
-            (input)="onAuthorNameInput($event)"
-            [invalid]="!!error('authorName')"
-            unmet="listing-author-name-error"
-          ></nldd-text-field>
-          <nldd-validation-list>
-            <nldd-validation-item id="listing-author-name-error">{{
-              error('authorName')
-            }}</nldd-validation-item>
-          </nldd-validation-list>
-        </nldd-form-field>
-
-        <nldd-form-field label="Author URL (optional)">
-          <nldd-text-field
-            type="url"
-            [value]="listing.authorUrl"
-            (input)="onAuthorUrlInput($event)"
-            [invalid]="!!error('authorUrl')"
-            unmet="listing-author-url-error"
-          ></nldd-text-field>
-          <nldd-validation-list>
-            <nldd-validation-item id="listing-author-url-error">{{
-              error('authorUrl')
             }}</nldd-validation-item>
           </nldd-validation-list>
         </nldd-form-field>
@@ -242,6 +215,37 @@
         @if (error('categories'); as message) {
           <p class="text-danger-700 dark:text-danger-300 mt-3 text-sm">{{ message }}</p>
         }
+      </div>
+    </nldd-card>
+
+    <!-- Tags -->
+    <nldd-card class="mb-6 block">
+      <div class="p-6">
+        <h2 class="text-lg font-semibold">Tags</h2>
+        <p class="mt-2 text-gray-600 dark:text-gray-300">
+          Search keywords, shown on the catalog page. Pick an existing tag, or type a new one and
+          press Enter.
+        </p>
+        <nldd-form-field class="mt-4 block" label="Tags">
+          <nldd-token-field
+            allow-custom
+            accessible-label="Tags"
+            placeholder="Add a tag"
+            [values]="listing.tags"
+            (change)="onTagsChange($event)"
+            [invalid]="!!error('tags')"
+            unmet="listing-tags-error"
+          >
+            <nldd-menu accessible-label="Existing tags">
+              @for (tag of tagSuggestions(); track tag) {
+                <nldd-menu-item [attr.value]="tag" [attr.text]="tag"></nldd-menu-item>
+              }
+            </nldd-menu>
+          </nldd-token-field>
+          <nldd-validation-list>
+            <nldd-validation-item id="listing-tags-error">{{ error('tags') }}</nldd-validation-item>
+          </nldd-validation-list>
+        </nldd-form-field>
       </div>
     </nldd-card>
 

@@ -84,19 +84,19 @@ export interface PluginListing {
   synced: {
     displayName: string;
     descriptionShort: string;
-    tags: string[];
     repositoryUrl: string;
     license: string;
+    authorName: string;
+    authorUrl: string;
   };
   description: string;
   categoryIds: string[];
+  tags: string[];
   image: string;
   features: ListingFeature[];
   documentationLinks: ListingLink[];
   visibility: ListingVisibility;
   allowedOrganizationIds: string[];
-  authorName: string;
-  authorUrl: string;
   // The listing's logos as data URIs; empty when none is uploaded.
   logo: string;
   logoDark: string;
@@ -158,6 +158,7 @@ export default class PluginDevelopmentService {
         pluginId: listing.id,
         description: listing.description,
         categoryIds: listing.categoryIds,
+        tags: listing.tags,
         image: listing.image,
         features: listing.features,
         documentationLinks: listing.documentationLinks,
@@ -167,13 +168,17 @@ export default class PluginDevelopmentService {
             : PluginVisibility.PUBLIC,
         allowedOrganizationIds:
           listing.visibility === 'restricted' ? listing.allowedOrganizationIds : [],
-        authorName: listing.authorName,
-        authorUrl: listing.authorUrl,
         logo: dataUriBytes(listing.logo),
         logoDark: dataUriBytes(listing.logoDark),
       }),
     );
     return response.plugin ? PluginDevelopmentService.toListing(response.plugin) : null;
+  }
+
+  // The shared tag vocabulary, for suggestions in the listing editor.
+  async listTags(): Promise<string[]> {
+    const response = await firstValueFrom(this.client.listTags({}));
+    return response.tags;
   }
 
   async listCategories(): Promise<Category[]> {
@@ -267,12 +272,14 @@ export default class PluginDevelopmentService {
       synced: {
         displayName: plugin.displayName,
         descriptionShort: plugin.descriptionShort,
-        tags: plugin.tags,
         repositoryUrl: plugin.repositoryUrl,
         license: plugin.license,
+        authorName: plugin.authorName,
+        authorUrl: plugin.authorUrl,
       },
       description: edits.description,
       categoryIds: edits.categoryIds,
+      tags: edits.tags,
       image: edits.image,
       features: edits.features.map(({ id, title, body }) => ({ id, title, body })),
       documentationLinks: edits.documentationLinks.map(({ id, title, urlName, url }) => ({
@@ -283,8 +290,6 @@ export default class PluginDevelopmentService {
       })),
       visibility: plugin.visibility === PluginVisibility.RESTRICTED ? 'restricted' : 'public',
       allowedOrganizationIds: plugin.allowedOrganizationIds,
-      authorName: edits.authorName,
-      authorUrl: edits.authorUrl,
       logo: edits.logo,
       logoDark: edits.logoDark,
     };

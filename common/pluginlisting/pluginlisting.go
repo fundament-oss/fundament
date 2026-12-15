@@ -21,6 +21,7 @@ const (
 	MaxDisplayName      = 255
 	MaxDescriptionShort = 255
 	MaxLicense          = 64
+	MaxAuthorName       = 255
 	MaxTags             = 20
 )
 
@@ -30,7 +31,8 @@ type Fields struct {
 	DescriptionShort string
 	RepositoryURL    string
 	License          string
-	Tags             []string
+	AuthorName       string
+	AuthorURL        string
 }
 
 // FromDefinition maps a parsed definition onto the listing. The one-line
@@ -47,25 +49,9 @@ func FromDefinition(def *pluginruntime.PluginDefinition) Fields {
 		DescriptionShort: def.Metadata.Description,
 		RepositoryURL:    def.Metadata.URLs.Repository,
 		License:          def.Metadata.License,
-		Tags:             normalizeTags(def.Metadata.Tags),
+		AuthorName:       def.Metadata.Author,
+		AuthorURL:        def.Metadata.AuthorURL,
 	}
-}
-
-// normalizeTags trims each tag and drops repeats, so "tls " and "tls" do not
-// become two entries in the shared vocabulary. A blank tag stays for Validate.
-func normalizeTags(tags []string) []string {
-	if tags == nil {
-		return nil
-	}
-	out := make([]string, 0, len(tags))
-	for _, tag := range tags {
-		tag = strings.TrimSpace(tag)
-		if tag != "" && slices.Contains(out, tag) {
-			continue
-		}
-		out = append(out, tag)
-	}
-	return out
 }
 
 // FromManifest parses manifest and returns its listing fields.
@@ -75,6 +61,17 @@ func FromManifest(manifest []byte) (Fields, error) {
 		return Fields{}, fmt.Errorf("parsing plugin definition: %w", err)
 	}
 	return FromDefinition(&def), nil
+}
+
+// CheckDefinition is the push-time gate: it refuses the retired listing fields
+// and fields the listing cannot hold. Approval only runs Validate, so versions
+// stored before tags and categories were retired stay approvable.
+func CheckDefinition(def *pluginruntime.PluginDefinition) error {
+	if len(def.Metadata.Tags) > 0 || len(def.Metadata.Categories) > 0 {
+		return errors.New("metadata.tags and metadata.categories are not supported; edit them on the listing in the marketplace")
+	}
+	fields := FromDefinition(def)
+	return fields.Validate()
 }
 
 // Validate rejects fields the listing cannot hold, so a version is refused at
@@ -89,18 +86,32 @@ func (f *Fields) Validate() error {
 	if n := utf8.RuneCountInString(f.License); n > MaxLicense {
 		return fmt.Errorf("metadata.license is %d characters, the maximum is %d", n, MaxLicense)
 	}
+	if n := utf8.RuneCountInString(f.AuthorName); n > MaxAuthorName {
+		return fmt.Errorf("metadata.author is %d characters, the maximum is %d", n, MaxAuthorName)
+	}
 	if f.RepositoryURL != "" && !IsWebURL(f.RepositoryURL) {
 		return fmt.Errorf("metadata.urls.repository %q is not an http or https URL", f.RepositoryURL)
 	}
-	if len(f.Tags) > MaxTags {
-		return fmt.Errorf("metadata.tags has %d entries, the maximum is %d", len(f.Tags), MaxTags)
-	}
-	for _, tag := range f.Tags {
-		if strings.TrimSpace(tag) == "" {
-			return errors.New("metadata.tags contains a blank tag")
-		}
+	if f.AuthorURL != "" && !IsWebURL(f.AuthorURL) {
+		return fmt.Errorf("metadata.authorUrl %q is not an http or https URL", f.AuthorURL)
 	}
 	return nil
+}
+
+// NormalizeTags trims each tag and drops repeats, so "tls " and "tls" do not
+// become two entries in the shared vocabulary. It refuses a blank tag.
+func NormalizeTags(tags []string) ([]string, error) {
+	out := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		if tag == "" {
+			return nil, errors.New("tags contains a blank tag")
+		}
+		if !slices.Contains(out, tag) {
+			out = append(out, tag)
+		}
+	}
+	return out, nil
 }
 
 // IsWebURL reports whether value is an absolute http(s) URL with a host. A

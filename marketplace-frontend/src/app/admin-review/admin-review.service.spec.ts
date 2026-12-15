@@ -215,8 +215,7 @@ describe('AdminReviewService.getSubmission', () => {
                   listingChanges: {
                     description: '## Rewritten',
                     categoryIds: ['c1'],
-                    authorName: 'Jetstack',
-                    authorUrl: '',
+                    tags: ['tls'],
                     image: '',
                     logo: 'data:image/svg+xml;base64,bmV3',
                     logoDark: '',
@@ -227,7 +226,12 @@ describe('AdminReviewService.getSubmission', () => {
               }),
             getPlugin: () =>
               of({
-                plugin: { displayName: 'Cert Manager', description: '## Old', categoryIds: ['c1'] },
+                plugin: {
+                  displayName: 'Cert Manager',
+                  description: '## Old',
+                  categoryIds: ['c1'],
+                  tags: [],
+                },
               }),
             getPluginVersion: () =>
               of({
@@ -237,9 +241,10 @@ describe('AdminReviewService.getSubmission', () => {
                   definitionListing: {
                     displayName: 'Cert Manager',
                     descriptionShort: 'Issues certificates.',
-                    tags: ['tls'],
                     repositoryUrl: 'https://example.com/repo',
                     license: 'Apache-2.0',
+                    authorName: 'Jetstack',
+                    authorUrl: '',
                   },
                 },
               }),
@@ -261,7 +266,8 @@ describe('AdminReviewService.getSubmission', () => {
       expect.objectContaining({
         descriptionChanged: true,
         categoriesChanged: false,
-        authorName: 'Jetstack',
+        tags: ['tls'],
+        tagsChanged: true,
         features: [{ title: 'Issuers', body: 'Many.' }],
       }),
     );
@@ -271,8 +277,7 @@ describe('AdminReviewService.getSubmission', () => {
         displayNameChanged: false,
         descriptionShort: 'Issues certificates.',
         descriptionShortChanged: true,
-        tags: ['tls'],
-        tagsChanged: true,
+        authorName: 'Jetstack',
         repositoryUrl: 'https://example.com/repo',
         license: 'Apache-2.0',
       }),

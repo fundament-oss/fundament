@@ -22,9 +22,11 @@ import '@nldd/design-system/checkbox-field';
 import '@nldd/design-system/file-field';
 import '@nldd/design-system/form';
 import '@nldd/design-system/form-actions';
+import '@nldd/design-system/menu';
 import '@nldd/design-system/radio-button-field';
 import '@nldd/design-system/radio-button-group';
 import '@nldd/design-system/text-field';
+import '@nldd/design-system/token-field';
 import '@nldd/design-system/validation-list';
 
 // Limits mirror registry.v1.UpdatePluginRequest's validation.
@@ -32,7 +34,8 @@ export const MAX_DESCRIPTION = 8000;
 export const MAX_CATEGORIES = 10;
 export const MAX_FEATURES = 20;
 export const MAX_LINKS = 20;
-export const MAX_AUTHOR_NAME = 255;
+export const MAX_TAGS = 20;
+export const MAX_TAG_LENGTH = 64;
 export const MAX_IMAGE = 512;
 // pluginruntime.MaxLogoBytes; the server also checks the SVG is safe to show.
 export const MAX_LOGO_BYTES = 16 * 1024;
@@ -89,6 +92,9 @@ export default class PluginListingEditComponent implements OnInit {
 
   categories = signal<Category[]>([]);
 
+  // Existing tags to suggest; a new one can still be typed.
+  tagSuggestions = signal<string[]>([]);
+
   // One organization ID per line, kept as typed so a half-written line is not
   // reformatted under the cursor.
   allowedOrganizationsText = signal('');
@@ -131,11 +137,11 @@ export default class PluginListingEditComponent implements OnInit {
     if (listing.categoryIds.length > MAX_CATEGORIES) {
       errors['categories'] = `Pick at most ${MAX_CATEGORIES} categories.`;
     }
-    if (listing.authorName.length > MAX_AUTHOR_NAME) {
-      errors['authorName'] = `At most ${MAX_AUTHOR_NAME} characters.`;
-    }
-    if (listing.authorUrl !== '' && !isAbsoluteUrl(listing.authorUrl)) {
-      errors['authorUrl'] = 'Enter a full URL, starting with https://.';
+    if (listing.tags.length > MAX_TAGS) {
+      errors['tags'] = `Add at most ${MAX_TAGS} tags.`;
+    } else {
+      const long = listing.tags.find((tag) => tag.length > MAX_TAG_LENGTH);
+      if (long) errors['tags'] = `"${long}" is longer than ${MAX_TAG_LENGTH} characters.`;
     }
     if (listing.image.length > MAX_IMAGE) {
       errors['image'] = `At most ${MAX_IMAGE} characters.`;
@@ -180,9 +186,11 @@ export default class PluginListingEditComponent implements OnInit {
     }
 
     try {
-      const [listing, categories] = await Promise.all([
+      const [listing, categories, tags] = await Promise.all([
         this.service.getListing(id),
         this.service.listCategories(),
+        // Suggestions only: without them a tag can still be typed.
+        this.service.listTags().catch(() => []),
       ]);
       if (!listing) {
         this.errorMessage.set('Plugin not found');
@@ -190,6 +198,7 @@ export default class PluginListingEditComponent implements OnInit {
       }
       this.load(listing);
       this.categories.set(categories);
+      this.tagSuggestions.set(tags);
       this.titleService.setTitle(`Edit ${listing.synced.displayName} — My plugins`);
     } catch (error) {
       this.errorMessage.set(connectErrorMessage(error));
@@ -216,14 +225,6 @@ export default class PluginListingEditComponent implements OnInit {
     this.patch({ description: inputValue(event) });
   }
 
-  onAuthorNameInput(event: Event) {
-    this.patch({ authorName: inputValue(event) });
-  }
-
-  onAuthorUrlInput(event: Event) {
-    this.patch({ authorUrl: inputValue(event) });
-  }
-
   onImageInput(event: Event) {
     this.patch({ image: inputValue(event) });
   }
@@ -240,6 +241,13 @@ export default class PluginListingEditComponent implements OnInit {
         ? [...current.filter((existing) => existing !== id), id]
         : current.filter((existing) => existing !== id),
     });
+  }
+
+  // Trimmed and deduplicated as the server does, so the field shows what saves.
+  onTagsChange(event: Event) {
+    const { values } = (event as CustomEvent<{ values: string[] }>).detail;
+    const tags = values.map((tag) => tag.trim()).filter((tag) => tag !== '');
+    this.patch({ tags: [...new Set(tags)] });
   }
 
   onVisibilityChange(event: Event) {

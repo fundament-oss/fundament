@@ -22,6 +22,7 @@ import {
   WithdrawPluginVersionResponseSchema,
   UpdatePluginResponseSchema,
   ListCategoriesResponseSchema as ListRegistryCategoriesResponseSchema,
+  ListTagsResponseSchema,
 } from '../../generated/registry/v1/publication_pb';
 import { ListingDraftSchema, SubmissionStatus } from '../../generated/marketplace/v1/common_pb';
 import * as fx from './fixtures';
@@ -129,11 +130,10 @@ export function createDemoRegistryTransport(): Transport {
             pendingListing: create(ListingDraftSchema, {
               description: req.description,
               categoryIds: req.categoryIds,
+              tags: req.tags,
               image: req.image,
               features: req.features,
               documentationLinks: req.documentationLinks,
-              authorName: req.authorName,
-              authorUrl: req.authorUrl,
               logo: logoDataUri(req.logo),
               logoDark: logoDataUri(req.logoDark),
             }),
@@ -144,6 +144,11 @@ export function createDemoRegistryTransport(): Transport {
       listCategories: async () => {
         await delay(80);
         return create(ListRegistryCategoriesResponseSchema, { categories: fx.categories });
+      },
+      listTags: async () => {
+        await delay(80);
+        const tags = new Set(fx.authoredPlugins.flatMap((plugin) => plugin.tags));
+        return create(ListTagsResponseSchema, { tags: [...tags].sort() });
       },
     });
   });

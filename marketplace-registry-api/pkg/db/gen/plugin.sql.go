@@ -147,7 +147,7 @@ func (q *Queries) PluginCategoryInsert(ctx context.Context, arg PluginCategoryIn
 const pluginCreate = `-- name: PluginCreate :one
 INSERT INTO appstore.plugins (
 	organization_id, name, display_name, description_short, description,
-	image, repository_url, license, visibility
+	image, repository_url, license, author_name, author_url, visibility
 ) VALUES (
 	$1::uuid,
 	$2::text,
@@ -157,7 +157,9 @@ INSERT INTO appstore.plugins (
 	$6::text,
 	$7::text,
 	$8::text,
-	$9::text
+	$9::text,
+	$10::text,
+	$11::text
 )
 RETURNING id
 `
@@ -171,6 +173,8 @@ type PluginCreateParams struct {
 	Image            string
 	RepositoryUrl    pgtype.Text
 	License          string
+	AuthorName       pgtype.Text
+	AuthorUrl        pgtype.Text
 	Visibility       string
 }
 
@@ -186,6 +190,8 @@ func (q *Queries) PluginCreate(ctx context.Context, arg PluginCreateParams) (uui
 		arg.Image,
 		arg.RepositoryUrl,
 		arg.License,
+		arg.AuthorName,
+		arg.AuthorUrl,
 		arg.Visibility,
 	)
 	var id uuid.UUID

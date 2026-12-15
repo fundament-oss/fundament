@@ -3,6 +3,7 @@ package registry_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,8 +54,7 @@ func approveVersion(t *testing.T, env *testEnv, client registryClient, versionID
 }
 
 // approveListing pushes and approves a new newest version of plugin, and
-// returns the listing as it reads afterwards. The manifest keeps the plugin's
-// tags, which approval syncs from it.
+// returns the listing as it reads afterwards.
 func approveListing(t *testing.T, env *testEnv, client registryClient, plugin *registryv1.Plugin) *registryv1.Plugin {
 	t.Helper()
 	ctx := context.Background()
@@ -65,13 +65,9 @@ func approveListing(t *testing.T, env *testEnv, client registryClient, plugin *r
 	require.NoError(t, err)
 
 	version := fmt.Sprintf("2.0.%d", len(versions.GetVersions()))
-	metadata := "version: " + version
-	if len(plugin.GetTags()) > 0 {
-		metadata += "\n  tags: [" + strings.Join(plugin.GetTags(), ", ") + "]"
-	}
 	manifest := strings.NewReplacer(
 		"name: postgres-operator", "name: "+plugin.GetName(),
-		"version: 1.2.3", metadata,
+		"version: 1.2.3", "version: "+version,
 	).Replace(testManifest)
 	approveVersion(t, env, client, pushVersion(t, client, plugin.GetId(), version, manifest))
 
@@ -96,7 +92,7 @@ func TestUpdatePluginHoldsListingEditsUntilApproval(t *testing.T) {
 	got := updatePlugin(t, client, registryv1.UpdatePluginRequest_builder{
 		PluginId:    plugin.GetId(),
 		Description: "A long write-up.",
-		AuthorName:  "Example",
+		Tags:        []string{"database", " operator ", "database"},
 		Image:       "ghcr.io/example/postgres-operator:1.2.3",
 		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 	}.Build())
@@ -104,12 +100,13 @@ func TestUpdatePluginHoldsListingEditsUntilApproval(t *testing.T) {
 	assert.Equal(t, plugin.GetDescription(), got.GetDescription(), "the live listing is unchanged")
 	require.NotNil(t, got.GetPendingListing())
 	assert.Equal(t, "A long write-up.", got.GetPendingListing().GetDescription())
-	assert.Equal(t, "Example", got.GetPendingListing().GetAuthorName())
+	assert.Empty(t, got.GetTags(), "the live listing keeps its tags")
+	assert.Equal(t, []string{"database", "operator"}, got.GetPendingListing().GetTags(), "tags are trimmed and deduplicated")
 
 	approved := approveListing(t, env, client, plugin)
 
 	assert.Equal(t, "A long write-up.", approved.GetDescription())
-	assert.Equal(t, "Example", approved.GetAuthorName())
+	assert.ElementsMatch(t, []string{"database", "operator"}, approved.GetTags())
 	assert.Equal(t, "ghcr.io/example/postgres-operator:1.2.3", approved.GetImage())
 	assert.Nil(t, approved.GetPendingListing(), "an applied draft is cleared")
 }
@@ -193,11 +190,6 @@ func TestUpdatePluginRejectsANonWebURL(t *testing.T) {
 	plugin := createPlugin(t, client, "postgres-operator")
 
 	for name, req := range map[string]*registryv1.UpdatePluginRequest{
-		"author": registryv1.UpdatePluginRequest_builder{
-			PluginId:   plugin.GetId(),
-			AuthorUrl:  "javascript:alert(1)",
-			Visibility: registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
-		}.Build(),
 		"documentation link": registryv1.UpdatePluginRequest_builder{
 			PluginId: plugin.GetId(),
 			DocumentationLinks: []*marketplacev1.DocumentationLink{marketplacev1.DocumentationLink_builder{
@@ -285,4 +277,60 @@ func TestUpdatePluginReplacesAnUnreadableDraft(t *testing.T) {
 		Visibility:  registryv1.PluginVisibility_PLUGIN_VISIBILITY_PUBLIC,
 	}.Build())
 	assert.Equal(t, "Rewritten", got.GetPendingListing().GetDescription())
+}
+
+// Tags and categories are edited on the listing, so a push that declares them
+// is refused rather than silently ignored.
+func TestCreatePluginVersionRefusesListingOwnedMetadata(t *testing.T) {
+	for name, line := range map[string]string{
+		"tags":       "  tags: [database]",
+		"categories": "  categories: [Databases]",
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t)
+			_, client := newOrgClient(t, env)
+			plugin := createPlugin(t, client, "postgres-operator")
+
+			manifest := strings.Replace(testManifest, "  version: 1.2.3\n", "  version: 1.2.3\n"+line+"\n", 1)
+			_, err := client.CreatePluginVersion(context.Background(), registryv1.CreatePluginVersionRequest_builder{
+				PluginId: plugin.GetId(),
+				Version:  "1.2.3",
+				Manifest: []byte(manifest),
+			}.Build())
+			require.Error(t, err)
+			assert.Equal(t, connect.CodeInvalidArgument, connectCode(err))
+			assert.Contains(t, err.Error(), "metadata.tags and metadata.categories")
+		})
+	}
+}
+
+// The author comes from definition.yaml: approval copies it onto the listing.
+func TestApprovalSyncsTheAuthorFromTheDefinition(t *testing.T) {
+	env := newTestEnv(t)
+	_, client := newOrgClient(t, env)
+	plugin := createPlugin(t, client, "postgres-operator")
+
+	manifest := strings.Replace(testManifest, "  version: 1.2.3\n",
+		"  version: 2.0.0\n  author: Example\n  authorUrl: https://example.com\n", 1)
+	approveVersion(t, env, client, pushVersion(t, client, plugin.GetId(), "2.0.0", manifest))
+
+	approved := getPlugin(t, client, plugin.GetId())
+	assert.Equal(t, "Example", approved.GetAuthorName())
+	assert.Equal(t, "https://example.com", approved.GetAuthorUrl())
+}
+
+// The editor suggests the shared vocabulary, so another publisher's tags show.
+func TestListTagsServesTheSharedVocabulary(t *testing.T) {
+	env := newTestEnv(t)
+	_, mine := newOrgClient(t, env)
+	_, err := env.adminPool.Exec(context.Background(),
+		`INSERT INTO appstore.tags (name) VALUES ('zz-other-publisher'), ('aa-other-publisher')`)
+	require.NoError(t, err)
+
+	resp, err := mine.ListTags(context.Background(), registryv1.ListTagsRequest_builder{}.Build())
+	require.NoError(t, err)
+	tags := resp.GetTags()
+	require.Contains(t, tags, "aa-other-publisher")
+	require.Contains(t, tags, "zz-other-publisher")
+	assert.Less(t, slices.Index(tags, "aa-other-publisher"), slices.Index(tags, "zz-other-publisher"), "sorted by name")
 }

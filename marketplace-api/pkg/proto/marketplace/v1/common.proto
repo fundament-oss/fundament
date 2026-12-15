@@ -105,11 +105,14 @@ message DocumentationLink {
 // listing will read once they are approved. A feature block or link without an
 // id is new.
 message ListingDraft {
+  // The author is owned by definition.yaml.
+  reserved 40, 50;
+  reserved author_name, author_url;
+
   string description = 10;
   repeated string category_ids = 20;
+  repeated string tags = 100;
   string image = 30;
-  string author_name = 40;
-  string author_url = 50;
   // Data URIs; empty means no logo.
   string logo = 60;
   string logo_dark = 70;
@@ -136,12 +139,13 @@ message PluginDefinitionMetadata {
   string version = 30;
   string description = 40;
   string author = 50;
+  string author_url = 100;
   string license = 60;
-  // The listing logo is uploaded in the marketplace, not declared here.
-  reserved 70;
-  reserved icon;
+  // The listing logo, tags and categories are edited in the marketplace, not
+  // declared here.
+  reserved 70, 90;
+  reserved icon, tags;
   PluginURLs urls = 80;
-  repeated string tags = 90;
 }
 message PluginURLs {
   string homepage = 10;

@@ -149,17 +149,19 @@ type PluginMetadata struct {
 	Version     string `yaml:"version"`
 	Description string `yaml:"description"`
 	Author      string `yaml:"author"`
-	License     string `yaml:"license"`
+	// AuthorURL links the author's name in the console and marketplace.
+	AuthorURL string `yaml:"authorUrl"`
+	License   string `yaml:"license"`
 	// Icon and IconDark are retired: the listing logo is uploaded in the
 	// marketplace. Still read so stored manifests of older versions parse;
 	// ValidateIcons refuses them on push.
 	Icon     string     `yaml:"icon"`
 	IconDark string     `yaml:"iconDark"`
 	URLs     PluginURLs `yaml:"urls"`
-	Tags     []string   `yaml:"tags"`
-	// Marketplace categories by name, from the registry's curated set (its
-	// ListCategories). functl resolves them when it creates the listing; a
-	// plugin with none is listed under Other.
+	// Tags and Categories are retired: both are edited on the listing in the
+	// marketplace. Still read so stored manifests of older versions parse;
+	// pluginlisting.CheckDefinition refuses them on push.
+	Tags       []string `yaml:"tags"`
 	Categories []string `yaml:"categories"`
 }
 

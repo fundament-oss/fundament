@@ -17,14 +17,16 @@ func TestFromDefinition(t *testing.T) {
 	def.Metadata.Description = "Issues certificates."
 	def.Metadata.License = "Apache-2.0"
 	def.Metadata.URLs.Repository = "https://example.com/repo"
-	def.Metadata.Tags = []string{"tls", "security"}
+	def.Metadata.Author = "Jetstack"
+	def.Metadata.AuthorURL = "https://jetstack.io"
 
 	assert.Equal(t, Fields{
 		DisplayName:      "Cert Manager",
 		DescriptionShort: "Issues certificates.",
 		RepositoryURL:    "https://example.com/repo",
 		License:          "Apache-2.0",
-		Tags:             []string{"tls", "security"},
+		AuthorName:       "Jetstack",
+		AuthorURL:        "https://jetstack.io",
 	}, FromDefinition(def))
 }
 
@@ -55,14 +57,24 @@ func TestValidate(t *testing.T) {
 	long = Fields{DescriptionShort: strings.Repeat("é", MaxDescriptionShort+1)}
 	require.ErrorContains(t, long.Validate(), "description")
 
-	long = Fields{Tags: make([]string, MaxTags+1)}
-	for i := range long.Tags {
-		long.Tags[i] = "t"
-	}
-	require.ErrorContains(t, long.Validate(), "maximum")
+	long = Fields{AuthorName: strings.Repeat("a", MaxAuthorName+1)}
+	require.ErrorContains(t, long.Validate(), "metadata.author")
 
-	blank := Fields{Tags: []string{"tls", "  "}}
-	require.ErrorContains(t, blank.Validate(), "blank tag")
+	script := Fields{AuthorURL: "javascript:alert(1)"}
+	require.ErrorContains(t, script.Validate(), "metadata.authorUrl")
+}
+
+func TestCheckDefinitionRefusesListingOwnedFields(t *testing.T) {
+	def := &pluginruntime.PluginDefinition{}
+	def.Metadata.Name = "cert-manager"
+	require.NoError(t, CheckDefinition(def))
+
+	def.Metadata.Tags = []string{"tls"}
+	require.ErrorContains(t, CheckDefinition(def), "metadata.tags")
+
+	def.Metadata.Tags = nil
+	def.Metadata.Categories = []string{"Security"}
+	require.ErrorContains(t, CheckDefinition(def), "metadata.categories")
 }
 
 func TestIsNewest(t *testing.T) {
@@ -89,15 +101,13 @@ func TestIsNewest(t *testing.T) {
 	}
 }
 
-func TestFromDefinitionNormalizesTags(t *testing.T) {
-	def := &pluginruntime.PluginDefinition{}
-	def.Metadata.Name = "cert-manager"
-	def.Metadata.Tags = []string{"tls ", "tls", " security", " "}
+func TestNormalizeTags(t *testing.T) {
+	tags, err := NormalizeTags([]string{"tls ", "tls", " security"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tls", "security"}, tags)
 
-	fields := FromDefinition(def)
-
-	assert.Equal(t, []string{"tls", "security", ""}, fields.Tags)
-	require.Error(t, fields.Validate(), "a blank tag still fails validation")
+	_, err = NormalizeTags([]string{"tls", " "})
+	require.ErrorContains(t, err, "blank tag")
 }
 
 func TestValidateRepositoryURL(t *testing.T) {

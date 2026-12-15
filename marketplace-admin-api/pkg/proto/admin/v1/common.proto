@@ -120,11 +120,16 @@ message PluginVersion {
 
 // The listing fields a plugin's definition.yaml owns.
 message DefinitionListing {
+  // Tags are edited on the listing.
+  reserved 30;
+  reserved tags;
+
   string display_name = 10;
   string description_short = 20;
-  repeated string tags = 30;
   string repository_url = 40;
   string license = 50;
+  string author_name = 60;
+  string author_url = 70;
 }
 
 // A Fundament staff member who decided a submission (dcim.users). Name only:

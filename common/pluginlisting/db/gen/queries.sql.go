@@ -16,20 +16,16 @@ const pluginApplyDraftContent = `-- name: PluginApplyDraftContent :exec
 UPDATE appstore.plugins SET
 	description = $1::text,
 	image = $2::text,
-	author_name = $3::text,
-	author_url = $4::text,
-	logo = $5::text,
-	logo_dark = $6::text,
+	logo = $3::text,
+	logo_dark = $4::text,
 	updated = now()
-WHERE id = $7::uuid
+WHERE id = $5::uuid
   AND deleted IS NULL
 `
 
 type PluginApplyDraftContentParams struct {
 	Description string
 	Image       string
-	AuthorName  pgtype.Text
-	AuthorUrl   pgtype.Text
 	Logo        string
 	LogoDark    string
 	ID          uuid.UUID
@@ -39,8 +35,6 @@ func (q *Queries) PluginApplyDraftContent(ctx context.Context, arg PluginApplyDr
 	_, err := q.db.Exec(ctx, pluginApplyDraftContent,
 		arg.Description,
 		arg.Image,
-		arg.AuthorName,
-		arg.AuthorUrl,
 		arg.Logo,
 		arg.LogoDark,
 		arg.ID,
@@ -289,8 +283,10 @@ UPDATE appstore.plugins SET
 	description_short = $2::text,
 	repository_url = $3::text,
 	license = $4::text,
+	author_name = $5::text,
+	author_url = $6::text,
 	updated = now()
-WHERE id = $5::uuid
+WHERE id = $7::uuid
   AND deleted IS NULL
 `
 
@@ -299,6 +295,8 @@ type PluginSyncDefinitionFieldsParams struct {
 	DescriptionShort string
 	RepositoryUrl    pgtype.Text
 	License          string
+	AuthorName       pgtype.Text
+	AuthorUrl        pgtype.Text
 	ID               uuid.UUID
 }
 
@@ -308,6 +306,8 @@ func (q *Queries) PluginSyncDefinitionFields(ctx context.Context, arg PluginSync
 		arg.DescriptionShort,
 		arg.RepositoryUrl,
 		arg.License,
+		arg.AuthorName,
+		arg.AuthorUrl,
 		arg.ID,
 	)
 	return err

@@ -39,15 +39,12 @@ metadata:
   version: v1.17.2
   description: Automated TLS certificate management for Kubernetes using cert-manager.
   author: Fundament
+  authorUrl: https://fundament.io
   license: Apache-2.0
   urls:
     homepage: https://cert-manager.io
     repository: https://github.com/cert-manager/cert-manager
     documentation: https://cert-manager.io/docs
-  tags:
-    - certificates
-    - tls
-    - security
 spec:
   permissions:
     capabilities:
@@ -105,7 +102,7 @@ The definition is validated by `plugin-sdk/pluginruntime/LoadDefinition()` which
 
 === Definition structure
 
-* **metadata** (top-level): Identifying information (name, displayName, version, description, author, license, urls, tags). The logo is not declared here: it is uploaded on the listing (link:/funs/fun-20[FUN-20]), and a definition that sets `icon` or `iconDark` is refused on push.
+* **metadata** (top-level): Identifying information (name, displayName, version, description, author, authorUrl, license, urls). The logo, tags and categories are not declared here: they are edited on the listing (link:/funs/fun-20[FUN-20]), and a definition that sets `icon`, `iconDark`, `tags` or `categories` is refused on push.
 * **spec**: Behavioral configuration of the plugin, containing the fields below.
 * **permissions**: What the plugin needs from the platform.
 ** `capabilities`: Simple string list (e.g. `internet_access`).

@@ -1062,9 +1062,10 @@ type DefinitionListing struct {
 	state                       protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_DisplayName      string                 `protobuf:"bytes,10,opt,name=display_name,json=displayName"`
 	xxx_hidden_DescriptionShort string                 `protobuf:"bytes,20,opt,name=description_short,json=descriptionShort"`
-	xxx_hidden_Tags             []string               `protobuf:"bytes,30,rep,name=tags"`
 	xxx_hidden_RepositoryUrl    string                 `protobuf:"bytes,40,opt,name=repository_url,json=repositoryUrl"`
 	xxx_hidden_License          string                 `protobuf:"bytes,50,opt,name=license"`
+	xxx_hidden_AuthorName       string                 `protobuf:"bytes,60,opt,name=author_name,json=authorName"`
+	xxx_hidden_AuthorUrl        string                 `protobuf:"bytes,70,opt,name=author_url,json=authorUrl"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -1108,13 +1109,6 @@ func (x *DefinitionListing) GetDescriptionShort() string {
 	return ""
 }
 
-func (x *DefinitionListing) GetTags() []string {
-	if x != nil {
-		return x.xxx_hidden_Tags
-	}
-	return nil
-}
-
 func (x *DefinitionListing) GetRepositoryUrl() string {
 	if x != nil {
 		return x.xxx_hidden_RepositoryUrl
@@ -1129,16 +1123,26 @@ func (x *DefinitionListing) GetLicense() string {
 	return ""
 }
 
+func (x *DefinitionListing) GetAuthorName() string {
+	if x != nil {
+		return x.xxx_hidden_AuthorName
+	}
+	return ""
+}
+
+func (x *DefinitionListing) GetAuthorUrl() string {
+	if x != nil {
+		return x.xxx_hidden_AuthorUrl
+	}
+	return ""
+}
+
 func (x *DefinitionListing) SetDisplayName(v string) {
 	x.xxx_hidden_DisplayName = v
 }
 
 func (x *DefinitionListing) SetDescriptionShort(v string) {
 	x.xxx_hidden_DescriptionShort = v
-}
-
-func (x *DefinitionListing) SetTags(v []string) {
-	x.xxx_hidden_Tags = v
 }
 
 func (x *DefinitionListing) SetRepositoryUrl(v string) {
@@ -1149,14 +1153,23 @@ func (x *DefinitionListing) SetLicense(v string) {
 	x.xxx_hidden_License = v
 }
 
+func (x *DefinitionListing) SetAuthorName(v string) {
+	x.xxx_hidden_AuthorName = v
+}
+
+func (x *DefinitionListing) SetAuthorUrl(v string) {
+	x.xxx_hidden_AuthorUrl = v
+}
+
 type DefinitionListing_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	DisplayName      string
 	DescriptionShort string
-	Tags             []string
 	RepositoryUrl    string
 	License          string
+	AuthorName       string
+	AuthorUrl        string
 }
 
 func (b0 DefinitionListing_builder) Build() *DefinitionListing {
@@ -1165,9 +1178,10 @@ func (b0 DefinitionListing_builder) Build() *DefinitionListing {
 	_, _ = b, x
 	x.xxx_hidden_DisplayName = b.DisplayName
 	x.xxx_hidden_DescriptionShort = b.DescriptionShort
-	x.xxx_hidden_Tags = b.Tags
 	x.xxx_hidden_RepositoryUrl = b.RepositoryUrl
 	x.xxx_hidden_License = b.License
+	x.xxx_hidden_AuthorName = b.AuthorName
+	x.xxx_hidden_AuthorUrl = b.AuthorUrl
 	return m0
 }
 
@@ -1827,14 +1841,17 @@ const file_admin_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"menu_icons\x18\x8c\x01 \x03(\tR\tmenuIcons\x12\x1b\n" +
 	"\bmanifest\x18\x96\x01 \x01(\fR\bmanifest\x12K\n" +
-	"\x12definition_listing\x18\xa0\x01 \x01(\v2\x1b.admin.v1.DefinitionListingR\x11definitionListing\"\xb8\x01\n" +
+	"\x12definition_listing\x18\xa0\x01 \x01(\v2\x1b.admin.v1.DefinitionListingR\x11definitionListing\"\xf0\x01\n" +
 	"\x11DefinitionListing\x12!\n" +
 	"\fdisplay_name\x18\n" +
 	" \x01(\tR\vdisplayName\x12+\n" +
-	"\x11description_short\x18\x14 \x01(\tR\x10descriptionShort\x12\x12\n" +
-	"\x04tags\x18\x1e \x03(\tR\x04tags\x12%\n" +
+	"\x11description_short\x18\x14 \x01(\tR\x10descriptionShort\x12%\n" +
 	"\x0erepository_url\x18( \x01(\tR\rrepositoryUrl\x12\x18\n" +
-	"\alicense\x182 \x01(\tR\alicense\".\n" +
+	"\alicense\x182 \x01(\tR\alicense\x12\x1f\n" +
+	"\vauthor_name\x18< \x01(\tR\n" +
+	"authorName\x12\x1d\n" +
+	"\n" +
+	"author_url\x18F \x01(\tR\tauthorUrlJ\x04\b\x1e\x10\x1fR\x04tags\".\n" +
 	"\bReviewer\x12\x0e\n" +
 	"\x02id\x18\n" +
 	" \x01(\tR\x02id\x12\x12\n" +

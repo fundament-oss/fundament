@@ -10,13 +10,14 @@
 -- upsert keyed on the stable UUIDs below, so the Job can run this unconditionally
 -- on every deploy: a fresh database gets the catalog, and an existing one has
 -- those rows reconciled to whatever this file says (added plugins inserted,
--- edited descriptions/links refreshed). The exception is cert-manager's tags:
--- they are keyed on name and only inserted, since a version push or approval
--- may already have created them under a random id. A listing is reconciled only until a
+-- edited descriptions/links refreshed). The exceptions are keyed on name and
+-- only inserted, since an approval may already have created them under a random
+-- id: cert-manager's tags and external-dns's listing. A listing is reconciled only until a
 -- version of it is first approved: from then on approval owns its listing
 -- fields, logos, tags, categories and documentation links (FUN-20), and a
 -- deploy must not overwrite them. display_name, description_short and
--- repository_url are seeded once.
+-- repository_url are seeded once; approval syncs them, and the author, from
+-- definition.yaml.
 --
 -- The association rows (categories_plugins, plugins_tags, preset_plugins) are
 -- insert-only: new links are added, but removing a link, re-categorizing a
@@ -47,13 +48,13 @@ INSERT INTO appstore.tags (id, name) VALUES
     ('019b4000-5000-7000-8000-00000000000a', 'Grafana stack')
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
 
--- cert-manager's, spelled as its definition.yaml spells them. Keyed on the
--- name: a version push or approval may already have created one under a
--- random id.
+-- Keyed on the name: an approval may already have created one under a random
+-- id.
 INSERT INTO appstore.tags (id, name) VALUES
     ('019b4000-5000-7000-8000-00000000000b', 'certificates'),
     ('019b4000-5000-7000-8000-00000000000c', 'tls'),
-    ('019b4000-5000-7000-8000-00000000000d', 'security')
+    ('019b4000-5000-7000-8000-00000000000d', 'security'),
+    ('019b4000-5000-7000-8000-00000000000e', 'DNS')
 ON CONFLICT (name, deleted) DO NOTHING;
 
 -- Plugins
@@ -354,6 +355,88 @@ WHERE NOT EXISTS (
       AND appstore.plugin_definitions.published IS NOT NULL
 );
 
+-- external-dns, in its own statements: where it was published with --create
+-- before this row existed, the system organization already holds the listing
+-- under a random id, and that listing is left alone.
+INSERT INTO appstore.plugins (id, organization_id, name, display_name, description_short, description, author_name, repository_url, image)
+SELECT '019b4000-3000-7000-8000-000000000012', '019b4000-0000-7000-8000-000000000000', 'external-dns', 'External DNS', 'Automatic DNS record management for Kubernetes resources using ExternalDNS.', '## Overview
+
+Keeps DNS records in step with the cluster. The plugin installs ExternalDNS, which reads DNSEndpoint resources and creates and updates the matching records at a DNS provider.
+
+## Installed versions
+
+- ExternalDNS Helm chart 1.23.0
+
+## Key Features
+
+- **Declarative records**: describe records as DNSEndpoint resources, next to the workloads that need them
+- **Upsert only**: ExternalDNS creates and updates records, and never deletes them
+
+## Limitations
+
+- No DNS provider is configured yet: ExternalDNS runs with the chart''s default provider, AWS Route 53, without credentials, so it writes no records
+- Records come from DNSEndpoint resources only, not from Services or Ingresses
+
+## Use Cases
+
+- Publishing DNS records for workloads from the cluster itself
+- Managing records declaratively alongside the rest of a deployment', 'Fundament', 'https://github.com/kubernetes-sigs/external-dns', ''
+WHERE NOT EXISTS (
+    SELECT 1 FROM appstore.plugins
+    WHERE appstore.plugins.organization_id = '019b4000-0000-7000-8000-000000000000'
+      AND appstore.plugins.name = 'external-dns'
+      AND appstore.plugins.id <> '019b4000-3000-7000-8000-000000000012'
+      AND appstore.plugins.deleted IS NULL
+)
+ON CONFLICT (id) DO UPDATE SET
+    description = EXCLUDED.description,
+    author_name = EXCLUDED.author_name,
+    image = EXCLUDED.image
+WHERE NOT EXISTS (
+    SELECT 1 FROM appstore.plugin_definitions
+    WHERE appstore.plugin_definitions.plugin_id = EXCLUDED.id
+      AND appstore.plugin_definitions.published IS NOT NULL
+);
+
+-- external-dns: Networking, DNS and its documentation. Selected through the
+-- plugin row, so nothing is attached when the statement above left it out.
+INSERT INTO appstore.categories_plugins (plugin_id, category_id)
+SELECT appstore.plugins.id, '019b4000-4000-7000-8000-000000000003'::uuid
+FROM appstore.plugins
+WHERE appstore.plugins.id = '019b4000-3000-7000-8000-000000000012'
+  AND NOT EXISTS (
+      SELECT 1 FROM appstore.plugin_definitions
+      WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
+        AND appstore.plugin_definitions.published IS NOT NULL
+  )
+ON CONFLICT (plugin_id, category_id) DO NOTHING;
+
+INSERT INTO appstore.plugins_tags (plugin_id, tag_id)
+SELECT appstore.plugins.id, appstore.tags.id
+FROM appstore.plugins
+JOIN appstore.tags ON appstore.tags.name = 'DNS' AND appstore.tags.deleted IS NULL
+WHERE appstore.plugins.id = '019b4000-3000-7000-8000-000000000012'
+  AND NOT EXISTS (
+      SELECT 1 FROM appstore.plugin_definitions
+      WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
+        AND appstore.plugin_definitions.published IS NOT NULL
+  )
+ON CONFLICT (plugin_id, tag_id) DO NOTHING;
+
+INSERT INTO appstore.plugin_documentation_links (id, plugin_id, title, url_name, url)
+SELECT '019b4000-6000-7000-8000-0000000000d0'::uuid, appstore.plugins.id, 'Documentation', 'Official documentation', 'https://kubernetes-sigs.github.io/external-dns/latest/'
+FROM appstore.plugins
+WHERE appstore.plugins.id = '019b4000-3000-7000-8000-000000000012'
+  AND NOT EXISTS (
+    SELECT 1 FROM appstore.plugin_definitions
+    WHERE appstore.plugin_definitions.plugin_id = appstore.plugins.id
+      AND appstore.plugin_definitions.published IS NOT NULL
+)
+ON CONFLICT (id) DO UPDATE SET
+    title = EXCLUDED.title,
+    url_name = EXCLUDED.url_name,
+    url = EXCLUDED.url;
+
 -- Logos the listing owns rather than its definition.yaml (FUN-20); set only
 -- while none is uploaded and no version has been approved.
 UPDATE appstore.plugins SET
@@ -411,8 +494,8 @@ WHERE NOT EXISTS (
 )
 ON CONFLICT (plugin_id, category_id) DO NOTHING;
 
--- cert-manager's tags now follow its definition.yaml; drop the edge seeded
--- before that, while the seed still owns the listing.
+-- cert-manager carries the lowercase "certificates" tag below, not this one;
+-- drop the edge while the seed still owns the listing.
 DELETE FROM appstore.plugins_tags
 WHERE appstore.plugins_tags.plugin_id = '019b4000-3000-7000-8000-000000000002'
   AND appstore.plugins_tags.tag_id = '019b4000-5000-7000-8000-000000000004'

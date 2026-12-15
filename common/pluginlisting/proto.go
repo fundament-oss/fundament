@@ -32,9 +32,8 @@ func (d *Draft) Proto() *marketplacev1.ListingDraft {
 	return marketplacev1.ListingDraft_builder{
 		Description:        d.Description,
 		CategoryIds:        categoryIDs,
+		Tags:               d.Tags,
 		Image:              d.Image,
-		AuthorName:         d.AuthorName,
-		AuthorUrl:          d.AuthorURL,
 		Logo:               d.Logo,
 		LogoDark:           d.LogoDark,
 		Features:           features,

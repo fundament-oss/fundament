@@ -85,6 +85,16 @@ func (s *Server) CreatePlugin(
 		return nil, err
 	}
 
+	if req.GetAuthorUrl() != "" {
+		if err := checkWebURL("author_url", req.GetAuthorUrl()); err != nil {
+			return nil, err
+		}
+	}
+	tags, err := pluginlisting.NormalizeTags(req.GetTags())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
 	tx, err := s.db.Pool.Begin(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("begin transaction: %w", err))
@@ -101,6 +111,8 @@ func (s *Server) CreatePlugin(
 		Image:            req.GetImage(),
 		RepositoryUrl:    textOrNull(req.GetRepositoryUrl()),
 		License:          req.GetLicense(),
+		AuthorName:       textOrNull(req.GetAuthorName()),
+		AuthorUrl:        textOrNull(req.GetAuthorUrl()),
 		Visibility:       visibilityToDB(req.GetVisibility()),
 	})
 	if err != nil {
@@ -114,7 +126,7 @@ func (s *Server) CreatePlugin(
 	if err := s.replaceCategories(ctx, qtx, pluginID, req.GetCategoryIds()); err != nil {
 		return nil, err
 	}
-	if err := s.replaceTags(ctx, qtx, pluginID, req.GetTags()); err != nil {
+	if err := s.replaceTags(ctx, qtx, pluginID, tags); err != nil {
 		return nil, err
 	}
 
@@ -277,6 +289,17 @@ func (s *Server) ListCategories(
 	}
 
 	return registryv1.ListCategoriesResponse_builder{Categories: categories}.Build(), nil
+}
+
+func (s *Server) ListTags(
+	ctx context.Context,
+	_ *registryv1.ListTagsRequest,
+) (*registryv1.ListTagsResponse, error) {
+	tags, err := s.queries.TagList(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("listing tags: %w", err))
+	}
+	return registryv1.ListTagsResponse_builder{Tags: tags}.Build(), nil
 }
 
 // registryPluginRow is the shape the list and get rows share, so the projection

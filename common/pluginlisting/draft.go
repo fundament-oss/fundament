@@ -19,9 +19,8 @@ import (
 type Draft struct {
 	Description        string      `json:"description"`
 	CategoryIDs        []uuid.UUID `json:"categoryIds"`
+	Tags               []string    `json:"tags"`
 	Image              string      `json:"image"`
-	AuthorName         string      `json:"authorName"`
-	AuthorURL          string      `json:"authorUrl"`
 	Logo               string      `json:"logo"`     // data: URI; empty means none
 	LogoDark           string      `json:"logoDark"` // data: URI; empty means none
 	Features           []Feature   `json:"features"`
@@ -56,9 +55,8 @@ func (d *Draft) Equal(other *Draft) bool {
 	}
 	return d.Description == other.Description &&
 		sameCategories(d.CategoryIDs, other.CategoryIDs) &&
+		sameTags(d.Tags, other.Tags) &&
 		d.Image == other.Image &&
-		d.AuthorName == other.AuthorName &&
-		d.AuthorURL == other.AuthorURL &&
 		d.Logo == other.Logo &&
 		d.LogoDark == other.LogoDark &&
 		slices.Equal(d.Features, other.Features) &&
@@ -69,6 +67,14 @@ func sameCategories(a, b []uuid.UUID) bool {
 	a, b = slices.Clone(a), slices.Clone(b)
 	SortCategoryIDs(a)
 	SortCategoryIDs(b)
+	return slices.Equal(a, b)
+}
+
+// sameTags compares tags as a set: the listing does not keep their order.
+func sameTags(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
 	return slices.Equal(a, b)
 }
 
@@ -92,8 +98,6 @@ func apply(ctx context.Context, q *db.Queries, pluginID uuid.UUID, draft *Draft)
 		ID:          pluginID,
 		Description: draft.Description,
 		Image:       draft.Image,
-		AuthorName:  optionalText(draft.AuthorName),
-		AuthorUrl:   optionalText(draft.AuthorURL),
 		Logo:        draft.Logo,
 		LogoDark:    draft.LogoDark,
 	}); err != nil {
@@ -109,10 +113,34 @@ func apply(ctx context.Context, q *db.Queries, pluginID uuid.UUID, draft *Draft)
 		}
 	}
 
+	if err := applyTags(ctx, q, pluginID, draft.Tags); err != nil {
+		return err
+	}
 	if err := applyFeatures(ctx, q, pluginID, draft.Features); err != nil {
 		return err
 	}
 	return applyLinks(ctx, q, pluginID, draft.DocumentationLinks)
+}
+
+func applyTags(ctx context.Context, q *db.Queries, pluginID uuid.UUID, tags []string) error {
+	if err := q.PluginTagsDelete(ctx, db.PluginTagsDeleteParams{PluginID: pluginID}); err != nil {
+		return fmt.Errorf("clearing tags: %w", err)
+	}
+	for _, name := range tags {
+		// Insert-then-select: either this call created the tag or a committed
+		// one already exists, so the select finds it in both cases.
+		if err := q.TagInsertIfMissing(ctx, db.TagInsertIfMissingParams{Name: name}); err != nil {
+			return fmt.Errorf("creating tag: %w", err)
+		}
+		tagID, err := q.TagGetByName(ctx, db.TagGetByNameParams{Name: name})
+		if err != nil {
+			return fmt.Errorf("resolving tag: %w", err)
+		}
+		if err := q.PluginTagInsert(ctx, db.PluginTagInsertParams{PluginID: pluginID, TagID: tagID}); err != nil {
+			return fmt.Errorf("attaching tag: %w", err)
+		}
+	}
+	return nil
 }
 
 func applyFeatures(ctx context.Context, q *db.Queries, pluginID uuid.UUID, features []Feature) error {

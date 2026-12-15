@@ -103,7 +103,7 @@ func TestApproveAppliesTheSubmittedListingDraft(t *testing.T) {
 	raw := seedDraft(t, env, pluginID, &pluginlisting.Draft{
 		Description: "Reviewed write-up.",
 		CategoryIDs: []uuid.UUID{categoryID},
-		AuthorName:  "Jetstack",
+		Tags:        []string{"tls", "certificates"},
 		Logo:        "data:image/svg+xml;base64,PHN2Zy8+",
 		Features: []pluginlisting.Feature{
 			{Title: "Issuers"},
@@ -129,14 +129,16 @@ func TestApproveAppliesTheSubmittedListingDraft(t *testing.T) {
 	assert.Equal(t, "Issuers", features[0].title)
 	assert.Equal(t, liveFeature{id: kept, title: "Automatic renewal"}, features[1])
 
-	var authorName, logo string
+	assert.Equal(t, []string{"certificates", "tls"}, readListing(t, env, pluginID).tags,
+		"the draft's tags replace the listing's; the manifest's are ignored")
+
+	var logo string
 	var categories int
 	err = env.superPool.QueryRow(context.Background(), `
-		SELECT author_name, logo,
+		SELECT logo,
 		       (SELECT count(*) FROM appstore.categories_plugins WHERE plugin_id = $1 AND category_id = $2)
-		FROM appstore.plugins WHERE id = $1`, pluginID, categoryID).Scan(&authorName, &logo, &categories)
+		FROM appstore.plugins WHERE id = $1`, pluginID, categoryID).Scan(&logo, &categories)
 	require.NoError(t, err)
-	assert.Equal(t, "Jetstack", authorName)
 	assert.Equal(t, "data:image/svg+xml;base64,PHN2Zy8+", logo)
 	assert.Equal(t, 1, categories)
 

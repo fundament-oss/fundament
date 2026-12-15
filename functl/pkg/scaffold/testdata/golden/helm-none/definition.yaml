@@ -6,17 +6,13 @@ metadata:
   version: v0.1.0
   description: "A demo plugin."
   author: "Demo Author"
+  # authorUrl: https://example.com
   license: "MIT"
   urls:
     homepage: https://example.com
     repository: https://example.com/demo-plugin
     documentation: https://example.com/docs
-  tags:
-    - example
-  # Marketplace categories, by name. Without any, the plugin is listed under
-  # Other. See "Categories" in the plugin docs for the valid names.
-  # categories:
-  #   - Networking
+  # Tags, categories and the logo are edited on the listing in the marketplace.
 # There is deliberately no spec.image here. Publishing builds the image, resolves
 # the pushed manifest digest and injects it, so the stored definition always pins
 # immutable code. Never add a mutable tag by hand: it will be rejected.

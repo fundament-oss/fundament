@@ -34,8 +34,7 @@ func parseManifest(manifest []byte, iconFiles map[string][]byte) (parsedManifest
 	}
 
 	// Checked at push so the listing sync on approval cannot fail on them.
-	listing := pluginlisting.FromDefinition(&definition)
-	if err := listing.Validate(); err != nil {
+	if err := pluginlisting.CheckDefinition(&definition); err != nil {
 		return parsedManifest{}, fmt.Errorf("validating listing fields: %w", err)
 	}
 

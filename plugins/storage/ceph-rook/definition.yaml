@@ -11,15 +11,6 @@ metadata:
     homepage: https://rook.io
     repository: https://github.com/rook/rook
     documentation: https://rook.io/docs
-  tags:
-    - storage
-    - block
-    - file
-    - object
-    - s3
-    - ceph
-  categories:
-    - Storage
 spec:
   permissions:
     capabilities:

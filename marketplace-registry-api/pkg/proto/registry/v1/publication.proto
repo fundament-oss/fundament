@@ -39,6 +39,9 @@ service PublicationService {
   // catalog rather than shared, so publishing does not depend on the
   // public storefront being reachable.
   rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+  // The shared tag vocabulary, so the listing editor can suggest existing tags
+  // before a publisher coins a new one.
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
 }
 
 message ListPluginsRequest {}
@@ -81,7 +84,12 @@ message CreatePluginRequest {
     }
   }];
   // Tag names, not ids — the server upserts them.
-  repeated string tags = 60 [(buf.validate.field).repeated = {max_items: 20}];
+  repeated string tags = 60 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {max_len: 64}
+    }
+  }];
   // Upstream container image the plugin is built around, shown for reference;
   // the image a version runs is its manifest's.
   string image = 70 [(buf.validate.field).string = {max_len: 512}];
@@ -94,6 +102,11 @@ message CreatePluginRequest {
     defined_only: true
     not_in: [0]
   }];
+  string author_name = 110 [(buf.validate.field).string = {max_len: 255}];
+  string author_url = 120 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string = {uri: true}
+  ];
 }
 
 message CreatePluginResponse {
@@ -102,15 +115,15 @@ message CreatePluginResponse {
 
 // A full replacement: omitted repeated fields are cleared, not preserved.
 // No name — it is immutable once reserved. display_name, description_short,
-// tags, repository_url and license are owned by definition.yaml and synced
-// from the newest approved version, so they are not editable here.
+// repository_url, license and the author are owned by definition.yaml and
+// synced from the newest approved version, so they are not editable here.
 //
 // visibility and allowed_organization_ids take effect at once. The other
 // fields are stored as Plugin.pending_listing and go live when a version
 // submitted after them is approved.
 message UpdatePluginRequest {
-  reserved 20, 30, 60, 80, 90;
-  reserved display_name, description_short, tags, repository_url, license;
+  reserved 20, 30, 80, 90, 140, 150;
+  reserved display_name, description_short, repository_url, license, author_name, author_url;
 
   string plugin_id = 10 [(buf.validate.field).string = {uuid: true}];
   string description = 40 [(buf.validate.field).string = {max_len: 8000}];
@@ -118,6 +131,13 @@ message UpdatePluginRequest {
     max_items: 10
     items: {
       string: {uuid: true}
+    }
+  }];
+  // Tag names, not ids: approval upserts them into the shared vocabulary.
+  repeated string tags = 60 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {max_len: 64}
     }
   }];
   // Upstream container image the plugin is built around, shown for reference;
@@ -140,12 +160,6 @@ message UpdatePluginRequest {
       string: {uuid: true}
     }
   }];
-  // Original author, which may differ from the publishing organization.
-  string author_name = 140 [(buf.validate.field).string = {max_len: 255}];
-  string author_url = 150 [
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
-    (buf.validate.field).string = {uri: true}
-  ];
   // The listing's logos, SVG or PNG files. Empty clears the upload, leaving
   // the listing without one.
   bytes logo = 160 [(buf.validate.field).bytes = {max_len: 16384}];
@@ -230,4 +244,11 @@ message ListCategoriesRequest {}
 
 message ListCategoriesResponse {
   repeated marketplace.v1.Category categories = 10;
+}
+
+message ListTagsRequest {}
+
+message ListTagsResponse {
+  // Tag names, sorted.
+  repeated string tags = 10;
 }
