@@ -17,5 +17,8 @@ spec:
     name: selfsigned
     kind: ClusterIssuer
   commonName: test.fundament.local
+  privateKey:
+    algorithm: ECDSA
+    size: 384
   dnsNames:
     - test.fundament.local
