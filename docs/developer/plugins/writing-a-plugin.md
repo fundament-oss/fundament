@@ -77,7 +77,6 @@ metadata:
   description: Does something useful
   author: My Team
   license: Apache-2.0
-  icon: puzzle-piece   # a built-in icon name, or a file: see Icons
   tags:
     - example
   categories:

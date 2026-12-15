@@ -10,7 +10,9 @@
 -- upsert keyed on the stable UUIDs below, so the Job can run this unconditionally
 -- on every deploy: a fresh database gets the catalog, and an existing one has
 -- those rows reconciled to whatever this file says (added plugins inserted,
--- edited descriptions/links refreshed). A listing is reconciled only until a
+-- edited descriptions/links refreshed). The exception is cert-manager's tags:
+-- they are keyed on name and only inserted, since a version push or approval
+-- may already have created them under a random id. A listing is reconciled only until a
 -- version of it is first approved: from then on approval owns its listing
 -- fields, logos, tags, categories and documentation links (FUN-20), and a
 -- deploy must not overwrite them. display_name, description_short and

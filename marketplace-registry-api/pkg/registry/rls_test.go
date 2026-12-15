@@ -108,6 +108,9 @@ func TestRegistryRoleCannotWriteLiveListingColumns(t *testing.T) {
 	for _, stmt := range []string{
 		`UPDATE appstore.plugins SET organization_id = $2 WHERE id = $1`,
 		`UPDATE appstore.plugins SET display_name = 'Unreviewed' WHERE id = $1 AND $2::uuid IS NOT NULL`,
+		`UPDATE appstore.plugins SET description_short = 'Unreviewed' WHERE id = $1 AND $2::uuid IS NOT NULL`,
+		`UPDATE appstore.plugins SET repository_url = 'https://example.com' WHERE id = $1 AND $2::uuid IS NOT NULL`,
+		`UPDATE appstore.plugins SET license = 'Apache-2.0' WHERE id = $1 AND $2::uuid IS NOT NULL`,
 		`UPDATE appstore.plugins SET logo = 'data:image/png;base64,AA==' WHERE id = $1 AND $2::uuid IS NOT NULL`,
 	} {
 		_, err := conn.Exec(context.Background(), stmt, myPluginID, otherOrgID)

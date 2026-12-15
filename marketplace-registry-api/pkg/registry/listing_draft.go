@@ -98,7 +98,7 @@ func (s *Server) draftFromRequest(ctx context.Context, q *db.Queries, req *regis
 // is absolute http(s): javascript: and data: URLs run in the visitor's page.
 func checkWebURL(field, value string) error {
 	if !pluginlisting.IsWebURL(value) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be an http or https URL", field))
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s %q must be an absolute http or https URL with only URI characters: percent-encode spaces and non-ASCII", field, value))
 	}
 	return nil
 }

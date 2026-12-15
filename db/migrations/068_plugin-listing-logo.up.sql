@@ -1,6 +1,21 @@
 SET SESSION statement_timeout = 3000;
 SET SESSION lock_timeout = 3000;
 
+-- Carry each listing's logos over from its most recently published version
+-- before the definition columns go.
+WITH newest AS (
+	SELECT DISTINCT ON (plugin_id) plugin_id, logo, logo_dark
+	FROM "appstore"."plugin_definitions"
+	WHERE published IS NOT NULL
+	  AND deleted IS NULL
+	ORDER BY plugin_id, published DESC
+)
+UPDATE "appstore"."plugins"
+SET logo = newest.logo,
+	logo_dark = newest.logo_dark
+FROM newest
+WHERE newest.plugin_id = plugins.id;
+
 /* Hazards:
  - DELETES_DATA: Deletes all values in the column
 */

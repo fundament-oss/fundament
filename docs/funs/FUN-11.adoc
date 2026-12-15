@@ -40,7 +40,6 @@ metadata:
   description: Automated TLS certificate management for Kubernetes using cert-manager.
   author: Fundament
   license: Apache-2.0
-  icon: shield-check-mark
   urls:
     homepage: https://cert-manager.io
     repository: https://github.com/cert-manager/cert-manager
