@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/fundament-oss/fundament/common/dbversion"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	"github.com/fundament-oss/fundament/marketplace-catalog-api/pkg/catalog"
 	"github.com/fundament-oss/fundament/marketplace-catalog-api/pkg/install"
@@ -107,16 +108,7 @@ func run() error {
 
 	// Cleartext HTTP/2 with prior knowledge: the gateway speaks h2c to the pod.
 	// Replaces x/net/http2/h2c, whose Upgrade: handshake nothing here uses.
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	httpServer := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           outerMux,
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpServer := httpserver.New(cfg.ListenAddr, outerMux)
 
 	logger.Info("server listening", "addr", cfg.ListenAddr)
 	if err := httpServer.ListenAndServe(); err != nil {

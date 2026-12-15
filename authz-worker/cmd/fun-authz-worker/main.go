@@ -20,6 +20,7 @@ import (
 	"github.com/fundament-oss/fundament/authz-worker/pkg/worker"
 	"github.com/fundament-oss/fundament/common/authz"
 	"github.com/fundament-oss/fundament/common/dbversion"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/common/psqldb"
 )
 
@@ -198,11 +199,7 @@ func startHealthServer(cfg *config, logger *slog.Logger, checkers ...ReadyChecke
 		_, _ = resp.Write([]byte("ready"))
 	})
 
-	healthServer := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.HealthPort),
-		Handler:           healthMux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	healthServer := httpserver.New(fmt.Sprintf(":%d", cfg.HealthPort), healthMux)
 
 	go func() {
 		logger.Info("health server starting", "port", cfg.HealthPort)

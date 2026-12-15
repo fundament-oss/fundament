@@ -28,6 +28,7 @@ import (
 	"github.com/fundament-oss/fundament/cluster-worker/pkg/reconcile"
 	"github.com/fundament-oss/fundament/cluster-worker/pkg/status"
 	"github.com/fundament-oss/fundament/common/dbconst"
+	"github.com/fundament-oss/fundament/common/httpserver"
 )
 
 // Modes the worker runs in. One image runs as two Deployments: provisioning
@@ -492,11 +493,7 @@ func startHealthServer(port int, logger *slog.Logger, checkers ...ReadyChecker) 
 		_, _ = resp.Write([]byte("ready"))
 	})
 
-	healthServer := &http.Server{
-		Addr:              fmt.Sprintf(":%d", port),
-		Handler:           healthMux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	healthServer := httpserver.New(fmt.Sprintf(":%d", port), healthMux)
 
 	go func() {
 		logger.Info("health server starting", "port", port)

@@ -22,6 +22,7 @@ import (
 	"github.com/fundament-oss/fundament/common/connectlimit"
 	"github.com/fundament-oss/fundament/common/connectrecovery"
 	"github.com/fundament-oss/fundament/common/gardener"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/plugin-proxy/pkg/assets"
 	"github.com/fundament-oss/fundament/plugin-proxy/pkg/config"
 	"github.com/fundament-oss/fundament/plugin-proxy/pkg/installproxy"
@@ -192,22 +193,8 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	publicSrv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           publicMux,
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	internalSrv := &http.Server{
-		Addr:              cfg.InternalListenAddr,
-		Handler:           internalMux,
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	publicSrv := httpserver.New(cfg.ListenAddr, publicMux)
+	internalSrv := httpserver.New(cfg.InternalListenAddr, internalMux)
 
 	serveErr := make(chan error, 2)
 	go func() {

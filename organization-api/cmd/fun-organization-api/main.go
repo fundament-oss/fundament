@@ -12,6 +12,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/organization-api/pkg/clock"
 
 	"github.com/fundament-oss/fundament/common/authz"
@@ -231,16 +232,7 @@ func run() error {
 	})
 	outerMux.Handle("/", server.Handler())
 
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	httpServer := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           outerMux,
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpServer := httpserver.New(cfg.ListenAddr, outerMux)
 
 	logger.Info("server listening", "addr", cfg.ListenAddr)
 	if err := httpServer.ListenAndServe(); err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/fundament-oss/fundament/common/dbversion"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	"github.com/fundament-oss/fundament/marketplace-analysis-worker/pkg/analyze"
 	"github.com/fundament-oss/fundament/marketplace-analysis-worker/pkg/worker"
@@ -150,11 +151,7 @@ func startHealthServer(port int, logger *slog.Logger, w *worker.Worker) *http.Se
 		_, _ = resp.Write([]byte("ready"))
 	})
 
-	server := &http.Server{
-		Addr:              fmt.Sprintf(":%d", port),
-		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	server := httpserver.New(fmt.Sprintf(":%d", port), mux)
 	go func() {
 		logger.Info("health server starting", "port", port)
 		if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {

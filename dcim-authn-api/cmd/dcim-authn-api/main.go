@@ -17,6 +17,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/fundament-oss/fundament/common/connectlimit"
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	db "github.com/fundament-oss/fundament/dcim-authn-api/pkg/db/gen"
 	"github.com/fundament-oss/fundament/dcim-authn-api/pkg/dcimauthn"
@@ -159,16 +160,7 @@ func run() error {
 		AllowCredentials: true,
 	})
 
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	httpServer := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           corsHandler.Handler(mux),
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpServer := httpserver.New(cfg.ListenAddr, corsHandler.Handler(mux))
 
 	logger.Info("server listening", "addr", cfg.ListenAddr)
 	if err := httpServer.ListenAndServe(); err != nil {

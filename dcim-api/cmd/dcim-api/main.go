@@ -13,6 +13,7 @@ import (
 	"github.com/caarlos0/env/v11"
 	"github.com/rs/cors"
 
+	"github.com/fundament-oss/fundament/common/httpserver"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	"github.com/fundament-oss/fundament/dcim-api/pkg/dcim"
 	"github.com/fundament-oss/fundament/dcim-api/pkg/metal"
@@ -80,16 +81,7 @@ func run() error {
 		AllowCredentials: true,
 	})
 
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           c.Handler(mux),
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := httpserver.New(cfg.ListenAddr, c.Handler(mux))
 
 	go func() {
 		logger.Info("starting api", "addr", cfg.ListenAddr)

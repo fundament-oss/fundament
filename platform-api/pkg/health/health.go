@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/fundament-oss/fundament/common/httpserver"
 )
 
 // NewMux serves /livez, /readyz and /version. readyz reports the database
@@ -49,15 +51,6 @@ func NewMux(logger *slog.Logger, deploymentVersion string, pool *pgxpool.Pool) *
 // ListenAndServe serves handler on addr with cleartext HTTP/2 with prior
 // knowledge next to HTTP/1: the gateway speaks h2c to the pod.
 func ListenAndServe(addr string, handler http.Handler) error {
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           handler,
-		Protocols:         protocols,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	server := httpserver.New(addr, handler)
 	return server.ListenAndServe() //nolint:wrapcheck // callers wrap
 }
