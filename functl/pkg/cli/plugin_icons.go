@@ -10,13 +10,13 @@ import (
 	"github.com/fundament-oss/fundament/plugin-sdk/pluginruntime"
 )
 
-// resolveIconFiles replaces icon file paths in the manifest with the digests of
-// the files, read from under baseDir, and returns the files and the manifest
-// path each came from, both keyed by digest. Built-in icon names are left alone.
+// resolveIconFiles replaces menu icon file paths in the manifest with the
+// digests of the files, read from under baseDir, and returns the files and the
+// manifest path each came from, both keyed by digest. Built-in icon names are
+// left alone.
 func resolveIconFiles(src []byte, baseDir string) ([]byte, map[string][]byte, map[string]string, error) {
 	var doc yaml.Node
-	metadata, err := topLevelMapping(src, &doc, "metadata")
-	if err != nil {
+	if _, err := topLevelMapping(src, &doc, "metadata"); err != nil {
 		return nil, nil, nil, err
 	}
 
@@ -43,12 +43,6 @@ func resolveIconFiles(src []byte, baseDir string) ([]byte, map[string][]byte, ma
 		paths[digest] = path
 		setMapValue(m, key, digest)
 		return nil
-	}
-
-	for _, key := range []string{"icon", "iconDark"} {
-		if err := resolve(metadata, key); err != nil {
-			return nil, nil, nil, err
-		}
 	}
 
 	var menu *yaml.Node
@@ -88,7 +82,7 @@ func readIconFile(root *os.Root, path string) ([]byte, error) {
 		return nil, fmt.Errorf("icon file %q: %w", path, err)
 	}
 	defer func() { _ = f.Close() }()
-	content, err := io.ReadAll(io.LimitReader(f, pluginruntime.MaxLogoBytes+1))
+	content, err := io.ReadAll(io.LimitReader(f, pluginruntime.MaxMenuIconBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read icon file %q: %w", path, err)
 	}

@@ -61,10 +61,10 @@ func softDeleteDefinition(t *testing.T, env *testEnv, definitionID uuid.UUID) {
 	require.NoError(t, err)
 }
 
-func TestInstallListPlugins_LogoFromLatestPublished(t *testing.T) {
+func TestInstallListPlugins_LogoIsTheListings(t *testing.T) {
 	env := newTestEnv(t)
 	srv := newInstallServer(t, env)
-	pluginID := seedLogoVersions(t, env, "install-logo")
+	pluginID := seedListingLogo(t, env, "install-logo")
 
 	for name, ctx := range map[string]context.Context{
 		"owner":    asOrganization(seededOrganizationID),
@@ -74,13 +74,13 @@ func TestInstallListPlugins_LogoFromLatestPublished(t *testing.T) {
 			list, err := srv.Service.ListPlugins(ctx, catalogv1.ListPluginsRequest_builder{Query: "install-logo"}.Build())
 			require.NoError(t, err)
 			require.Len(t, list.GetPlugins(), 1)
-			assert.Equal(t, "logo-b", list.GetPlugins()[0].GetLogo())
-			assert.Equal(t, "dark-b", list.GetPlugins()[0].GetLogoDark())
+			assert.Equal(t, "logo-listing", list.GetPlugins()[0].GetLogo())
+			assert.Equal(t, "dark-listing", list.GetPlugins()[0].GetLogoDark())
 
 			got, err := srv.Service.GetPlugin(ctx, catalogv1.GetPluginRequest_builder{PluginId: pluginID.String()}.Build())
 			require.NoError(t, err)
-			assert.Equal(t, "logo-b", got.GetPlugin().GetLogo())
-			assert.Equal(t, "dark-b", got.GetPlugin().GetLogoDark())
+			assert.Equal(t, "logo-listing", got.GetPlugin().GetLogo())
+			assert.Equal(t, "dark-listing", got.GetPlugin().GetLogoDark())
 		})
 	}
 }

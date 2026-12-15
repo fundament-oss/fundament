@@ -48,7 +48,7 @@ WHERE plugin_definitions.id = sqlc.arg('id')::uuid
 -- manifest bytes, never supplied by the client.
 INSERT INTO appstore.plugin_definitions (
 	plugin_id, plugin_version, manifest, hash, image, release_notes, status,
-	logo, logo_dark, menu_icons
+	menu_icons
 ) VALUES (
 	sqlc.arg('plugin_id')::uuid,
 	sqlc.arg('plugin_version')::text,
@@ -57,8 +57,6 @@ INSERT INTO appstore.plugin_definitions (
 	sqlc.arg('image')::text,
 	sqlc.arg('release_notes')::text,
 	'draft',
-	sqlc.arg('logo')::text,
-	sqlc.arg('logo_dark')::text,
 	sqlc.arg('menu_icons')::jsonb
 )
 RETURNING id, created;
@@ -113,8 +111,17 @@ WHERE plugin_id = sqlc.arg('plugin_id')::uuid
   AND deleted IS NULL;
 
 -- name: SubmissionCreate :one
-INSERT INTO appstore.submissions (plugin_definition_id, submitter_user_id)
-VALUES (sqlc.arg('plugin_definition_id')::uuid, sqlc.arg('submitter_user_id')::uuid)
+-- The round carries the listing's pending edits as they stand now: what the
+-- reviewer sees and what approval applies (FUN-20).
+INSERT INTO appstore.submissions (plugin_definition_id, submitter_user_id, listing_draft)
+VALUES (
+	sqlc.arg('plugin_definition_id')::uuid,
+	sqlc.arg('submitter_user_id')::uuid,
+	(SELECT plugins.listing_draft
+	   FROM appstore.plugins
+	   JOIN appstore.plugin_definitions ON plugin_definitions.plugin_id = plugins.id
+	  WHERE plugin_definitions.id = sqlc.arg('plugin_definition_id')::uuid)
+)
 RETURNING id;
 
 -- name: SubmissionOpenByDefinitionID :one
@@ -168,5 +175,13 @@ ORDER BY plugin_definition_id ASC, submitted DESC;
 -- not depend on the public storefront being reachable.
 SELECT id, name
 FROM appstore.categories
+WHERE deleted IS NULL
+ORDER BY name ASC;
+
+-- name: TagList :many
+-- The whole shared vocabulary. Not joined through plugins_tags: its policy only
+-- shows the caller's own listings, which would hide every other publisher's.
+SELECT name
+FROM appstore.tags
 WHERE deleted IS NULL
 ORDER BY name ASC;

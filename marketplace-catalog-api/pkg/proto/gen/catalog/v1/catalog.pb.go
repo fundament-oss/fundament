@@ -309,7 +309,8 @@ type PluginSummary_builder struct {
 	DescriptionShort string
 	// Publishing organization, resolved through ListPublishers.
 	OrganizationId string
-	// Listing artwork (appstore.plugins.image), not a container image.
+	// Upstream container image the plugin is built around, shown for reference;
+	// the image a version runs is its manifest's.
 	Image       string
 	CategoryIds []string
 	// Free-form labels with no independent identity, unlike categories.
@@ -323,8 +324,8 @@ type PluginSummary_builder struct {
 	// When the listing's metadata last changed (appstore.plugins.updated), not
 	// when a version was published.
 	Updated *timestamppb.Timestamp
-	// Logo of the newest published version: a data: URI (SVG or PNG), or empty when the
-	// plugin has none. logo_dark is the dark-theme variant, empty when absent.
+	// The listing's logo, uploaded in the marketplace: a data: URI (SVG or PNG), or
+	// empty when the plugin has none. logo_dark is the dark-theme variant, empty when absent.
 	// Both are inlined in every ListPlugins entry, adding up to about 44 KB per plugin.
 	Logo     string
 	LogoDark string
@@ -697,7 +698,8 @@ type PluginDetails_builder struct {
 	DescriptionShort string
 	// See PluginSummary.organization_id.
 	OrganizationId string
-	// Listing artwork (appstore.plugins.image), not a container image.
+	// Upstream container image the plugin is built around, shown for reference;
+	// the image a version runs is its manifest's.
 	Image       string
 	CategoryIds []string
 	Tags        []string

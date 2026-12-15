@@ -7,7 +7,7 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_go_features, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { DocumentationLink, FeatureBlock, PluginLabel, SubmissionStatus } from "../../marketplace/v1/common_pb";
+import type { DocumentationLink, FeatureBlock, ListingDraft, PluginLabel, SubmissionStatus } from "../../marketplace/v1/common_pb";
 import { file_marketplace_v1_common } from "../../marketplace/v1/common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file registry/v1/common.proto.
  */
 export const file_registry_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChhyZWdpc3RyeS92MS9jb21tb24ucHJvdG8SC3JlZ2lzdHJ5LnYxIqQFCgZQbHVnaW4SCgoCaWQYCiABKAkSDAoEbmFtZRgUIAEoCRIUCgxkaXNwbGF5X25hbWUYHiABKAkSGQoRZGVzY3JpcHRpb25fc2hvcnQYKCABKAkSEwoLZGVzY3JpcHRpb24YMiABKAkSFwoPb3JnYW5pemF0aW9uX2lkGEYgASgJEg0KBWltYWdlGFAgASgJEhQKDGNhdGVnb3J5X2lkcxhaIAMoCRIMCgR0YWdzGGQgAygJEhMKC2F1dGhvcl9uYW1lGG4gASgJEhIKCmF1dGhvcl91cmwYeCABKAkSFwoOcmVwb3NpdG9yeV91cmwYggEgASgJEhAKB2xpY2Vuc2UYjAEgASgJEj8KE2RvY3VtZW50YXRpb25fbGlua3MYlgEgAygLMiEubWFya2V0cGxhY2UudjEuRG9jdW1lbnRhdGlvbkxpbmsSLwoIZmVhdHVyZXMYoAEgAygLMhwubWFya2V0cGxhY2UudjEuRmVhdHVyZUJsb2NrEjIKCnZpc2liaWxpdHkYqgEgASgOMh0ucmVnaXN0cnkudjEuUGx1Z2luVmlzaWJpbGl0eRIhChhhbGxvd2VkX29yZ2FuaXphdGlvbl9pZHMYtAEgAygJEiQKG2xhdGVzdF9wdWJsaXNoZWRfdmVyc2lvbl9pZBi+ASABKAkSLAoHY3JlYXRlZBjIASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB3VwZGF0ZWQY0gEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgZsYWJlbHMY3AEgAygOMhsubWFya2V0cGxhY2UudjEuUGx1Z2luTGFiZWwSDQoEbG9nbxjmASABKAkSEgoJbG9nb19kYXJrGPABIAEoCSLUAgoNUGx1Z2luVmVyc2lvbhIKCgJpZBgKIAEoCRIRCglwbHVnaW5faWQYFCABKAkSDwoHdmVyc2lvbhgeIAEoCRINCgVpbWFnZRgoIAEoCRIXCg9kZWZpbml0aW9uX2hhc2gYMiABKAkSFQoNcmVsZWFzZV9ub3Rlcxg8IAEoCRIwCgZzdGF0dXMYRiABKA4yIC5tYXJrZXRwbGFjZS52MS5TdWJtaXNzaW9uU3RhdHVzEisKB2NyZWF0ZWQYUCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXN1Ym1pdHRlZBhaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcHVibGlzaGVkGGQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZXZpZXdfZmVlZGJhY2sYbiABKAkqdQoQUGx1Z2luVmlzaWJpbGl0eRIhCh1QTFVHSU5fVklTSUJJTElUWV9VTlNQRUNJRklFRBAAEhwKGFBMVUdJTl9WSVNJQklMSVRZX1BVQkxJQxABEiAKHFBMVUdJTl9WSVNJQklMSVRZX1JFU1RSSUNURUQQAkJsWmBnaXRodWIuY29tL2Z1bmRhbWVudC1vc3MvZnVuZGFtZW50L21hcmtldHBsYWNlLXJlZ2lzdHJ5LWFwaS9wa2cvcHJvdG8vZ2VuL3JlZ2lzdHJ5L3YxO3JlZ2lzdHJ5djGSAwcIAtI+AhADYghlZGl0aW9uc3DoBw", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
+  fileDesc("ChhyZWdpc3RyeS92MS9jb21tb24ucHJvdG8SC3JlZ2lzdHJ5LnYxIo0GCgZQbHVnaW4SCgoCaWQYCiABKAkSDAoEbmFtZRgUIAEoCRIUCgxkaXNwbGF5X25hbWUYHiABKAkSGQoRZGVzY3JpcHRpb25fc2hvcnQYKCABKAkSEwoLZGVzY3JpcHRpb24YMiABKAkSFwoPb3JnYW5pemF0aW9uX2lkGEYgASgJEg0KBWltYWdlGFAgASgJEhQKDGNhdGVnb3J5X2lkcxhaIAMoCRIMCgR0YWdzGGQgAygJEhMKC2F1dGhvcl9uYW1lGG4gASgJEhIKCmF1dGhvcl91cmwYeCABKAkSFwoOcmVwb3NpdG9yeV91cmwYggEgASgJEhAKB2xpY2Vuc2UYjAEgASgJEj8KE2RvY3VtZW50YXRpb25fbGlua3MYlgEgAygLMiEubWFya2V0cGxhY2UudjEuRG9jdW1lbnRhdGlvbkxpbmsSLwoIZmVhdHVyZXMYoAEgAygLMhwubWFya2V0cGxhY2UudjEuRmVhdHVyZUJsb2NrEjIKCnZpc2liaWxpdHkYqgEgASgOMh0ucmVnaXN0cnkudjEuUGx1Z2luVmlzaWJpbGl0eRIhChhhbGxvd2VkX29yZ2FuaXphdGlvbl9pZHMYtAEgAygJEiQKG2xhdGVzdF9wdWJsaXNoZWRfdmVyc2lvbl9pZBi+ASABKAkSLAoHY3JlYXRlZBjIASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB3VwZGF0ZWQY0gEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgZsYWJlbHMY3AEgAygOMhsubWFya2V0cGxhY2UudjEuUGx1Z2luTGFiZWwSDQoEbG9nbxjmASABKAkSEgoJbG9nb19kYXJrGPABIAEoCRI2Cg9wZW5kaW5nX2xpc3RpbmcYjgIgASgLMhwubWFya2V0cGxhY2UudjEuTGlzdGluZ0RyYWZ0SgYI+gEQ+wFKBgiEAhCFAlIMbGlzdGluZ19sb2dvUhFsaXN0aW5nX2xvZ29fZGFyayLUAgoNUGx1Z2luVmVyc2lvbhIKCgJpZBgKIAEoCRIRCglwbHVnaW5faWQYFCABKAkSDwoHdmVyc2lvbhgeIAEoCRINCgVpbWFnZRgoIAEoCRIXCg9kZWZpbml0aW9uX2hhc2gYMiABKAkSFQoNcmVsZWFzZV9ub3Rlcxg8IAEoCRIwCgZzdGF0dXMYRiABKA4yIC5tYXJrZXRwbGFjZS52MS5TdWJtaXNzaW9uU3RhdHVzEisKB2NyZWF0ZWQYUCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXN1Ym1pdHRlZBhaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcHVibGlzaGVkGGQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9yZXZpZXdfZmVlZGJhY2sYbiABKAkqdQoQUGx1Z2luVmlzaWJpbGl0eRIhCh1QTFVHSU5fVklTSUJJTElUWV9VTlNQRUNJRklFRBAAEhwKGFBMVUdJTl9WSVNJQklMSVRZX1BVQkxJQxABEiAKHFBMVUdJTl9WSVNJQklMSVRZX1JFU1RSSUNURUQQAkJsWmBnaXRodWIuY29tL2Z1bmRhbWVudC1vc3MvZnVuZGFtZW50L21hcmtldHBsYWNlLXJlZ2lzdHJ5LWFwaS9wa2cvcHJvdG8vZ2VuL3JlZ2lzdHJ5L3YxO3JlZ2lzdHJ5djGSAwcIAtI+AhADYghlZGl0aW9uc3DoBw", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
 
 /**
  * A plugin the caller's organization owns (appstore.plugins). Name is unique
@@ -63,7 +63,8 @@ export type Plugin = Message<"registry.v1.Plugin"> & {
   organizationId: string;
 
   /**
-   * Listing artwork, not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 80;
    */
@@ -157,7 +158,8 @@ export type Plugin = Message<"registry.v1.Plugin"> & {
   labels: PluginLabel[];
 
   /**
-   * Logo of the newest pushed version, as a data URI. Empty when it has none.
+   * The listing's logos, uploaded through UpdatePlugin, as data URIs. Empty
+   * when none is uploaded.
    *
    * @generated from field: string logo = 230;
    */
@@ -167,6 +169,14 @@ export type Plugin = Message<"registry.v1.Plugin"> & {
    * @generated from field: string logo_dark = 240;
    */
   logoDark: string;
+
+  /**
+   * Edits from UpdatePlugin that wait for review: submitting a version sends
+   * them along, and approving it makes them live. Absent when there are none.
+   *
+   * @generated from field: marketplace.v1.ListingDraft pending_listing = 270;
+   */
+  pendingListing?: ListingDraft | undefined;
 };
 
 /**

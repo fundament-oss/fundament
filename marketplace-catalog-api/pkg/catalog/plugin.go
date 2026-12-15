@@ -303,7 +303,7 @@ func (s *Server) GetPluginDefinition(
 
 	var definition *marketplacev1.PluginDefinition
 	if req.GetIncludeDefinition() {
-		definition, err = definitionFromManifest(row.Manifest, row.Logo, row.MenuIcons)
+		definition, err = definitionFromManifest(row.Manifest, row.MenuIcons)
 		if err != nil {
 			s.logger.WarnContext(ctx, "unparseable plugin definition",
 				"plugin_id", req.GetPluginId(), "plugin", req.GetName().GetPluginName(),

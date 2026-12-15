@@ -7,17 +7,10 @@ metadata:
   description: PostgreSQL databases for projects. Installs the CloudNativePG operator; project members create single-instance databases from the console.
   author: Fundament
   license: Apache-2.0
-  icon: logo.svg
-  iconDark: logo-dark.svg
   urls:
     homepage: https://cloudnative-pg.io
     repository: https://github.com/cloudnative-pg/cloudnative-pg
     documentation: https://cloudnative-pg.io/docs/1.30/
-  tags:
-    - postgresql
-    - database
-  categories:
-    - Database
 spec:
   permissions:
     capabilities:

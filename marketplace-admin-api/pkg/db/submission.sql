@@ -27,8 +27,8 @@ SELECT
 	submissions.reviewer_user_id,
 	submissions.rejection_reason,
 	submissions.feedback,
-	plugin_definitions.logo,
-	plugin_definitions.logo_dark
+	plugins.logo,
+	plugins.logo_dark
 FROM appstore.submissions
 JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
 JOIN appstore.plugins ON plugins.id = plugin_definitions.plugin_id
@@ -51,8 +51,9 @@ SELECT
 	submissions.reviewer_user_id,
 	submissions.rejection_reason,
 	submissions.feedback,
-	plugin_definitions.logo,
-	plugin_definitions.logo_dark
+	plugins.logo,
+	plugins.logo_dark,
+	submissions.listing_draft
 FROM appstore.submissions
 JOIN appstore.plugin_definitions ON plugin_definitions.id = submissions.plugin_definition_id
 JOIN appstore.plugins ON plugins.id = plugin_definitions.plugin_id

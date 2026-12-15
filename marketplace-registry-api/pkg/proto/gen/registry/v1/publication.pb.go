@@ -251,7 +251,8 @@ func (b0 GetPluginResponse_builder) Build() *GetPluginResponse {
 }
 
 // Reserves the name within the caller's organization and creates the listing.
-// Only the essentials; UpdatePlugin fills in the rest.
+// The definition.yaml-owned fields seed the listing until its first approved
+// version replaces them; UpdatePlugin fills in the rest.
 type CreatePluginRequest struct {
 	state                       protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Name             string                 `protobuf:"bytes,10,opt,name=name"`
@@ -264,6 +265,8 @@ type CreatePluginRequest struct {
 	xxx_hidden_RepositoryUrl    string                 `protobuf:"bytes,80,opt,name=repository_url,json=repositoryUrl"`
 	xxx_hidden_License          string                 `protobuf:"bytes,90,opt,name=license"`
 	xxx_hidden_Visibility       PluginVisibility       `protobuf:"varint,100,opt,name=visibility,enum=registry.v1.PluginVisibility"`
+	xxx_hidden_AuthorName       string                 `protobuf:"bytes,110,opt,name=author_name,json=authorName"`
+	xxx_hidden_AuthorUrl        string                 `protobuf:"bytes,120,opt,name=author_url,json=authorUrl"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -363,6 +366,20 @@ func (x *CreatePluginRequest) GetVisibility() PluginVisibility {
 	return PluginVisibility_PLUGIN_VISIBILITY_UNSPECIFIED
 }
 
+func (x *CreatePluginRequest) GetAuthorName() string {
+	if x != nil {
+		return x.xxx_hidden_AuthorName
+	}
+	return ""
+}
+
+func (x *CreatePluginRequest) GetAuthorUrl() string {
+	if x != nil {
+		return x.xxx_hidden_AuthorUrl
+	}
+	return ""
+}
+
 func (x *CreatePluginRequest) SetName(v string) {
 	x.xxx_hidden_Name = v
 }
@@ -403,6 +420,14 @@ func (x *CreatePluginRequest) SetVisibility(v PluginVisibility) {
 	x.xxx_hidden_Visibility = v
 }
 
+func (x *CreatePluginRequest) SetAuthorName(v string) {
+	x.xxx_hidden_AuthorName = v
+}
+
+func (x *CreatePluginRequest) SetAuthorUrl(v string) {
+	x.xxx_hidden_AuthorUrl = v
+}
+
 type CreatePluginRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -414,11 +439,14 @@ type CreatePluginRequest_builder struct {
 	CategoryIds []string
 	// Tag names, not ids — the server upserts them.
 	Tags []string
-	// Listing artwork, not a container image.
+	// Upstream container image the plugin is built around, shown for reference;
+	// the image a version runs is its manifest's.
 	Image         string
 	RepositoryUrl string
 	License       string
 	Visibility    PluginVisibility
+	AuthorName    string
+	AuthorUrl     string
 }
 
 func (b0 CreatePluginRequest_builder) Build() *CreatePluginRequest {
@@ -435,6 +463,8 @@ func (b0 CreatePluginRequest_builder) Build() *CreatePluginRequest {
 	x.xxx_hidden_RepositoryUrl = b.RepositoryUrl
 	x.xxx_hidden_License = b.License
 	x.xxx_hidden_Visibility = b.Visibility
+	x.xxx_hidden_AuthorName = b.AuthorName
+	x.xxx_hidden_AuthorUrl = b.AuthorUrl
 	return m0
 }
 
@@ -507,24 +537,26 @@ func (b0 CreatePluginResponse_builder) Build() *CreatePluginResponse {
 }
 
 // A full replacement: omitted repeated fields are cleared, not preserved.
-// No name — it is immutable once reserved.
+// No name — it is immutable once reserved. display_name, description_short,
+// repository_url, license and the author are owned by definition.yaml and
+// synced from the newest approved version, so they are not editable here.
+//
+// visibility and allowed_organization_ids take effect at once. The other
+// fields are stored as Plugin.pending_listing and go live when a version
+// submitted after them is approved.
 type UpdatePluginRequest struct {
 	state                             protoimpl.MessageState   `protogen:"opaque.v1"`
 	xxx_hidden_PluginId               string                   `protobuf:"bytes,10,opt,name=plugin_id,json=pluginId"`
-	xxx_hidden_DisplayName            string                   `protobuf:"bytes,20,opt,name=display_name,json=displayName"`
-	xxx_hidden_DescriptionShort       string                   `protobuf:"bytes,30,opt,name=description_short,json=descriptionShort"`
 	xxx_hidden_Description            string                   `protobuf:"bytes,40,opt,name=description"`
 	xxx_hidden_CategoryIds            []string                 `protobuf:"bytes,50,rep,name=category_ids,json=categoryIds"`
 	xxx_hidden_Tags                   []string                 `protobuf:"bytes,60,rep,name=tags"`
 	xxx_hidden_Image                  string                   `protobuf:"bytes,70,opt,name=image"`
-	xxx_hidden_RepositoryUrl          string                   `protobuf:"bytes,80,opt,name=repository_url,json=repositoryUrl"`
-	xxx_hidden_License                string                   `protobuf:"bytes,90,opt,name=license"`
 	xxx_hidden_DocumentationLinks     *[]*v1.DocumentationLink `protobuf:"bytes,100,rep,name=documentation_links,json=documentationLinks"`
 	xxx_hidden_Features               *[]*v1.FeatureBlock      `protobuf:"bytes,110,rep,name=features"`
 	xxx_hidden_Visibility             PluginVisibility         `protobuf:"varint,120,opt,name=visibility,enum=registry.v1.PluginVisibility"`
 	xxx_hidden_AllowedOrganizationIds []string                 `protobuf:"bytes,130,rep,name=allowed_organization_ids,json=allowedOrganizationIds"`
-	xxx_hidden_AuthorName             string                   `protobuf:"bytes,140,opt,name=author_name,json=authorName"`
-	xxx_hidden_AuthorUrl              string                   `protobuf:"bytes,150,opt,name=author_url,json=authorUrl"`
+	xxx_hidden_Logo                   []byte                   `protobuf:"bytes,160,opt,name=logo"`
+	xxx_hidden_LogoDark               []byte                   `protobuf:"bytes,170,opt,name=logo_dark,json=logoDark"`
 	unknownFields                     protoimpl.UnknownFields
 	sizeCache                         protoimpl.SizeCache
 }
@@ -561,20 +593,6 @@ func (x *UpdatePluginRequest) GetPluginId() string {
 	return ""
 }
 
-func (x *UpdatePluginRequest) GetDisplayName() string {
-	if x != nil {
-		return x.xxx_hidden_DisplayName
-	}
-	return ""
-}
-
-func (x *UpdatePluginRequest) GetDescriptionShort() string {
-	if x != nil {
-		return x.xxx_hidden_DescriptionShort
-	}
-	return ""
-}
-
 func (x *UpdatePluginRequest) GetDescription() string {
 	if x != nil {
 		return x.xxx_hidden_Description
@@ -599,20 +617,6 @@ func (x *UpdatePluginRequest) GetTags() []string {
 func (x *UpdatePluginRequest) GetImage() string {
 	if x != nil {
 		return x.xxx_hidden_Image
-	}
-	return ""
-}
-
-func (x *UpdatePluginRequest) GetRepositoryUrl() string {
-	if x != nil {
-		return x.xxx_hidden_RepositoryUrl
-	}
-	return ""
-}
-
-func (x *UpdatePluginRequest) GetLicense() string {
-	if x != nil {
-		return x.xxx_hidden_License
 	}
 	return ""
 }
@@ -649,30 +653,22 @@ func (x *UpdatePluginRequest) GetAllowedOrganizationIds() []string {
 	return nil
 }
 
-func (x *UpdatePluginRequest) GetAuthorName() string {
+func (x *UpdatePluginRequest) GetLogo() []byte {
 	if x != nil {
-		return x.xxx_hidden_AuthorName
+		return x.xxx_hidden_Logo
 	}
-	return ""
+	return nil
 }
 
-func (x *UpdatePluginRequest) GetAuthorUrl() string {
+func (x *UpdatePluginRequest) GetLogoDark() []byte {
 	if x != nil {
-		return x.xxx_hidden_AuthorUrl
+		return x.xxx_hidden_LogoDark
 	}
-	return ""
+	return nil
 }
 
 func (x *UpdatePluginRequest) SetPluginId(v string) {
 	x.xxx_hidden_PluginId = v
-}
-
-func (x *UpdatePluginRequest) SetDisplayName(v string) {
-	x.xxx_hidden_DisplayName = v
-}
-
-func (x *UpdatePluginRequest) SetDescriptionShort(v string) {
-	x.xxx_hidden_DescriptionShort = v
 }
 
 func (x *UpdatePluginRequest) SetDescription(v string) {
@@ -691,14 +687,6 @@ func (x *UpdatePluginRequest) SetImage(v string) {
 	x.xxx_hidden_Image = v
 }
 
-func (x *UpdatePluginRequest) SetRepositoryUrl(v string) {
-	x.xxx_hidden_RepositoryUrl = v
-}
-
-func (x *UpdatePluginRequest) SetLicense(v string) {
-	x.xxx_hidden_License = v
-}
-
 func (x *UpdatePluginRequest) SetDocumentationLinks(v []*v1.DocumentationLink) {
 	x.xxx_hidden_DocumentationLinks = &v
 }
@@ -715,39 +703,44 @@ func (x *UpdatePluginRequest) SetAllowedOrganizationIds(v []string) {
 	x.xxx_hidden_AllowedOrganizationIds = v
 }
 
-func (x *UpdatePluginRequest) SetAuthorName(v string) {
-	x.xxx_hidden_AuthorName = v
+func (x *UpdatePluginRequest) SetLogo(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Logo = v
 }
 
-func (x *UpdatePluginRequest) SetAuthorUrl(v string) {
-	x.xxx_hidden_AuthorUrl = v
+func (x *UpdatePluginRequest) SetLogoDark(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_LogoDark = v
 }
 
 type UpdatePluginRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	PluginId         string
-	DisplayName      string
-	DescriptionShort string
-	Description      string
-	CategoryIds      []string
-	// Tag names, not ids — the server upserts them.
+	PluginId    string
+	Description string
+	CategoryIds []string
+	// Tag names, not ids: approval upserts them into the shared vocabulary.
 	Tags []string
-	// Listing artwork, not a container image.
-	Image         string
-	RepositoryUrl string
-	License       string
+	// Upstream container image the plugin is built around, shown for reference;
+	// the image a version runs is its manifest's.
+	Image string
 	// A link with no id is created; one carrying an id updates that link in
-	// place, keeping its id. Links the request omits are soft-deleted.
+	// place, keeping its id. Links the request omits are soft-deleted. An id
+	// must be one of the listing's live links.
 	DocumentationLinks []*v1.DocumentationLink
 	// Same rule as documentation_links: no id creates, an id updates that block
 	// in place, and an omitted block is soft-deleted.
 	Features               []*v1.FeatureBlock
 	Visibility             PluginVisibility
 	AllowedOrganizationIds []string
-	// Original author, which may differ from the publishing organization.
-	AuthorName string
-	AuthorUrl  string
+	// The listing's logos, SVG or PNG files. Empty clears the upload, leaving
+	// the listing without one.
+	Logo     []byte
+	LogoDark []byte
 }
 
 func (b0 UpdatePluginRequest_builder) Build() *UpdatePluginRequest {
@@ -755,20 +748,16 @@ func (b0 UpdatePluginRequest_builder) Build() *UpdatePluginRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_PluginId = b.PluginId
-	x.xxx_hidden_DisplayName = b.DisplayName
-	x.xxx_hidden_DescriptionShort = b.DescriptionShort
 	x.xxx_hidden_Description = b.Description
 	x.xxx_hidden_CategoryIds = b.CategoryIds
 	x.xxx_hidden_Tags = b.Tags
 	x.xxx_hidden_Image = b.Image
-	x.xxx_hidden_RepositoryUrl = b.RepositoryUrl
-	x.xxx_hidden_License = b.License
 	x.xxx_hidden_DocumentationLinks = &b.DocumentationLinks
 	x.xxx_hidden_Features = &b.Features
 	x.xxx_hidden_Visibility = b.Visibility
 	x.xxx_hidden_AllowedOrganizationIds = b.AllowedOrganizationIds
-	x.xxx_hidden_AuthorName = b.AuthorName
-	x.xxx_hidden_AuthorUrl = b.AuthorUrl
+	x.xxx_hidden_Logo = b.Logo
+	x.xxx_hidden_LogoDark = b.LogoDark
 	return m0
 }
 
@@ -1740,6 +1729,107 @@ func (b0 ListCategoriesResponse_builder) Build() *ListCategoriesResponse {
 	return m0
 }
 
+type ListTagsRequest struct {
+	state         protoimpl.MessageState `protogen:"opaque.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTagsRequest) Reset() {
+	*x = ListTagsRequest{}
+	mi := &file_registry_v1_publication_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTagsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTagsRequest) ProtoMessage() {}
+
+func (x *ListTagsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_registry_v1_publication_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+type ListTagsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+}
+
+func (b0 ListTagsRequest_builder) Build() *ListTagsRequest {
+	m0 := &ListTagsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	return m0
+}
+
+type ListTagsResponse struct {
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tags []string               `protobuf:"bytes,10,rep,name=tags"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListTagsResponse) Reset() {
+	*x = ListTagsResponse{}
+	mi := &file_registry_v1_publication_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTagsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTagsResponse) ProtoMessage() {}
+
+func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_registry_v1_publication_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ListTagsResponse) GetTags() []string {
+	if x != nil {
+		return x.xxx_hidden_Tags
+	}
+	return nil
+}
+
+func (x *ListTagsResponse) SetTags(v []string) {
+	x.xxx_hidden_Tags = v
+}
+
+type ListTagsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Tag names, sorted.
+	Tags []string
+}
+
+func (b0 ListTagsResponse_builder) Build() *ListTagsResponse {
+	m0 := &ListTagsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Tags = b.Tags
+	return m0
+}
+
 var File_registry_v1_publication_proto protoreflect.FileDescriptor
 
 const file_registry_v1_publication_proto_rawDesc = "" +
@@ -1754,7 +1844,7 @@ const file_registry_v1_publication_proto_rawDesc = "" +
 	" \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bpluginId\"@\n" +
 	"\x11GetPluginResponse\x12+\n" +
 	"\x06plugin\x18\n" +
-	" \x01(\v2\x13.registry.v1.PluginR\x06plugin\"\xbf\x04\n" +
+	" \x01(\v2\x13.registry.v1.PluginR\x06plugin\"\x99\x05\n" +
 	"\x13CreatePluginRequest\x12\x7f\n" +
 	"\x04name\x18\n" +
 	" \x01(\tBk\xbaHh\xba\x01a\n" +
@@ -1764,31 +1854,30 @@ const file_registry_v1_publication_proto_rawDesc = "" +
 	"\x11description_short\x18\x1e \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x10descriptionShort\x12*\n" +
 	"\vdescription\x18( \x01(\tB\b\xbaH\x05r\x03\x18\xc0>R\vdescription\x122\n" +
 	"\fcategory_ids\x182 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\n" +
-	"\"\x05r\x03\xb0\x01\x01R\vcategoryIds\x12\x1c\n" +
-	"\x04tags\x18< \x03(\tB\b\xbaH\x05\x92\x01\x02\x10\x14R\x04tags\x12!\n" +
-	"\x05image\x18F \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\x05image\x122\n" +
+	"\"\x05r\x03\xb0\x01\x01R\vcategoryIds\x12\"\n" +
+	"\x04tags\x18< \x03(\tB\x0e\xbaH\v\x92\x01\b\x10\x14\"\x04r\x02\x18@R\x04tags\x12\x1e\n" +
+	"\x05image\x18F \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\x05image\x122\n" +
 	"\x0erepository_url\x18P \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\rrepositoryUrl\x12!\n" +
 	"\alicense\x18Z \x01(\tB\a\xbaH\x04r\x02\x18@R\alicense\x12I\n" +
 	"\n" +
 	"visibility\x18d \x01(\x0e2\x1d.registry.v1.PluginVisibilityB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\n" +
-	"visibility\"C\n" +
+	"visibility\x12)\n" +
+	"\vauthor_name\x18n \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\n" +
+	"authorName\x12*\n" +
+	"\n" +
+	"author_url\x18x \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\tauthorUrl\"C\n" +
 	"\x14CreatePluginResponse\x12+\n" +
 	"\x06plugin\x18\n" +
-	" \x01(\v2\x13.registry.v1.PluginR\x06plugin\"\xad\x06\n" +
+	" \x01(\v2\x13.registry.v1.PluginR\x06plugin\"\xde\x05\n" +
 	"\x13UpdatePluginRequest\x12%\n" +
 	"\tplugin_id\x18\n" +
-	" \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bpluginId\x12-\n" +
-	"\fdisplay_name\x18\x14 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\vdisplayName\x125\n" +
-	"\x11description_short\x18\x1e \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\x10descriptionShort\x12*\n" +
+	" \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\bpluginId\x12*\n" +
 	"\vdescription\x18( \x01(\tB\b\xbaH\x05r\x03\x18\xc0>R\vdescription\x122\n" +
 	"\fcategory_ids\x182 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\n" +
-	"\"\x05r\x03\xb0\x01\x01R\vcategoryIds\x12\x1c\n" +
-	"\x04tags\x18< \x03(\tB\b\xbaH\x05\x92\x01\x02\x10\x14R\x04tags\x12!\n" +
-	"\x05image\x18F \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\x05image\x122\n" +
-	"\x0erepository_url\x18P \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\rrepositoryUrl\x12!\n" +
-	"\alicense\x18Z \x01(\tB\a\xbaH\x04r\x02\x18@R\alicense\x12\\\n" +
+	"\"\x05r\x03\xb0\x01\x01R\vcategoryIds\x12\"\n" +
+	"\x04tags\x18< \x03(\tB\x0e\xbaH\v\x92\x01\b\x10\x14\"\x04r\x02\x18@R\x04tags\x12\x1e\n" +
+	"\x05image\x18F \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\x05image\x12\\\n" +
 	"\x13documentation_links\x18d \x03(\v2!.marketplace.v1.DocumentationLinkB\b\xbaH\x05\x92\x01\x02\x10\x14R\x12documentationLinks\x12B\n" +
 	"\bfeatures\x18n \x03(\v2\x1c.marketplace.v1.FeatureBlockB\b\xbaH\x05\x92\x01\x02\x10\x14R\bfeatures\x12I\n" +
 	"\n" +
@@ -1796,11 +1885,10 @@ const file_registry_v1_publication_proto_rawDesc = "" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\n" +
 	"visibility\x12K\n" +
 	"\x18allowed_organization_ids\x18\x82\x01 \x03(\tB\x10\xbaH\r\x92\x01\n" +
-	"\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\x16allowedOrganizationIds\x12*\n" +
-	"\vauthor_name\x18\x8c\x01 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\n" +
-	"authorName\x12+\n" +
-	"\n" +
-	"author_url\x18\x96\x01 \x01(\tB\v\xbaH\b\xd8\x01\x01r\x03\x88\x01\x01R\tauthorUrl\"C\n" +
+	"\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\x16allowedOrganizationIds\x12\x1e\n" +
+	"\x04logo\x18\xa0\x01 \x01(\fB\t\xbaH\x06z\x04\x18\x80\x80\x01R\x04logo\x12'\n" +
+	"\tlogo_dark\x18\xaa\x01 \x01(\fB\t\xbaH\x06z\x04\x18\x80\x80\x01R\blogoDarkJ\x04\b\x14\x10\x15J\x04\b\x1e\x10\x1fJ\x04\bP\x10QJ\x04\bZ\x10[J\x06\b\x8c\x01\x10\x8d\x01J\x06\b\x96\x01\x10\x97\x01R\fdisplay_nameR\x11description_shortR\x0erepository_urlR\alicenseR\vauthor_nameR\n" +
+	"author_url\"C\n" +
 	"\x14UpdatePluginResponse\x12+\n" +
 	"\x06plugin\x18\n" +
 	" \x01(\v2\x13.registry.v1.PluginR\x06plugin\"<\n" +
@@ -1853,7 +1941,11 @@ const file_registry_v1_publication_proto_rawDesc = "" +
 	"\n" +
 	"categories\x18\n" +
 	" \x03(\v2\x18.marketplace.v1.CategoryR\n" +
-	"categories2\x98\b\n" +
+	"categories\"\x11\n" +
+	"\x0fListTagsRequest\"&\n" +
+	"\x10ListTagsResponse\x12\x12\n" +
+	"\x04tags\x18\n" +
+	" \x03(\tR\x04tags2\xe1\b\n" +
 	"\x12PublicationService\x12P\n" +
 	"\vListPlugins\x12\x1f.registry.v1.ListPluginsRequest\x1a .registry.v1.ListPluginsResponse\x12J\n" +
 	"\tGetPlugin\x12\x1d.registry.v1.GetPluginRequest\x1a\x1e.registry.v1.GetPluginResponse\x12S\n" +
@@ -1865,9 +1957,10 @@ const file_registry_v1_publication_proto_rawDesc = "" +
 	"\x13CreatePluginVersion\x12'.registry.v1.CreatePluginVersionRequest\x1a(.registry.v1.CreatePluginVersionResponse\x12h\n" +
 	"\x13SubmitPluginVersion\x12'.registry.v1.SubmitPluginVersionRequest\x1a(.registry.v1.SubmitPluginVersionResponse\x12n\n" +
 	"\x15WithdrawPluginVersion\x12).registry.v1.WithdrawPluginVersionRequest\x1a*.registry.v1.WithdrawPluginVersionResponse\x12Y\n" +
-	"\x0eListCategories\x12\".registry.v1.ListCategoriesRequest\x1a#.registry.v1.ListCategoriesResponseBlZ`github.com/fundament-oss/fundament/marketplace-registry-api/pkg/proto/gen/registry/v1;registryv1\x92\x03\a\xd2>\x02\x10\x03\b\x02b\beditionsp\xe8\a"
+	"\x0eListCategories\x12\".registry.v1.ListCategoriesRequest\x1a#.registry.v1.ListCategoriesResponse\x12G\n" +
+	"\bListTags\x12\x1c.registry.v1.ListTagsRequest\x1a\x1d.registry.v1.ListTagsResponseBlZ`github.com/fundament-oss/fundament/marketplace-registry-api/pkg/proto/gen/registry/v1;registryv1\x92\x03\a\xd2>\x02\x10\x03\b\x02b\beditionsp\xe8\a"
 
-var file_registry_v1_publication_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_registry_v1_publication_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_registry_v1_publication_proto_goTypes = []any{
 	(*ListPluginsRequest)(nil),            // 0: registry.v1.ListPluginsRequest
 	(*ListPluginsResponse)(nil),           // 1: registry.v1.ListPluginsResponse
@@ -1891,30 +1984,32 @@ var file_registry_v1_publication_proto_goTypes = []any{
 	(*WithdrawPluginVersionResponse)(nil), // 19: registry.v1.WithdrawPluginVersionResponse
 	(*ListCategoriesRequest)(nil),         // 20: registry.v1.ListCategoriesRequest
 	(*ListCategoriesResponse)(nil),        // 21: registry.v1.ListCategoriesResponse
-	nil,                                   // 22: registry.v1.CreatePluginVersionRequest.IconFilesEntry
-	(*Plugin)(nil),                        // 23: registry.v1.Plugin
-	(PluginVisibility)(0),                 // 24: registry.v1.PluginVisibility
-	(*v1.DocumentationLink)(nil),          // 25: marketplace.v1.DocumentationLink
-	(*v1.FeatureBlock)(nil),               // 26: marketplace.v1.FeatureBlock
-	(*PluginVersion)(nil),                 // 27: registry.v1.PluginVersion
-	(*v1.Category)(nil),                   // 28: marketplace.v1.Category
+	(*ListTagsRequest)(nil),               // 22: registry.v1.ListTagsRequest
+	(*ListTagsResponse)(nil),              // 23: registry.v1.ListTagsResponse
+	nil,                                   // 24: registry.v1.CreatePluginVersionRequest.IconFilesEntry
+	(*Plugin)(nil),                        // 25: registry.v1.Plugin
+	(PluginVisibility)(0),                 // 26: registry.v1.PluginVisibility
+	(*v1.DocumentationLink)(nil),          // 27: marketplace.v1.DocumentationLink
+	(*v1.FeatureBlock)(nil),               // 28: marketplace.v1.FeatureBlock
+	(*PluginVersion)(nil),                 // 29: registry.v1.PluginVersion
+	(*v1.Category)(nil),                   // 30: marketplace.v1.Category
 }
 var file_registry_v1_publication_proto_depIdxs = []int32{
-	23, // 0: registry.v1.ListPluginsResponse.plugins:type_name -> registry.v1.Plugin
-	23, // 1: registry.v1.GetPluginResponse.plugin:type_name -> registry.v1.Plugin
-	24, // 2: registry.v1.CreatePluginRequest.visibility:type_name -> registry.v1.PluginVisibility
-	23, // 3: registry.v1.CreatePluginResponse.plugin:type_name -> registry.v1.Plugin
-	25, // 4: registry.v1.UpdatePluginRequest.documentation_links:type_name -> marketplace.v1.DocumentationLink
-	26, // 5: registry.v1.UpdatePluginRequest.features:type_name -> marketplace.v1.FeatureBlock
-	24, // 6: registry.v1.UpdatePluginRequest.visibility:type_name -> registry.v1.PluginVisibility
-	23, // 7: registry.v1.UpdatePluginResponse.plugin:type_name -> registry.v1.Plugin
-	27, // 8: registry.v1.ListPluginVersionsResponse.versions:type_name -> registry.v1.PluginVersion
-	27, // 9: registry.v1.GetPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
-	22, // 10: registry.v1.CreatePluginVersionRequest.icon_files:type_name -> registry.v1.CreatePluginVersionRequest.IconFilesEntry
-	27, // 11: registry.v1.CreatePluginVersionResponse.version:type_name -> registry.v1.PluginVersion
-	27, // 12: registry.v1.SubmitPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
-	27, // 13: registry.v1.WithdrawPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
-	28, // 14: registry.v1.ListCategoriesResponse.categories:type_name -> marketplace.v1.Category
+	25, // 0: registry.v1.ListPluginsResponse.plugins:type_name -> registry.v1.Plugin
+	25, // 1: registry.v1.GetPluginResponse.plugin:type_name -> registry.v1.Plugin
+	26, // 2: registry.v1.CreatePluginRequest.visibility:type_name -> registry.v1.PluginVisibility
+	25, // 3: registry.v1.CreatePluginResponse.plugin:type_name -> registry.v1.Plugin
+	27, // 4: registry.v1.UpdatePluginRequest.documentation_links:type_name -> marketplace.v1.DocumentationLink
+	28, // 5: registry.v1.UpdatePluginRequest.features:type_name -> marketplace.v1.FeatureBlock
+	26, // 6: registry.v1.UpdatePluginRequest.visibility:type_name -> registry.v1.PluginVisibility
+	25, // 7: registry.v1.UpdatePluginResponse.plugin:type_name -> registry.v1.Plugin
+	29, // 8: registry.v1.ListPluginVersionsResponse.versions:type_name -> registry.v1.PluginVersion
+	29, // 9: registry.v1.GetPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
+	24, // 10: registry.v1.CreatePluginVersionRequest.icon_files:type_name -> registry.v1.CreatePluginVersionRequest.IconFilesEntry
+	29, // 11: registry.v1.CreatePluginVersionResponse.version:type_name -> registry.v1.PluginVersion
+	29, // 12: registry.v1.SubmitPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
+	29, // 13: registry.v1.WithdrawPluginVersionResponse.version:type_name -> registry.v1.PluginVersion
+	30, // 14: registry.v1.ListCategoriesResponse.categories:type_name -> marketplace.v1.Category
 	0,  // 15: registry.v1.PublicationService.ListPlugins:input_type -> registry.v1.ListPluginsRequest
 	2,  // 16: registry.v1.PublicationService.GetPlugin:input_type -> registry.v1.GetPluginRequest
 	4,  // 17: registry.v1.PublicationService.CreatePlugin:input_type -> registry.v1.CreatePluginRequest
@@ -1926,19 +2021,21 @@ var file_registry_v1_publication_proto_depIdxs = []int32{
 	16, // 23: registry.v1.PublicationService.SubmitPluginVersion:input_type -> registry.v1.SubmitPluginVersionRequest
 	18, // 24: registry.v1.PublicationService.WithdrawPluginVersion:input_type -> registry.v1.WithdrawPluginVersionRequest
 	20, // 25: registry.v1.PublicationService.ListCategories:input_type -> registry.v1.ListCategoriesRequest
-	1,  // 26: registry.v1.PublicationService.ListPlugins:output_type -> registry.v1.ListPluginsResponse
-	3,  // 27: registry.v1.PublicationService.GetPlugin:output_type -> registry.v1.GetPluginResponse
-	5,  // 28: registry.v1.PublicationService.CreatePlugin:output_type -> registry.v1.CreatePluginResponse
-	7,  // 29: registry.v1.PublicationService.UpdatePlugin:output_type -> registry.v1.UpdatePluginResponse
-	9,  // 30: registry.v1.PublicationService.DeletePlugin:output_type -> registry.v1.DeletePluginResponse
-	11, // 31: registry.v1.PublicationService.ListPluginVersions:output_type -> registry.v1.ListPluginVersionsResponse
-	13, // 32: registry.v1.PublicationService.GetPluginVersion:output_type -> registry.v1.GetPluginVersionResponse
-	15, // 33: registry.v1.PublicationService.CreatePluginVersion:output_type -> registry.v1.CreatePluginVersionResponse
-	17, // 34: registry.v1.PublicationService.SubmitPluginVersion:output_type -> registry.v1.SubmitPluginVersionResponse
-	19, // 35: registry.v1.PublicationService.WithdrawPluginVersion:output_type -> registry.v1.WithdrawPluginVersionResponse
-	21, // 36: registry.v1.PublicationService.ListCategories:output_type -> registry.v1.ListCategoriesResponse
-	26, // [26:37] is the sub-list for method output_type
-	15, // [15:26] is the sub-list for method input_type
+	22, // 26: registry.v1.PublicationService.ListTags:input_type -> registry.v1.ListTagsRequest
+	1,  // 27: registry.v1.PublicationService.ListPlugins:output_type -> registry.v1.ListPluginsResponse
+	3,  // 28: registry.v1.PublicationService.GetPlugin:output_type -> registry.v1.GetPluginResponse
+	5,  // 29: registry.v1.PublicationService.CreatePlugin:output_type -> registry.v1.CreatePluginResponse
+	7,  // 30: registry.v1.PublicationService.UpdatePlugin:output_type -> registry.v1.UpdatePluginResponse
+	9,  // 31: registry.v1.PublicationService.DeletePlugin:output_type -> registry.v1.DeletePluginResponse
+	11, // 32: registry.v1.PublicationService.ListPluginVersions:output_type -> registry.v1.ListPluginVersionsResponse
+	13, // 33: registry.v1.PublicationService.GetPluginVersion:output_type -> registry.v1.GetPluginVersionResponse
+	15, // 34: registry.v1.PublicationService.CreatePluginVersion:output_type -> registry.v1.CreatePluginVersionResponse
+	17, // 35: registry.v1.PublicationService.SubmitPluginVersion:output_type -> registry.v1.SubmitPluginVersionResponse
+	19, // 36: registry.v1.PublicationService.WithdrawPluginVersion:output_type -> registry.v1.WithdrawPluginVersionResponse
+	21, // 37: registry.v1.PublicationService.ListCategories:output_type -> registry.v1.ListCategoriesResponse
+	23, // 38: registry.v1.PublicationService.ListTags:output_type -> registry.v1.ListTagsResponse
+	27, // [27:39] is the sub-list for method output_type
+	15, // [15:27] is the sub-list for method input_type
 	15, // [15:15] is the sub-list for extension type_name
 	15, // [15:15] is the sub-list for extension extendee
 	0,  // [0:15] is the sub-list for field type_name
@@ -1956,7 +2053,7 @@ func file_registry_v1_publication_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_registry_v1_publication_proto_rawDesc), len(file_registry_v1_publication_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

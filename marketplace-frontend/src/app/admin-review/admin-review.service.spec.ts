@@ -197,3 +197,90 @@ describe('baseVersionFor', () => {
     expect(baseVersionFor(history, 'unknown')).toBeUndefined();
   });
 });
+
+describe('AdminReviewService.getSubmission', () => {
+  it('shows the listing as approving the submitted edits leaves it', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: REVIEW_CLIENT,
+          useValue: {
+            getSubmission: () =>
+              of({
+                submission: {
+                  ...round('s1', 'v1', '2026-11-04'),
+                  organizationId: 'o1',
+                  logo: 'data:image/svg+xml;base64,bGl2ZQ==',
+                  logoDark: 'data:image/svg+xml;base64,bGl2ZQ==',
+                  listingChanges: {
+                    description: '## Rewritten',
+                    categoryIds: ['c1'],
+                    tags: ['tls'],
+                    image: '',
+                    logo: 'data:image/svg+xml;base64,bmV3',
+                    logoDark: '',
+                    features: [{ id: '', title: 'Issuers', body: 'Many.' }],
+                    documentationLinks: [],
+                  },
+                },
+              }),
+            getPlugin: () =>
+              of({
+                plugin: {
+                  displayName: 'Cert Manager',
+                  description: '## Old',
+                  categoryIds: ['c1'],
+                  tags: [],
+                },
+              }),
+            getPluginVersion: () =>
+              of({
+                version: {
+                  version: '1.0.0',
+                  menuIcons: [],
+                  definitionListing: {
+                    displayName: 'Cert Manager',
+                    descriptionShort: 'Issues certificates.',
+                    repositoryUrl: 'https://example.com/repo',
+                    license: 'Apache-2.0',
+                    authorName: 'Jetstack',
+                    authorUrl: '',
+                  },
+                },
+              }),
+            listPublishers: () => of({ publishers: [] }),
+            listCategories: () => of({ categories: [{ id: 'c1', name: 'Security' }] }),
+            listReviewers: () => of({ reviewers: [] }),
+          },
+        },
+      ],
+    });
+
+    const submission = await TestBed.inject(AdminReviewService).getSubmission('s1');
+
+    expect(submission?.description).toBe('## Rewritten');
+    expect(submission?.categories).toEqual(['Security']);
+    expect(submission?.logo).toBe('data:image/svg+xml;base64,bmV3');
+    expect(submission?.logoDark).toBe('');
+    expect(submission?.listingChanges).toEqual(
+      expect.objectContaining({
+        descriptionChanged: true,
+        categoriesChanged: false,
+        tags: ['tls'],
+        tagsChanged: true,
+        features: [{ title: 'Issuers', body: 'Many.' }],
+      }),
+    );
+    expect(submission?.definitionListing).toEqual(
+      expect.objectContaining({
+        displayName: 'Cert Manager',
+        displayNameChanged: false,
+        descriptionShort: 'Issues certificates.',
+        descriptionShortChanged: true,
+        authorName: 'Jetstack',
+        repositoryUrl: 'https://example.com/repo',
+        license: 'Apache-2.0',
+      }),
+    );
+  });
+});
