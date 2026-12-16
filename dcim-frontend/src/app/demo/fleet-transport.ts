@@ -34,7 +34,9 @@ interface DemoCluster {
   organizationId: string;
   name: string;
   status: ClusterStatus;
-  pools: { name: string; min: number; max: number; nodes: number }[];
+  /** Machine types are sizes of the bare metal demo, so a pool shows how many
+   *  of its machines are free. */
+  pools: { name: string; machineType: string; min: number; max: number; nodes: number }[];
   observedMinutesAgo?: number;
   lastError?: string;
   namespaces: { project: string; name: string; pods: number }[];
@@ -47,8 +49,8 @@ const CLUSTERS: DemoCluster[] = [
     name: 'productie',
     status: ClusterStatus.RUNNING,
     pools: [
-      { name: 'workers', min: 3, max: 9, nodes: 5 },
-      { name: 'batch', min: 0, max: 4, nodes: 0 },
+      { name: 'workers', machineType: 'c1-large-x86', min: 3, max: 9, nodes: 5 },
+      { name: 'batch', machineType: 'c1-xlarge-x86', min: 0, max: 4, nodes: 0 },
     ],
     observedMinutesAgo: 6,
     namespaces: [
@@ -62,16 +64,25 @@ const CLUSTERS: DemoCluster[] = [
     organizationId: 'org-utrecht',
     name: 'test',
     status: ClusterStatus.UPGRADING,
-    pools: [{ name: 'workers', min: 1, max: 3, nodes: 2 }],
+    pools: [{ name: 'workers', machineType: 'c1-large-x86', min: 1, max: 3, nodes: 2 }],
     observedMinutesAgo: 9,
     namespaces: [{ project: 'parkeren', name: 'parkeren-test', pods: 4 }],
+  },
+  {
+    id: 'cl-utrecht-proef',
+    organizationId: 'org-utrecht',
+    name: 'proef',
+    status: ClusterStatus.LOST,
+    pools: [{ name: 'workers', machineType: 'c1-large-x86', min: 2, max: 3, nodes: 2 }],
+    observedMinutesAgo: 48,
+    namespaces: [{ project: 'afval', name: 'afval-proef', pods: 3 }],
   },
   {
     id: 'cl-zwolle-prod',
     organizationId: 'org-zwolle',
     name: 'productie',
     status: ClusterStatus.UNHEALTHY,
-    pools: [{ name: 'workers', min: 2, max: 6, nodes: 6 }],
+    pools: [{ name: 'workers', machineType: 'c1-large-x86', min: 2, max: 6, nodes: 6 }],
     observedMinutesAgo: 70,
     lastError: 'list nodes: Get "https://api.zwolle-prod": dial tcp: i/o timeout',
     namespaces: [{ project: 'vergunningen', name: 'vergunningen', pods: 11 }],
@@ -81,7 +92,7 @@ const CLUSTERS: DemoCluster[] = [
     organizationId: 'org-rvo',
     name: 'subsidies',
     status: ClusterStatus.RUNNING,
-    pools: [{ name: 'workers', min: 2, max: 8, nodes: 3 }],
+    pools: [{ name: 'workers', machineType: 'c1-xlarge-x86', min: 2, max: 8, nodes: 3 }],
     observedMinutesAgo: 3,
     namespaces: [{ project: 'subsidies', name: 'subsidies-prod', pods: 22 }],
   },
@@ -94,6 +105,10 @@ const needsAttention = (c: { status: ClusterStatus }) =>
   c.status === ClusterStatus.UNHEALTHY ||
   c.status === ClusterStatus.ERROR ||
   c.status === ClusterStatus.LOST;
+
+/** A demo cluster without a ready shoot. The API's sums and its stale flag
+ *  leave these out. */
+const isGone = (c: { status: ClusterStatus }) => c.status === ClusterStatus.LOST;
 
 const nodesOf = (c: DemoCluster) => c.pools.reduce((sum, p) => sum + p.nodes, 0);
 const podsOf = (c: DemoCluster) =>
@@ -131,13 +146,13 @@ function clusterSummary(c: DemoCluster): ClusterSummary {
       lastError: c.lastError,
       lastErrorAt: c.lastError ? minutesAgo(2) : undefined,
     },
-    stale: (c.observedMinutesAgo ?? Infinity) * 60 > STALE_AFTER_SECONDS,
+    stale: !isGone(c) && (c.observedMinutesAgo ?? Infinity) * 60 > STALE_AFTER_SECONDS,
   });
 }
 
 function organizationSummary(o: (typeof ORGANIZATIONS)[number]): OrganizationSummary {
   const clusters = CLUSTERS.filter((c) => c.organizationId === o.id);
-  const summaries = clusters.map(clusterSummary);
+  const summaries = clusters.filter((c) => !isGone(c)).map(clusterSummary);
   return create(OrganizationSummarySchema, {
     id: o.id,
     name: o.name,
@@ -153,6 +168,17 @@ function organizationSummary(o: (typeof ORGANIZATIONS)[number]): OrganizationSum
 }
 
 const findings = () => [
+  create(DriftFindingSchema, {
+    id: 'finding-proef',
+    kind: DriftKind.CLUSTER_WITHOUT_SHOOT,
+    organizationId: 'org-utrecht',
+    organizationName: 'gemeente-utrecht',
+    clusterId: 'cl-utrecht-proef',
+    clusterName: 'proef',
+    firstDetected: minutesAgo(47),
+    lastDetected: minutesAgo(2),
+    detail: 'The latest sync of this cluster completed, but Gardener has no shoot for it.',
+  }),
   create(DriftFindingSchema, {
     id: 'finding-odd-label',
     kind: DriftKind.SHOOT_INVALID_CLUSTER_ID,
@@ -191,7 +217,7 @@ export default function createFleetDemoTransport(): Transport {
         await delay();
         const clusters = CLUSTERS.map(clusterSummary);
         const sum = (pick: (c: ClusterSummary) => number) =>
-          clusters.reduce((total, c) => total + pick(c), 0);
+          clusters.filter((c) => !isGone(c)).reduce((total, c) => total + pick(c), 0);
         return {
           summary: {
             organizations: ORGANIZATIONS.length,
@@ -252,18 +278,20 @@ export default function createFleetDemoTransport(): Transport {
             : -1;
         return {
           cluster: clusterSummary(cluster),
-          shoot: {
-            name: `${cluster.name}-${cluster.id.slice(-4)}`,
-            namespace: `garden-${organization.name.slice(0, 6)}`,
-            kubernetesVersion: '1.33.4',
-            region: 'nl-ams-1',
-            created: daysAgo(120),
-            lastSeen: minutesAgo(2),
-          },
+          shoot: isGone(cluster)
+            ? undefined
+            : {
+                name: `${cluster.name}-${cluster.id.slice(-4)}`,
+                namespace: `garden-${organization.name.slice(0, 6)}`,
+                kubernetesVersion: '1.33.4',
+                region: 'nl-ams-1',
+                created: daysAgo(120),
+                lastSeen: minutesAgo(2),
+              },
           nodePools: cluster.pools.map((p, i) => ({
             id: `${cluster.id}-pool-${i}`,
             name: p.name,
-            machineType: 'standard-4',
+            machineType: p.machineType,
             autoscaleMin: p.min,
             autoscaleMax: p.max,
             nodes: p.nodes,

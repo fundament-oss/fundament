@@ -16,24 +16,39 @@ import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
-import { type ClusterStatus, type DriftKind } from '../../generated/fleet/v1/fleet_pb';
+import type { ClusterStatus, ClusterSummary, DriftKind } from '../../generated/fleet/v1/fleet_pb';
 import SecondaryNavService from '../shell/secondary-nav.service';
 import opensElsewhere from '../shared/opens-elsewhere';
 import { ConfigService } from '../config.service';
+import MetalMetricsService from '../bare-metal/metal-metrics.service';
+import FittedColumnsDirective from '../shared/fitted-columns.directive';
 import PlatformApiService from './platform-api.service';
+import { availableNodes, freeMachines } from './available-nodes';
 import {
-  capacityText,
+  autoscalingText,
   clusterTag,
+  countedColor,
+  countedText,
+  countingNote,
   driftKindTag,
   formatCores,
   formatDate,
   formatMemory,
+  isCounted,
   lastPass,
   nodesText,
   observed,
   poolFlag,
   timeAgo,
 } from './fleet-format';
+import {
+  CLUSTER_COLUMNS,
+  DRIFT_COLUMNS,
+  NAMESPACE_COLUMNS,
+  NODE_POOL_COLUMNS,
+  NODE_POOL_COLUMNS_AVAILABLE,
+  ORGANIZATION_COLUMNS,
+} from './platform-columns';
 import {
   clusterPath,
   findingPath,
@@ -56,6 +71,13 @@ import {
  *  themselves change once per collection interval. */
 const REFRESH_INTERVAL_MS = 60_000;
 
+/** A number above the overview's table, with what it means underneath. */
+interface Tile {
+  label: string;
+  value: string;
+  caption?: string;
+}
+
 /**
  * The Platform section (FUN-23): every organization's clusters as Fundament
  * staff see them. Counts come from the snapshots cluster-worker stores, so
@@ -69,11 +91,13 @@ const REFRESH_INTERVAL_MS = 60_000;
   selector: 'app-platform',
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, FittedColumnsDirective],
   templateUrl: './platform.html',
 })
 export default class PlatformComponent implements OnInit, OnDestroy {
   protected readonly api = inject(PlatformApiService);
+
+  private readonly metalMetrics = inject(MetalMetricsService);
 
   private readonly secondaryNav = inject(SecondaryNavService);
 
@@ -110,7 +134,23 @@ export default class PlatformComponent implements OnInit, OnDestroy {
 
   protected readonly nodesText = nodesText;
 
-  protected readonly capacityText = capacityText;
+  protected readonly autoscalingText = autoscalingText;
+
+  protected readonly isCounted = isCounted;
+
+  protected readonly countedColor = countedColor;
+
+  protected readonly organizationColumns = ORGANIZATION_COLUMNS;
+
+  protected readonly clusterColumns = CLUSTER_COLUMNS;
+
+  protected readonly nodePoolColumns = NODE_POOL_COLUMNS;
+
+  protected readonly nodePoolColumnsAvailable = NODE_POOL_COLUMNS_AVAILABLE;
+
+  protected readonly namespaceColumns = NAMESPACE_COLUMNS;
+
+  protected readonly driftColumns = DRIFT_COLUMNS;
 
   protected readonly organizationPath = organizationPath;
 
@@ -141,20 +181,59 @@ export default class PlatformComponent implements OnInit, OnDestroy {
   });
 
   /** The tiles above the overview's table. */
-  protected readonly tiles = computed(() => {
+  protected readonly tiles = computed<Tile[]>(() => {
     const s = this.api.summary();
     if (!s) return [];
-    return [
+    const counted = this.counted();
+    const tiles: Tile[] = [
       { label: 'Organizations', value: String(s.organizations) },
       { label: 'Clusters', value: String(s.clusters) },
       { label: 'Unhealthy', value: String(s.clustersUnhealthy) },
       { label: 'Updating', value: String(s.clustersUpdating) },
-      { label: 'Nodes ready', value: `${s.nodesReady} / ${s.nodes}` },
-      { label: 'CPU allocatable', value: formatCores(s.cpuAllocatableM) },
-      { label: 'Memory allocatable', value: formatMemory(s.memoryAllocatableMi) },
+      { label: 'Nodes', value: String(s.nodes), caption: `${s.nodesReady} ready, ${counted}` },
+    ];
+    const free = this.freeMachines();
+    if (free) {
+      tiles.push({
+        label: 'Available nodes',
+        value: String([...free.values()].reduce((sum, count) => sum + count, 0)),
+        caption: `free machines${this.freeMachinesAge()}`,
+      });
+    }
+    tiles.push(
+      { label: 'CPU allocatable', value: formatCores(s.cpuAllocatableM), caption: counted },
+      { label: 'Memory allocatable', value: formatMemory(s.memoryAllocatableMi), caption: counted },
       { label: 'Drift findings', value: String(s.driftFindings) },
       { label: 'Stale snapshots', value: String(s.staleSnapshots) },
-    ];
+    );
+    return tiles;
+  });
+
+  /** How old the fleet-wide sums are. */
+  protected readonly counted = computed(() => {
+    const pass = lastPass(this.api.summary()?.inventory, this.now());
+    return pass ? `counted ${pass}` : 'not counted yet';
+  });
+
+  protected readonly countingNote = computed(() => countingNote(this.api.summary()?.inventory));
+
+  /** Free machines per machine type, where metal-stack's metrics are read. */
+  protected readonly freeMachines = computed(() => {
+    const snapshot = this.metalMetrics.snapshot();
+    return snapshot ? freeMachines(snapshot.partitions) : undefined;
+  });
+
+  /** A failed read keeps the numbers of the last good one; then they say so. */
+  protected readonly freeMachinesAge = computed(() => {
+    const snapshot = this.metalMetrics.snapshot();
+    if (!snapshot || this.metalMetrics.status() === 'ok') return '';
+    return `, seen ${timeAgo(snapshot.collectedAt, this.now())}`;
+  });
+
+  /** The nodes the open cluster's pools could still get. */
+  protected readonly availableNodes = computed(() => {
+    const free = this.freeMachines();
+    return free && availableNodes(this.api.cluster()?.nodePools ?? [], free);
   });
 
   /** How current the findings and snapshots are: cluster-worker's loops
@@ -289,6 +368,7 @@ export default class PlatformComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (!this.configured) return;
     this.api.loadFleet();
+    this.loadFreeMachines();
     this.refreshTimer = setInterval(() => this.refresh(), REFRESH_INTERVAL_MS);
   }
 
@@ -301,7 +381,13 @@ export default class PlatformComponent implements OnInit, OnDestroy {
   protected refresh(): void {
     this.now.set(new Date());
     this.api.loadFleet();
+    this.loadFreeMachines();
     this.loadView(this.view());
+  }
+
+  /** An environment without metal-stack says so once; it is not asked again. */
+  private loadFreeMachines(): void {
+    if (this.metalMetrics.status() !== 'not-configured') this.metalMetrics.refresh();
   }
 
   private loadView(view: PlatformView): void {
@@ -349,6 +435,10 @@ export default class PlatformComponent implements OnInit, OnDestroy {
 
   protected observed(at: Timestamp | undefined) {
     return observed(at, this.api.staleAfterSeconds(), this.now());
+  }
+
+  protected countedText(cluster: ClusterSummary): string {
+    return countedText(cluster, this.now());
   }
 
   protected ago(at: Timestamp | undefined): string {
