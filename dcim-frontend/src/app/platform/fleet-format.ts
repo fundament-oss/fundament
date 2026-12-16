@@ -183,13 +183,18 @@ export function countedColor(
   return cluster.stale ? 'warning' : null;
 }
 
+/** " every 15 minutes", or in seconds for an interval that is no whole number of
+ *  minutes. Empty when the interval is not known. */
+function everyText(seconds: number): string {
+  if (seconds <= 0) return '';
+  const [count, unit] = seconds % 60 === 0 ? [seconds / 60, 'minute'] : [seconds, 'second'];
+  return count === 1 ? ` every ${unit}` : ` every ${count} ${unit}s`;
+}
+
 /** What the numbers cover and how often they move: they lag behind the rest of
  *  the page, which follows the database. */
 export function countingNote(inventory: WorkerHeartbeat | undefined): string {
-  const minutes = Math.round((inventory?.intervalSeconds ?? 0) / 60);
-  let every = '';
-  if (minutes === 1) every = ' every minute';
-  if (minutes > 1) every = ` every ${minutes} minutes`;
+  const every = everyText(inventory?.intervalSeconds ?? 0);
   return `Nodes, pods and capacity are counted${every}, on ready clusters only. Status and autoscaling show changes within a minute.`;
 }
 

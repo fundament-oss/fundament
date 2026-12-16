@@ -135,6 +135,8 @@ describe('counted', () => {
       countingNote(create(WorkerHeartbeatSchema, { intervalSeconds }));
     expect(every(900)).toContain('are counted every 15 minutes, on ready clusters only.');
     expect(every(60)).toContain('are counted every minute, on');
+    expect(every(30)).toContain('are counted every 30 seconds, on');
+    expect(every(90)).toContain('are counted every 90 seconds, on');
     expect(countingNote(undefined)).toContain('are counted, on');
   });
 });

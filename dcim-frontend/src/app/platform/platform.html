@@ -578,7 +578,8 @@
             <h2>Node pools</h2>
           </nldd-title>
           <nldd-spacer size="12"></nldd-spacer>
-          @let free = freeMachines();
+          <!-- Left out when metal-stack knows none of this cluster's machine types. -->
+          @let free = availableNodes() ? freeMachines() : undefined;
           @let poolColumns = free ? nodePoolColumnsAvailable : nodePoolColumns;
           <nldd-text color="secondary"
             >Nodes {{ countedText(cluster) || 'not counted' }}.
