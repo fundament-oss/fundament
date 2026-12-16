@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
-import { filter, map, take } from 'rxjs/operators';
+import { filter, map, takeWhile } from 'rxjs/operators';
 
 import { ConfigService } from './config.service';
 import ThemeService from './theme.service';
@@ -23,15 +23,19 @@ export default class App {
   protected readonly pocUrl = inject(ConfigService).getConfig().pocUrl ?? '';
 
   /** Whether the first page is there. Until then the guard is still asking for
-   *  the session and the outlet is empty, so app.html says it is loading. */
-  protected readonly started = toSignal(
+   *  the session and the outlet is empty, so app.html says it is loading. When
+   *  the first navigation fails instead (its code did not load, say), nothing
+   *  will come, and app.html says that. */
+  protected readonly phase = toSignal(
     inject(Router).events.pipe(
       filter((event) => event instanceof NavigationEnd || event instanceof NavigationError),
-      take(1),
-      map(() => true),
+      map((event) => (event instanceof NavigationEnd ? ('ready' as const) : ('failed' as const))),
+      takeWhile((phase) => phase !== 'ready', true),
     ),
-    { initialValue: false },
+    { initialValue: 'loading' as const },
   );
+
+  protected readonly reload = () => window.location.reload();
 
   constructor() {
     // Apply the saved/system theme before any route renders.

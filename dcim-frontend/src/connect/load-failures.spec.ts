@@ -97,12 +97,54 @@ describe('reportLoadFailures', () => {
   it('starts clean on another page, but not on another view of the same one', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/racks');
-    failures.failed('racks', UNAVAILABLE_MESSAGE);
+    const page = failures.started();
+    failures.failed(page, 'racks', UNAVAILABLE_MESSAGE);
+    failures.settled(page);
 
     await router.navigateByUrl('/racks?dc=ams');
     expect(failures.any()).toBe(true);
 
     await router.navigateByUrl('/inventory');
     expect(failures.any()).toBe(false);
+  });
+
+  it('does not let a read for a page that was left speak for the next one', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/racks');
+    let fail!: () => void;
+    const late = new Promise<never>((_, reject) => {
+      fail = () => reject(new ConnectError('dial tcp: connection refused', Code.Unavailable));
+    });
+    const racks = createClient(
+      RackService,
+      createRouterTransport(
+        ({ service }) => {
+          service(RackService, { listRacks: () => late });
+        },
+        { transport: { interceptors: [reportLoadFailures(failures), readableErrors] } },
+      ),
+    );
+    const read = racks.listRacks({}).catch(() => {});
+    expect(failures.loading()).toBe(true);
+
+    await router.navigateByUrl('/inventory');
+    expect(failures.loading()).toBe(false);
+
+    fail();
+    await read;
+    expect(failures.any()).toBe(false);
+    expect(failures.loading()).toBe(false);
+  });
+
+  it('says loading rather than failed while another read is still out', () => {
+    const page = failures.started();
+    failures.failed(page, 'stats', UNAVAILABLE_MESSAGE);
+    failures.settled(page);
+    const list = failures.started();
+
+    expect(failures.emptyText('No assets')).toBe('Loading…');
+
+    failures.settled(list);
+    expect(failures.emptyText('No assets')).toBe('Could not be loaded');
   });
 });

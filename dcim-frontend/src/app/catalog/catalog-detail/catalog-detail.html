@@ -246,7 +246,7 @@
          the room the product would have had. -->
     <nldd-simple-section height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog
-        icon="slash-circle"
+        [attr.icon]="failures.unsure() ? null : 'slash-circle'"
         [attr.text]="failures.emptyText('Product not found')"
         [attr.supporting-text]="
           failures.unsure() ? null : 'No catalog entry with id ' + catalogId() + ' exists.'

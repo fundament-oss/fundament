@@ -52,7 +52,11 @@ export default class UnavailableComponent {
     // Opened by its own address there is nothing to go back to.
     const target = asked.startsWith('/unavailable') ? '/' : asked || '/';
     try {
-      await this.router.navigateByUrl(target, { onSameUrlNavigation: 'reload', replaceUrl: true });
+      // A navigation that errors, say on code that did not load, leaves this
+      // page up with the button ready for another go.
+      await this.router
+        .navigateByUrl(target, { onSameUrlNavigation: 'reload', replaceUrl: true })
+        .catch(() => false);
     } finally {
       this.retrying.set(false);
     }

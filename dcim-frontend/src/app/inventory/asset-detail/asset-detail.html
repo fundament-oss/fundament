@@ -249,7 +249,7 @@
          the room the asset would have had. -->
     <nldd-simple-section height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog
-        icon="slash-circle"
+        [attr.icon]="failures.unsure() ? null : 'slash-circle'"
         [attr.text]="failures.emptyText('Asset not found')"
         [attr.supporting-text]="
           failures.unsure() ? null : 'No asset with id ' + assetId() + ' exists in the system.'

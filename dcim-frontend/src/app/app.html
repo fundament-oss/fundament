@@ -7,13 +7,32 @@
     [attr.href]="pocUrl"
   ></nldd-status-bar>
 }
-@if (!started()) {
+@if (phase() === 'loading') {
   <!-- The indicator holds itself back for a second, so a session check that is
        answered quickly shows nothing at all. -->
   <nldd-shell>
     <nldd-page>
       <nldd-simple-section horizontal-alignment="center" vertical-alignment="center">
         <nldd-activity-indicator show-text text="Loading DCIM..."></nldd-activity-indicator>
+      </nldd-simple-section>
+    </nldd-page>
+  </nldd-shell>
+} @else if (phase() === 'failed') {
+  <nldd-shell>
+    <nldd-page>
+      <nldd-simple-section horizontal-alignment="center" vertical-alignment="center">
+        <nldd-inline-dialog
+          variant="alert"
+          text="DCIM could not be loaded"
+          supporting-text="Reload the page to try again."
+        >
+          <nldd-button
+            slot="actions"
+            appearance="primary"
+            text="Reload"
+            (click)="reload()"
+          ></nldd-button>
+        </nldd-inline-dialog>
       </nldd-simple-section>
     </nldd-page>
   </nldd-shell>

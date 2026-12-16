@@ -116,10 +116,15 @@ export default class AuthService {
     if (!response.ok) throw new Error('Refresh failed');
   }
 
+  /** Signs out here whatever dcim-authn-api answers: somebody who chose to sign
+   *  out should not stay signed in because the server did not answer. */
   async logout(): Promise<void> {
-    await this.post('/logout', REQUEST_TIMEOUT_MS);
-    this.currentUser.set(undefined);
-    localStorage.removeItem('dcim_auth_hint');
+    try {
+      await this.post('/logout', REQUEST_TIMEOUT_MS);
+    } finally {
+      this.currentUser.set(undefined);
+      localStorage.removeItem('dcim_auth_hint');
+    }
   }
 
   /** Posts to dcim-authn-api's REST side. Throws AuthnUnavailableError when

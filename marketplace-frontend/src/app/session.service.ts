@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { User } from '../generated/authn/v1/authn_pb';
 import { AUTHN_CLIENT } from '../connect/authn';
 import endpoint from '../connect/endpoint';
+import { SLOW_TIMEOUT_MS } from '../connect/answer-in-time';
 import { ConfigService } from './config.service';
 
 // Set on the way out to the login, cleared as soon as a session resolves, so
@@ -11,9 +12,6 @@ import { ConfigService } from './config.service';
 // rather than localStorage: it is about this tab's current attempt, and it must
 // not outlive the tab.
 const LOGIN_ATTEMPT_KEY = 'marketplace_login_attempted';
-
-/** How long signing out may take before authn-api counts as not answering. */
-const LOGOUT_TIMEOUT_MS = 10_000;
 
 // sessionStorage is absent during a server render and throws outright in a
 // sandboxed frame, and the caller's answer to both is the same, so the access
@@ -133,7 +131,9 @@ export default class SessionService {
     const response = await fetch(endpoint(this.configService.getConfig().authnApiUrl, 'logout'), {
       method: 'POST',
       credentials: 'include',
-      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
+      // As long as any other change gets: past the gateway's 15 seconds, so a
+      // sign-out that the server finishes late is not reported as failed.
+      signal: AbortSignal.timeout(SLOW_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new Error(`Logout failed: ${response.status} ${response.statusText}`);

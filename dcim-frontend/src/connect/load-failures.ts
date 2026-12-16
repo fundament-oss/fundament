@@ -23,19 +23,19 @@ export default function reportLoadFailures(failures: LoadFailuresService): Inter
     if (!READ.test(name) || REPORTS_ITSELF.has(req.service.typeName)) return next(req);
 
     const key = `${req.service.typeName}/${name}`;
-    failures.started();
+    const page = failures.started();
     try {
       const res = await next(req);
-      failures.succeeded(key);
+      failures.succeeded(page, key);
       return res;
     } catch (reason) {
       const error = ConnectError.from(reason);
       if (!req.signal.aborted && !NOT_A_FAILURE.has(error.code)) {
-        failures.failed(key, error.rawMessage);
+        failures.failed(page, key, error.rawMessage);
       }
       throw reason;
     } finally {
-      failures.settled();
+      failures.settled(page);
     }
   };
 }
