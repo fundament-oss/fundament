@@ -43,10 +43,11 @@
               </nldd-toggle-button-group>
               @if (formRooms().length === 0) {
                 <nldd-validation-list>
-                  <nldd-validation-item hint id="error-no-rooms"
-                    >No rooms in this data center. Create one on the Data centers page
-                    first.</nldd-validation-item
-                  >
+                  <nldd-validation-item hint id="error-no-rooms">{{
+                    failures.emptyText(
+                      'No rooms in this data center. Create one on the Data centers page first.'
+                    )
+                  }}</nldd-validation-item>
                 </nldd-validation-list>
               }
             </nldd-form-field>
@@ -73,10 +74,11 @@
               </nldd-validation-list>
               @if (formRooms().length > 0 && rowsForFormRoom().length === 0) {
                 <nldd-validation-list>
-                  <nldd-validation-item hint id="error-no-rows"
-                    >No rack rows in this room. Create one on the Data centers page
-                    first.</nldd-validation-item
-                  >
+                  <nldd-validation-item hint id="error-no-rows">{{
+                    failures.emptyText(
+                      'No rack rows in this room. Create one on the Data centers page first.'
+                    )
+                  }}</nldd-validation-item>
                 </nldd-validation-list>
               }
             </nldd-form-field>

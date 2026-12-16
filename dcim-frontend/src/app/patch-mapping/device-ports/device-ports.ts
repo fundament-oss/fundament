@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Port, PortType, PORT_TYPE_LABEL, newLocalPortId } from '../cable.model';
+import LoadFailuresService from '../../load-failures.service';
 
 interface NativeElementRef {
   nativeElement: { show?: () => void; hide?: () => void };
@@ -34,6 +35,8 @@ interface NativeElementRef {
   `,
 })
 export default class DevicePortsComponent {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly elRef = inject(ElementRef);
 
   private readonly injector = inject(Injector);

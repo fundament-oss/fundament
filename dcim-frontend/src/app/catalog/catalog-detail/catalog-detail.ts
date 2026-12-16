@@ -36,6 +36,7 @@ import { CATALOG_PATH, catalogViewTitle, isCatalogView } from '../catalog-views'
 import SecondaryNavService from '../../shell/secondary-nav.service';
 import OverlayService from '../../shell/overlay.service';
 import opensElsewhere from '../../shared/opens-elsewhere';
+import LoadFailuresService from '../../load-failures.service';
 
 interface NativeElementRef {
   nativeElement: { value: string; show?: () => void; hide?: () => void };
@@ -49,6 +50,8 @@ interface NativeElementRef {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class CatalogDetailComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** This section's menu, handed to the shell for as long as the page is open. */
@@ -254,7 +257,7 @@ export default class CatalogDetailComponent implements OnInit, AfterViewInit, On
   /** The four figures the summary card carried, in one line above the rows. */
   readonly assetSummary = computed(() => {
     const total = this.assets().length;
-    if (total === 0) return 'No assets of this product yet';
+    if (total === 0) return this.failures.emptyText('No assets of this product yet');
     const parts = [
       `${total} ${total === 1 ? 'asset' : 'assets'}`,
       `${this.deployedCount()} deployed`,

@@ -2,7 +2,7 @@ import { Code, ConnectError, type Interceptor } from '@connectrpc/connect';
 
 /** The API, or the authorization service behind it, cannot be reached right
  *  now: a gateway 503, the outbox circuit breaker, OpenFGA down, a request that
- *  never got an answer. None of them carries text worth showing, and asking
+ *  never got an answer, or not in time (see answer-in-time.ts). None of them carries text worth showing, and asking
  *  again later may work. */
 export const UNAVAILABLE_MESSAGE = 'Fundament is temporarily unavailable. Try again in a moment.';
 
@@ -13,6 +13,7 @@ export const INTERNAL_MESSAGE = 'Something went wrong on our side. Try again lat
 function readableText(error: ConnectError): string {
   switch (error.code) {
     case Code.Unavailable:
+    case Code.DeadlineExceeded:
       return UNAVAILABLE_MESSAGE;
     case Code.Internal:
     case Code.Unknown:

@@ -14,6 +14,7 @@ import AuthService from '../auth.service';
 import ThemeService from '../theme.service';
 import SecondaryNavService from './secondary-nav.service';
 import OverlayService from './overlay.service';
+import LoadFailuresService from '../load-failures.service';
 import ProductSheetComponent from '../catalog/product-sheet/product-sheet';
 import DatacenterSheetComponent from '../datacenters/datacenter-sheet/datacenter-sheet';
 import RackSheetComponent from '../racks/rack-sheet/rack-sheet';
@@ -140,6 +141,11 @@ export default class ShellComponent implements OnInit {
   /** The sheets the shell owns, so a form that makes something new outlives the
    *  page it was opened from. */
   protected readonly overlays = inject(OverlayService);
+
+  /** What could not be read for the page below, for the banner above it. */
+  protected readonly failures = inject(LoadFailuresService);
+
+  protected readonly reload = () => window.location.reload();
 
   private readonly stats = inject(InventoryStatsService);
 

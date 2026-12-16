@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { ConfigService } from '../config.service';
+import kubeRead from '../utils/kube-read';
 import { PluginInstallationItem, PluginInstallationListResponse } from '../plugin-resources/types';
 import { RetryConfigVersionError, RetryReadError } from './retry-errors';
 
@@ -41,7 +42,7 @@ export default class PluginInstallationService {
   }
 
   async listInstallations(clusterId: string): Promise<PluginInstallationItem[]> {
-    const res = await fetch(this.url(clusterId), { credentials: 'include' });
+    const res = await kubeRead(this.url(clusterId));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body: PluginInstallationListResponse = await res.json();
     return body.items ?? [];
@@ -51,7 +52,7 @@ export default class PluginInstallationService {
   // (e.g. still being created). Cheaper than listing the whole collection when
   // polling for one plugin's status.
   async getInstallation(clusterId: string, name: string): Promise<PluginInstallationItem | null> {
-    const res = await fetch(this.url(clusterId, name), { credentials: 'include' });
+    const res = await kubeRead(this.url(clusterId, name));
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as PluginInstallationItem;

@@ -119,8 +119,10 @@
       <nldd-list appearance="box-tinted" accessible-label="Port definitions">
         <nldd-inline-dialog
           slot="empty"
-          text="No ports"
-          supporting-text='Use "Add port" to define one.'
+          [attr.text]="failures.emptyText('No ports')"
+          [attr.supporting-text]="
+            failures.unsure() ? null : 'Use &quot;Add port&quot; to define one.'
+          "
         ></nldd-inline-dialog>
         @for (pd of portDefs(); track pd.id) {
           <nldd-list-item>
@@ -245,8 +247,10 @@
     <nldd-simple-section height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog
         icon="slash-circle"
-        text="Product not found"
-        [attr.supporting-text]="'No catalog entry with id ' + catalogId() + ' exists.'"
+        [attr.text]="failures.emptyText('Product not found')"
+        [attr.supporting-text]="
+          failures.unsure() ? null : 'No catalog entry with id ' + catalogId() + ' exists.'
+        "
       >
         <nldd-button
           slot="actions"

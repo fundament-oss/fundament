@@ -17,6 +17,12 @@ const routes: Routes = [
     loadComponent: () => import('./login/login').then((m) => m.default),
   },
   {
+    // Where the guard sends you when the session cannot be checked.
+    path: 'unavailable',
+    title: 'Temporarily unavailable',
+    loadComponent: () => import('./unavailable/unavailable').then((m) => m.default),
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./shell/shell').then((m) => m.default),

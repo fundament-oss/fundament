@@ -7,5 +7,16 @@
     [attr.href]="pocUrl"
   ></nldd-status-bar>
 }
+@if (!started()) {
+  <!-- The indicator holds itself back for a second, so a session check that is
+       answered quickly shows nothing at all. -->
+  <nldd-shell>
+    <nldd-page>
+      <nldd-simple-section horizontal-alignment="center" vertical-alignment="center">
+        <nldd-activity-indicator show-text text="Loading DCIM..."></nldd-activity-indicator>
+      </nldd-simple-section>
+    </nldd-page>
+  </nldd-shell>
+}
 <router-outlet />
 <app-toast />

@@ -125,7 +125,7 @@
          screen rather than clinging to the toolbar. -->
     @if (rows().length === 0) {
       <nldd-simple-section height="40dvh" vertical-alignment="center" padding-block="0">
-        <nldd-inline-dialog [attr.text]="emptyText()"></nldd-inline-dialog>
+        <nldd-inline-dialog [attr.text]="failures.emptyText(emptyText())"></nldd-inline-dialog>
       </nldd-simple-section>
     }
   } @else {

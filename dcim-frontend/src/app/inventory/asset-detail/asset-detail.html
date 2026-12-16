@@ -250,8 +250,10 @@
     <nldd-simple-section height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog
         icon="slash-circle"
-        text="Asset not found"
-        [attr.supporting-text]="'No asset with id ' + assetId() + ' exists in the system.'"
+        [attr.text]="failures.emptyText('Asset not found')"
+        [attr.supporting-text]="
+          failures.unsure() ? null : 'No asset with id ' + assetId() + ' exists in the system.'
+        "
       >
         <nldd-button
           slot="actions"

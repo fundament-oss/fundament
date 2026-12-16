@@ -6,6 +6,8 @@ import { ConfigService } from '../app/config.service';
 import { ReviewService } from '../generated/admin/v1/review_pb';
 import StaffSessionService from '../app/admin-review/staff-session.service';
 import { credentialedFetch } from './credentialed-fetch';
+import { answerInTime } from './answer-in-time';
+import { readableErrors } from './readable-errors';
 import { createClientToken } from './tokens';
 
 // The review backoffice's transport (FUN-20). Apart from tokens.ts, which the
@@ -66,7 +68,14 @@ export const ADMIN_TRANSPORT = new InjectionToken<Transport>('admin-transport', 
     createConnectTransport({
       baseUrl: inject(ConfigService).getConfig().adminApiUrl,
       fetch: credentialedFetch(),
-      interceptors: [staffSessionInterceptor()],
+      interceptors: [
+        readableErrors,
+        staffSessionInterceptor(),
+        // The contents of a container image, which run to many megabytes.
+        answerInTime({
+          slow: [`${ReviewService.typeName}/GetImageAnalysis`, `${ReviewService.typeName}/GetSbom`],
+        }),
+      ],
     }),
 });
 

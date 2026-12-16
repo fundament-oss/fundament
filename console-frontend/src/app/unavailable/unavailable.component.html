@@ -1,0 +1,22 @@
+<nldd-page>
+  <nldd-top-navigation-bar slot="header"></nldd-top-navigation-bar>
+  <nldd-simple-section
+    horizontal-alignment="center"
+    vertical-alignment="center"
+  >
+    <nldd-inline-dialog
+      variant="alert"
+      text="Fundament is temporarily unavailable"
+      supporting-text="We could not check whether you are signed in. Try again in a moment."
+    >
+      <nldd-button
+        slot="actions"
+        appearance="primary"
+        text="Try again"
+        [attr.loading]="retrying() ? '' : null"
+        (click)="retry()"
+      ></nldd-button>
+    </nldd-inline-dialog>
+  </nldd-simple-section>
+  <nldd-page-footer slot="footer"></nldd-page-footer>
+</nldd-page>

@@ -23,6 +23,9 @@ describe('readableConnectError', () => {
     expect(readableConnectError(new ConnectError('HTTP 503', Code.Unavailable)).message).toBe(
       UNAVAILABLE_MESSAGE,
     );
+    expect(
+      readableConnectError(new ConnectError('no answer in time', Code.DeadlineExceeded)).message,
+    ).toBe(UNAVAILABLE_MESSAGE);
   });
 
   it('reads fetch failing outright as the API being unavailable', () => {

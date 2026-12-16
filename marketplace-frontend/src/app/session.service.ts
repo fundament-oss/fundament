@@ -12,6 +12,9 @@ import { ConfigService } from './config.service';
 // not outlive the tab.
 const LOGIN_ATTEMPT_KEY = 'marketplace_login_attempted';
 
+/** How long signing out may take before authn-api counts as not answering. */
+const LOGOUT_TIMEOUT_MS = 10_000;
+
 // sessionStorage is absent during a server render and throws outright in a
 // sandboxed frame, and the caller's answer to both is the same, so the access
 // is wrapped rather than guarded at each call site.
@@ -61,6 +64,13 @@ export default class SessionService {
 
   /** The signed-in user, or null once a lookup has come back empty. */
   readonly user = signal<User | null>(null);
+
+  /**
+   * Whether the last lookup went unanswered: authn-api is down, unreachable or
+   * broken. Told apart from an answer that there is no session, because only
+   * that one is a reason to send the visitor to a login.
+   */
+  readonly unavailable = signal(false);
 
   private loaded?: Promise<User | null>;
 
@@ -123,6 +133,7 @@ export default class SessionService {
     const response = await fetch(endpoint(this.configService.getConfig().authnApiUrl, 'logout'), {
       method: 'POST',
       credentials: 'include',
+      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new Error(`Logout failed: ${response.status} ${response.statusText}`);
@@ -181,11 +192,9 @@ export default class SessionService {
    * Whether this tab has already been sent to the login and come back without
    * a session.
    *
-   * `GetUserInfo` failing does not distinguish "no cookie" from "authn did not
-   * answer", and a redirect is only the right response to the first. A login
-   * that sets a cookie this origin still cannot read — authn 5xx, a
-   * `COOKIE_DOMAIN` that misses this host, a CORS header that does not come
-   * back — would otherwise loop the tab silently: dex re-approves the session
+   * A login can set a cookie this origin still cannot read, where
+   * `COOKIE_DOMAIN` misses this host. That would otherwise loop the tab
+   * silently: dex re-approves the session
    * it just minted on every pass, so nothing prompts, and each hop is a fresh
    * page load calling `location.assign`, so the browser's redirect limit never
    * trips either.
@@ -236,6 +245,7 @@ export default class SessionService {
     const lookup = this.lookups;
     let user: User | null;
     let confirmed = false;
+    let unavailable = false;
     try {
       const response = await firstValueFrom(this.authnClient.getUserInfo({}));
       user = response.user ?? null;
@@ -246,13 +256,15 @@ export default class SessionService {
       }
     } catch (err) {
       // Not signed in, or authn is unreachable. On a first lookup either way
-      // there is no session to act on; the guard turns this into a login and
-      // everything else treats it as an anonymous visitor.
-      const signedOut = ConnectError.from(err).code === Code.Unauthenticated;
-      user = keepOnError && !signedOut ? this.user() : null;
+      // there is no session to act on: the guard turns the first into a login
+      // and the second into a page that says so, and everything else treats
+      // both as an anonymous visitor.
+      unavailable = ConnectError.from(err).code !== Code.Unauthenticated;
+      user = keepOnError && unavailable ? this.user() : null;
     }
 
     if (lookup !== this.lookups) return this.user();
+    this.unavailable.set(unavailable);
     this.userConfirmedAt = confirmed && user ? Date.now() : 0;
     this.user.set(user);
     return user;

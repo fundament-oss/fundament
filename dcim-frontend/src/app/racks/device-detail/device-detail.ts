@@ -49,6 +49,7 @@ import { ASSET_CLIENT } from '../../../connect/tokens';
 import connectErrorMessage from '../../../connect/error';
 import { categoryToDeviceType, cablePortFromDefinition, parseRackHeight } from '../catalog-helpers';
 import CableAttentionService from '../../patch-mapping/cable-attention.service';
+import LoadFailuresService from '../../load-failures.service';
 
 /** A physical connection of this device, rendered in the Connections panel. */
 interface NativeElementRef {
@@ -74,6 +75,8 @@ interface DeviceConnectionView {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class DeviceDetailComponent implements AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly route = inject(ActivatedRoute);
 
   private readonly secondaryNav = inject(SecondaryNavService);

@@ -58,6 +58,8 @@ export default class LoginComponent implements OnInit {
   }
 
   async ngOnInit() {
+    // Nobody else asks on this page: the guard is on the routes behind the login.
+    await this.authService.initializeAuth();
     if (this.authService.isAuthenticated()) {
       this.router.navigate(['/']);
     }

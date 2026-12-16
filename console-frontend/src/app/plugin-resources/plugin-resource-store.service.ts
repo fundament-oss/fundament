@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import type { KubeResource, ParsedCrd } from './types';
 import buildResourceUrl from './kube-url.utils';
 import { KubeApiError } from './kube-api-error';
+import kubeRead from '../utils/kube-read';
 
 /** Narrows a list to a project, and optionally to one of its namespaces. */
 export interface ListScope {
@@ -45,9 +46,7 @@ export default class PluginResourceStoreService {
       projectId: projectScope?.namespace ? undefined : projectScope?.projectId,
     });
 
-    const response = await fetch(url, {
-      credentials: 'include',
-    });
+    const response = await kubeRead(url);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch resources for ${crd.kind}: ${response.status}`);
@@ -92,9 +91,7 @@ export default class PluginResourceStoreService {
       name,
     });
 
-    const response = await fetch(url, {
-      credentials: 'include',
-    });
+    const response = await kubeRead(url);
 
     if (response.status === 404) return undefined;
     if (!response.ok) {
