@@ -10,8 +10,9 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
-import AuthService from '../auth.service';
+import AuthService, { LOGOUT_NOT_CONFIRMED } from '../auth.service';
 import ThemeService from '../theme.service';
+import ToastService from '../shared/toast.service';
 import SecondaryNavService from './secondary-nav.service';
 import OverlayService from './overlay.service';
 import LoadFailuresService from '../load-failures.service';
@@ -135,6 +136,8 @@ export default class ShellComponent implements OnInit {
   protected readonly theme = inject(ThemeService);
 
   private router = inject(Router);
+
+  private readonly toast = inject(ToastService);
 
   protected readonly secondaryNav = inject(SecondaryNavService);
 
@@ -266,7 +269,7 @@ export default class ShellComponent implements OnInit {
   }
 
   async handleLogout(): Promise<void> {
-    await this.authService.logout().catch(() => {});
+    await this.authService.logout().catch(() => this.toast.warning(LOGOUT_NOT_CONFIRMED));
     await this.router.navigate(['/login']);
   }
 }

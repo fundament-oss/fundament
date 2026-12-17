@@ -17,6 +17,11 @@ const REQUEST_TIMEOUT_MS = 10_000;
 /** As above for signing in, which asks the identity provider in turn. */
 const LOGIN_TIMEOUT_MS = 15_000;
 
+/** What to tell somebody whose logout did not reach dcim-authn-api: they are
+ *  signed out in this browser, but the session cookie is still valid there. */
+export const LOGOUT_NOT_CONFIRMED =
+  'Signed out here, but the server could not be reached. The session stays valid until it expires.';
+
 /**
  * What asking dcim-authn-api for the session came to. 'unavailable' is not the
  * same as 'signed-out': it did not answer, so nobody knows, and sending
@@ -117,7 +122,8 @@ export default class AuthService {
   }
 
   /** Signs out here whatever dcim-authn-api answers: somebody who chose to sign
-   *  out should not stay signed in because the server did not answer. */
+   *  out should not stay signed in because the server did not answer. It still
+   *  throws then, so the caller can say the session was not ended there. */
   async logout(): Promise<void> {
     try {
       await this.post('/logout', REQUEST_TIMEOUT_MS);

@@ -29,10 +29,14 @@ export default class App {
   protected readonly phase = toSignal(
     inject(Router).events.pipe(
       filter((event) => event instanceof NavigationEnd || event instanceof NavigationError),
-      map((event) => (event instanceof NavigationEnd ? ('ready' as const) : ('failed' as const))),
+      // Typed as the whole union, 'loading' included: toSignal takes the type
+      // of its values from the stream, and the start value has to fit it.
+      map((event): 'loading' | 'ready' | 'failed' =>
+        event instanceof NavigationEnd ? 'ready' : 'failed',
+      ),
       takeWhile((phase) => phase !== 'ready', true),
     ),
-    { initialValue: 'loading' as const },
+    { initialValue: 'loading' },
   );
 
   protected readonly reload = () => window.location.reload();
