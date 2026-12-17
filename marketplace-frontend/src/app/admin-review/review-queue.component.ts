@@ -19,6 +19,7 @@ import AdminReviewService, { type PluginSubmission } from './admin-review.servic
 import ReviewQueueFiltersService from './review-queue-filters.service';
 import { type SubmissionStatus, statusLabel, statusBadgeClass } from '../status/submission-status';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 
 interface StatusSummary {
   status: SubmissionStatus;
@@ -57,7 +58,7 @@ function parseStatus(value: string | null): SubmissionStatus | null {
 // address (?status=, ?q=), so Back from a submission returns to the same view.
 @Component({
   selector: 'app-review-queue',
-  imports: [RouterLink, PluginIconComponent],
+  imports: [RouterLink, PluginIconComponent, LoadErrorComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './review-queue.component.html',

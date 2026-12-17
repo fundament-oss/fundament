@@ -12,6 +12,7 @@ import '@nldd/design-system/shell';
 import '@nldd/design-system/avatar';
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/badge';
+import '@nldd/design-system/banner';
 import '@nldd/design-system/bar-split-view';
 import '@nldd/design-system/box';
 import '@nldd/design-system/button';

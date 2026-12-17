@@ -17,6 +17,7 @@ import RackListService from '../rack-list.service';
 import OverlayService from '../../shell/overlay.service';
 import parseValidationError from '../../../connect/validation';
 import connectErrorMessage from '../../../connect/error';
+import LoadFailuresService from '../../load-failures.service';
 
 interface NativeElementRef {
   nativeElement: { value: string; show?: () => void; hide?: () => void };
@@ -47,6 +48,8 @@ interface AssetOption {
   templateUrl: './placement-sheet.html',
 })
 export default class PlacementSheetComponent {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly placementApi = inject(PlacementApiService);
 
   private readonly inventoryApi = inject(InventoryApiService);

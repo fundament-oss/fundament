@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import type { User } from '../generated/authn/v1/authn_pb';
 import { AUTHN } from '../connect/tokens';
+import AuthnUnavailableError from './authn-unavailable-error';
 import { ConfigService } from './config.service';
 import { client as authnRestClient } from '../generated/authn-api/client.gen';
 import {
@@ -14,6 +16,29 @@ import {
 import OrganizationContextService from './organization-context.service';
 
 const COOKIE_REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * What asking authn-api for the session came to. 'unavailable' is not the same
+ * as 'signed-out': authn-api did not answer, so nobody knows, and sending the
+ * visitor to a login that authn-api has to answer as well would not help.
+ */
+export type SessionCheck = 'signed-in' | 'signed-out' | 'unavailable';
+
+/**
+ * Sends one request to authn-api's REST side, whose client rejects when there
+ * is no answer at all and otherwise hands over whatever answered, the gateway
+ * standing in front of a dead authn-api included.
+ */
+async function answered<T extends { response: Response }>(request: Promise<T>): Promise<T> {
+  let result: T;
+  try {
+    result = await request;
+  } catch (cause) {
+    throw new AuthnUnavailableError({ cause });
+  }
+  if (result.response.status >= 500) throw new AuthnUnavailableError();
+  return result;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -51,12 +76,14 @@ export default class AuthnApiService {
   // cookie, it never redirects, so the caller stays on the page and routes
   // itself. Only the OIDC `/login` takes one.
   async login(email: string, password: string): Promise<void> {
-    const { error } = await this.oneAtATime((signal) =>
-      handlePasswordLogin({
-        client: this.restClient,
-        body: { email, password },
-        signal,
-      }),
+    const { error } = await answered(
+      this.oneAtATime((signal) =>
+        handlePasswordLogin({
+          client: this.restClient,
+          body: { email, password },
+          signal,
+        }),
+      ),
     );
 
     if (error) {
@@ -137,16 +164,18 @@ export default class AuthnApiService {
    * origin's storage while the cookie lives on the parent domain, so a session
    * can exist that the hint does not know about.
    */
-  async initializeAuth({ ignoreHint = false }: { ignoreHint?: boolean } = {}): Promise<void> {
+  async initializeAuth({
+    ignoreHint = false,
+  }: { ignoreHint?: boolean } = {}): Promise<SessionCheck> {
     // Check hint flag to avoid unnecessary API calls when we know user isn't logged in
     // This is just an optimization - the server (via HTTP-only cookie) is still the source of truth
     if (!ignoreHint && !AuthnApiService.hasAuthHint()) {
       this.currentUserSubject.next(undefined);
-      return;
+      return 'signed-out';
     }
 
     // getUserInfo() already deduplicates concurrent calls; just attach the init-specific error handler
-    await this.getUserInfo().then(
+    return this.getUserInfo().then(
       () => {
         // Only an optimization, so a full or blocked storage must not turn a
         // session that exists into a failed check.
@@ -155,18 +184,22 @@ export default class AuthnApiService {
         } catch {
           // Without the hint the next load skips the check; logging in sets it.
         }
+        return this.isAuthenticated() ? 'signed-in' : 'signed-out';
       },
-      () => {
-        // Not authenticated or session expired - clear the hint
+      (reason: unknown) => {
         this.currentUserSubject.next(undefined);
+        // Only this answer says the session is over. Without one the hint stays:
+        // the cookie may still be good, and the next check asks again.
+        if (ConnectError.from(reason).code !== Code.Unauthenticated) return 'unavailable';
         localStorage.removeItem('auth_hint');
+        return 'signed-out';
       },
     );
   }
 
   async refreshToken(): Promise<void> {
-    const { error } = await this.oneAtATime((signal) =>
-      handleRefresh({ client: this.restClient, signal }),
+    const { error } = await answered(
+      this.oneAtATime((signal) => handleRefresh({ client: this.restClient, signal })),
     );
 
     if (error) {

@@ -45,6 +45,7 @@ import {
   rejectionReasonLabel,
 } from '../status/submission-status';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 
 // Which decision the sheet is collecting. Rejecting ends the submission and
 // needs a reason for backoffice reporting; requesting changes leaves it open
@@ -83,7 +84,13 @@ interface HistoryRow extends SubmissionHistoryEntry {
 // send it back with a note, or reject it with a reason and optional feedback.
 @Component({
   selector: 'app-submission-detail',
-  imports: [RouterLink, PluginIconComponent, MarkdownComponent, ImageAnalysisComponent],
+  imports: [
+    RouterLink,
+    PluginIconComponent,
+    MarkdownComponent,
+    ImageAnalysisComponent,
+    LoadErrorComponent,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './submission-detail.component.html',

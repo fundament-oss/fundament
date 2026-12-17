@@ -3,6 +3,7 @@
 import { BehaviorSubject, Observable } from 'rxjs';
 import type { User } from '../../generated/authn/v1/authn_pb';
 import type AuthnApiService from '../authn-api.service';
+import type { SessionCheck } from '../authn-api.service';
 import type { LoginMethodsResponse } from '../../generated/authn-api';
 import { demoUser } from './fixtures';
 
@@ -32,8 +33,9 @@ export default class FakeAuthnApiService implements Pick<
   // These must stay instance methods to match AuthnApiService's shape. The first two
   // are genuinely no-ops here: the subject is seeded at construction and never expires.
   /* eslint-disable class-methods-use-this */
-  async initializeAuth(): Promise<void> {
+  async initializeAuth(): Promise<SessionCheck> {
     // Already authenticated via the seeded subject; nothing to do.
+    return 'signed-in';
   }
 
   async refreshToken(): Promise<void> {

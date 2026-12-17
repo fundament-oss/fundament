@@ -89,10 +89,10 @@ const reloadApp = () => {
   window.location.reload();
 };
 
-/** Pages that stand on their own: the login page and the public platform
- *  overview. They render without the console's shell and load no organization,
+/** Pages that stand on their own: the login page, the page that says Fundament
+ *  is unavailable and the public platform overview. They render without the console's shell and load no organization,
  *  which would also rewrite the address into one. */
-const BARE_PAGES = ['/login', '/platform'];
+const BARE_PAGES = ['/login', '/unavailable', '/platform'];
 
 /** Whether a router URL is a bare page. The query does not count: another
  *  surface handing a visitor over opens the login page as `/login?app=…&path=…`. */

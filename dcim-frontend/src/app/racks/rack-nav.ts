@@ -13,6 +13,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import DatacenterListService from '../datacenters/datacenter-list.service';
 import RackListService, { RackListItem } from './rack-list.service';
+import LoadFailuresService from '../load-failures.service';
 
 /**
  * The menu of this section: the racks of one data center, with which data
@@ -32,6 +33,8 @@ import RackListService, { RackListItem } from './rack-list.service';
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class RackNavComponent implements OnInit {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly router = inject(Router);
 
   private readonly dcList = inject(DatacenterListService);

@@ -17,6 +17,7 @@ import type {
 import { INSTALL } from '../../connect/tokens';
 import { parseObjectSchema } from './crd-schema.utils';
 import { ConfigService } from '../config.service';
+import kubeRead from '../utils/kube-read';
 import OrganizationContextService from '../organization-context.service';
 import {
   hasInvalidConfig,
@@ -357,9 +358,8 @@ export default class PluginRegistryService {
     let listData: PluginInstallationListResponse;
 
     try {
-      const listRes = await fetch(
+      const listRes = await kubeRead(
         `${kubeApiProxyUrl}/clusters/${clusterId}/apis/plugins.fundament.io/v1/plugininstallations`,
-        { credentials: 'include' },
       );
       if (!listRes.ok) return generation === this.generation ? 'failed' : 'stale';
 
@@ -566,9 +566,8 @@ export default class PluginRegistryService {
     const found = await Promise.all(
       refs.map(async (ref): Promise<[string, CrdKindInfo] | null> => {
         try {
-          const response = await fetch(
+          const response = await kubeRead(
             `${base}/clusters/${clusterId}/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${ref}`,
-            { credentials: 'include' },
           );
           if (!response.ok) return null;
           const raw = (await response.json()) as RawCrdYaml;
@@ -626,9 +625,7 @@ export default class PluginRegistryService {
     const results = await Promise.allSettled(
       plugin.crds.map(async (crdName): Promise<ParsedCrd | null> => {
         const url = `${base}/clusters/${clusterId}/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${crdName}`;
-        const response = await fetch(url, {
-          credentials: 'include',
-        });
+        const response = await kubeRead(url);
 
         if (!response.ok) {
           // eslint-disable-next-line no-console

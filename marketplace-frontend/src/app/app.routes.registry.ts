@@ -37,6 +37,11 @@ const routes: Routes = [
       },
     ],
   },
+  {
+    // Where the guard sends a visitor when the session cannot be checked.
+    path: 'unavailable',
+    loadComponent: () => import('./unavailable/unavailable.component').then((m) => m.default),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'manage' },
   { path: '**', redirectTo: 'manage' },
 ];

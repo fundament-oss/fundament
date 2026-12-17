@@ -23,7 +23,7 @@ import RoundsService from '../rounds/rounds.service';
 
 import type { Task as ProtoTask } from '../../generated/v1/task_pb';
 import ThemeService from '../theme.service';
-import AuthService from '../auth.service';
+import AuthService, { LOGOUT_NOT_CONFIRMED } from '../auth.service';
 import TaskApiService, { TaskPriorityLabel } from '../task-management/task-api.service';
 import TaskStepApiService from '../task-management/task-step-api.service';
 import UserApiService from '../task-management/user-api.service';
@@ -831,7 +831,7 @@ export default class TaskManagementTechnicianComponent implements OnInit {
   protected readonly userName = computed(() => this.auth.user()?.name ?? this.meName());
 
   async handleLogout(): Promise<void> {
-    await this.auth.logout().catch(() => {});
+    await this.auth.logout().catch(() => this.toast.warning(LOGOUT_NOT_CONFIRMED));
     await this.router.navigate(['/login']);
   }
 

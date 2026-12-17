@@ -23,11 +23,12 @@ import SideloadMockService, {
 } from '../plugin-development/sideload-mock.service';
 import { statusLabel, statusTagColor, statusBadgeClass } from '../status/submission-status';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 import PluginStatusTrackerComponent from '../plugin-status-tracker/plugin-status-tracker.component';
 
 @Component({
   selector: 'app-plugin-development-detail',
-  imports: [RouterLink, PluginStatusTrackerComponent, PluginIconComponent],
+  imports: [RouterLink, PluginStatusTrackerComponent, PluginIconComponent, LoadErrorComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plugin-development-detail.component.html',

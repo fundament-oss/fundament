@@ -20,7 +20,10 @@
          the button stands there rather than appearing on hover: on a touch
          screen there is no hover to appear on. -->
     <nldd-list appearance="box-tinted" accessible-label="Ports">
-      <nldd-inline-dialog slot="empty" text="No ports on this device"></nldd-inline-dialog>
+      <nldd-inline-dialog
+        slot="empty"
+        [attr.text]="failures.emptyText('No ports on this device')"
+      ></nldd-inline-dialog>
       @for (port of ports(); track port.id) {
         <nldd-list-item>
           <nldd-text-cell width="full" [attr.text]="port.name"></nldd-text-cell>

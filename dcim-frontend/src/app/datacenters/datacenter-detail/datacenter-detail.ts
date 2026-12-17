@@ -28,6 +28,7 @@ import DatacenterNavComponent from '../datacenter-nav';
 import SecondaryNavService from '../../shell/secondary-nav.service';
 import { viewSlug } from '../../shared/section-views';
 import connectErrorMessage from '../../../connect/error';
+import LoadFailuresService from '../../load-failures.service';
 
 type InvalidFields = Record<string, string>;
 
@@ -45,6 +46,8 @@ interface NativeElementRef {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class DatacenterDetailComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly route = inject(ActivatedRoute);
 
   private readonly router = inject(Router);

@@ -32,6 +32,7 @@ import InventoryNavComponent from '../inventory-nav';
 import SecondaryNavService from '../../shell/secondary-nav.service';
 import OverlayService from '../../shell/overlay.service';
 import opensElsewhere from '../../shared/opens-elsewhere';
+import LoadFailuresService from '../../load-failures.service';
 
 @Component({
   selector: 'app-asset-detail',
@@ -44,6 +45,8 @@ import opensElsewhere from '../../shared/opens-elsewhere';
   // contents) so it cannot come between the pane and the page.
 })
 export default class AssetDetailComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** The asset form lives in the shell: one form, opened from three places. */

@@ -39,9 +39,9 @@
             }
             @if (assetOptions().length === 0) {
               <nldd-validation-list>
-                <nldd-validation-item hint id="error-no-assets"
-                  >No assets found. Create one on the Inventory page first.</nldd-validation-item
-                >
+                <nldd-validation-item hint id="error-no-assets">{{
+                  failures.emptyText('No assets found. Create one on the Inventory page first.')
+                }}</nldd-validation-item>
               </nldd-validation-list>
             }
           </nldd-form-field>
@@ -84,9 +84,9 @@
             }
             @if (racksForDc().length === 0) {
               <nldd-validation-list>
-                <nldd-validation-item hint id="error-no-racks"
-                  >No racks in this data center yet.</nldd-validation-item
-                >
+                <nldd-validation-item hint id="error-no-racks">{{
+                  failures.emptyText('No racks in this data center yet.')
+                }}</nldd-validation-item>
               </nldd-validation-list>
             }
           </nldd-form-field>

@@ -355,6 +355,12 @@
     <nldd-simple-section width="full" height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog text="No selection"></nldd-inline-dialog>
     </nldd-simple-section>
+  } @else if (failures.any() && !failures.loading()) {
+    <!-- A read failed and none is still out, so the list is not coming. The
+         banner above the page says why and tries again. -->
+    <nldd-simple-section width="full" height="40dvh" vertical-alignment="center">
+      <nldd-inline-dialog text="Could not be loaded"></nldd-inline-dialog>
+    </nldd-simple-section>
   } @else {
     <!-- Not "nothing picked" until the list is in: the indicator holds itself
          back for a second, so a quick answer shows no state at all. -->

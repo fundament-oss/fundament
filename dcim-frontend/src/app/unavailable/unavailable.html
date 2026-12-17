@@ -1,0 +1,23 @@
+<!-- The required root of an application, as on the login page: this page skips
+     the shell that normally provides it. -->
+<nldd-shell>
+  <nldd-page>
+    <nldd-top-navigation-bar slot="header"></nldd-top-navigation-bar>
+    <nldd-simple-section horizontal-alignment="center" vertical-alignment="center">
+      <nldd-inline-dialog
+        variant="alert"
+        text="Fundament DCIM is temporarily unavailable"
+        supporting-text="We could not check whether you are signed in. Try again in a moment."
+      >
+        <nldd-button
+          slot="actions"
+          appearance="primary"
+          text="Try again"
+          [attr.loading]="retrying() ? '' : null"
+          (click)="retry()"
+        ></nldd-button>
+      </nldd-inline-dialog>
+    </nldd-simple-section>
+    <nldd-page-footer slot="footer"></nldd-page-footer>
+  </nldd-page>
+</nldd-shell>

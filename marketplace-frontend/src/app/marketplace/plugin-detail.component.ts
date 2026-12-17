@@ -15,12 +15,19 @@ import { PluginIconComponent } from '../icons';
 import MarketplaceService, { type MarketplacePluginDetails } from './marketplace.service';
 import PluginLabelsComponent from './plugin-labels.component';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 import MarkdownComponent from '../markdown.component';
 import { groupPermissions, grantsEverything } from './permissions';
 
 @Component({
   selector: 'app-plugin-detail',
-  imports: [RouterLink, PluginIconComponent, PluginLabelsComponent, MarkdownComponent],
+  imports: [
+    RouterLink,
+    PluginIconComponent,
+    PluginLabelsComponent,
+    MarkdownComponent,
+    LoadErrorComponent,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plugin-detail.component.html',

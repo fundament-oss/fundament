@@ -3,6 +3,8 @@ import { createConnectTransport } from '@connectrpc/connect-web';
 import { createObservableClient, ObservableClient } from './observable-client';
 import createTransferCacheInterceptor from './transfer-cache';
 import { credentialedFetch } from './credentialed-fetch';
+import { answerInTime } from './answer-in-time';
+import { readableErrors } from './readable-errors';
 import { ConfigService } from '../app/config.service';
 import { OrganizationService } from '../generated/v1/organization_pb';
 
@@ -21,6 +23,7 @@ export const ORGANIZATION_CLIENT = new InjectionToken<ObservableClient<typeof Or
         createConnectTransport({
           baseUrl: inject(ConfigService).getConfig().organizationApiUrl ?? '',
           fetch: credentialedFetch(),
+          interceptors: [readableErrors, answerInTime()],
         }),
         createTransferCacheInterceptor(),
       ),

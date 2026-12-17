@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { APP_BASE_HREF, LocationStrategy, PathLocationStrategy } from '@angular/common';
-import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, RedirectCommand, RouterStateSnapshot } from '@angular/router';
+import { Code, ConnectError } from '@connectrpc/connect';
 import authGuard from './auth.guard';
 import SessionService from './session.service';
 import {
@@ -15,13 +16,14 @@ import { AUTHN_CLIENT } from '../connect/authn';
 const AUTHN_API_URL = 'https://authn.fundament.localhost:8443';
 const CONSOLE_URL = 'https://console.fundament.localhost:8443';
 
-type SessionOutcome = { user: { organizationIds: string[] } | undefined } | 'unauthenticated';
+type SessionOutcome =
+  { user: { organizationIds: string[] } | undefined } | 'unauthenticated' | 'unavailable';
 
 async function runGuard(
   config: Partial<AppConfiguration>,
   outcome: SessionOutcome,
   baseHref = '/',
-): Promise<{ allowed: boolean; redirectedTo?: string }> {
+): Promise<{ allowed: boolean; redirectedTo?: string; result: unknown }> {
   TestBed.configureTestingModule({
     providers: [
       // The real strategy, not the location mocks: the mock's
@@ -36,7 +38,9 @@ async function runGuard(
           getUserInfo: () => ({
             subscribe: (observer: { next(value: unknown): void; error(err: unknown): void }) => {
               if (outcome === 'unauthenticated') {
-                observer.error(new Error('unauthenticated'));
+                observer.error(new ConnectError('no session', Code.Unauthenticated));
+              } else if (outcome === 'unavailable') {
+                observer.error(new ConnectError('HTTP 503', Code.Unavailable));
               } else {
                 observer.next(outcome);
               }
@@ -60,6 +64,7 @@ async function runGuard(
 
   return {
     allowed: allowed === true,
+    result: allowed,
     redirectedTo: redirect.mock.calls[0]?.[0],
   };
 }
@@ -92,6 +97,18 @@ describe('authGuard', () => {
 
     expect(result.allowed).toBe(false);
     expect(result.redirectedTo).toBe('/manage');
+  });
+
+  // The login needs the same authn-api, so going there would leave the visitor
+  // on the browser's own error page.
+  it('says so when authn does not answer, instead of leaving for the login', async () => {
+    const { result, redirectedTo } = await runGuard({ authnApiUrl: AUTHN_API_URL }, 'unavailable');
+
+    expect(redirectedTo).toBeUndefined();
+    expect(result).toBeInstanceOf(RedirectCommand);
+    const { redirectTo, navigationBehaviorOptions } = result as RedirectCommand;
+    expect(redirectTo.toString()).toBe('/unavailable');
+    expect(navigationBehaviorOptions?.browserUrl).toBe('/manage');
   });
 
   // The demo bundle answers the portal from fixtures and has nothing to sign

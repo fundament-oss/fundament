@@ -158,7 +158,7 @@
        screen rather than clinging to the toolbar. -->
     @if (orderedAssets().length === 0 && !switchingView()) {
       <nldd-simple-section height="40dvh" vertical-alignment="center" padding-block="0">
-        <nldd-inline-dialog [attr.text]="emptyText()"></nldd-inline-dialog>
+        <nldd-inline-dialog [attr.text]="failures.emptyText(emptyText())"></nldd-inline-dialog>
       </nldd-simple-section>
     }
   } @else {

@@ -151,7 +151,10 @@
           <nldd-spacer size="12"></nldd-spacer>
         }
         <nldd-list appearance="box-tinted" accessible-label="Notes">
-          <nldd-inline-dialog slot="empty" text="No notes yet"></nldd-inline-dialog>
+          <nldd-inline-dialog
+            slot="empty"
+            [attr.text]="failures.emptyText('No notes yet')"
+          ></nldd-inline-dialog>
           @for (comment of notes.comments; track $index) {
             <nldd-list-item>
               <nldd-cell width="fit-content" vertical-alignment="top">
@@ -228,6 +231,12 @@
          same place as the other sections. -->
     <nldd-simple-section width="full" height="40dvh" vertical-alignment="center">
       <nldd-inline-dialog text="No selection"></nldd-inline-dialog>
+    </nldd-simple-section>
+  } @else if (failures.any() && !failures.loading()) {
+    <!-- A read failed and none is still out, so the list is not coming. The
+         banner above the page says why and tries again. -->
+    <nldd-simple-section width="full" height="40dvh" vertical-alignment="center">
+      <nldd-inline-dialog text="Could not be loaded"></nldd-inline-dialog>
     </nldd-simple-section>
   } @else {
     <!-- Not "nothing picked" until the racks are in: the indicator holds itself
