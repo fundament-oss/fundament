@@ -343,7 +343,14 @@ export default class App implements OnInit {
     // organizations selects the new one before it navigates away, and until
     // that navigation ends the address is the old organization's cluster: read
     // as the new one, its definitions are refused the same way.
+    //
+    // Nor for someone who may not manage plugins, an organization viewer: the
+    // registry lists the cluster's plugin installations, which only cluster-wide
+    // access may read, so for them every read is refused and the registry would
+    // retry it for as long as the page is open. The cluster in view is still
+    // passed on, for the resource pages that fall back on it.
     effect(() => {
+      const mayLoad = this.canLoadPlugins();
       const orgId = this.selectedOrgId();
       const addressed = organizationOf(this.navContext.currentUrl());
       const context = this.navContext.context();
@@ -357,10 +364,16 @@ export default class App implements OnInit {
         if (inOrg && projectId) key = `${orgId}/${projectId}`;
         else if (inOrg && pageClusterId) key = `${orgId}/clusters/${pageClusterId}`;
 
+        if (key && clusterId) this.clusterContext.onClusterChange(clusterId);
+        if (!mayLoad) key = null;
+
         if (key && clusterId) {
+          // Fresh only for a page just opened, so it shows plugins installed
+          // since the last poll; a rerun for the same page leaves the poll's
+          // pace alone.
           const opened = key !== this.pluginsLoadedFor;
           this.pluginsLoadedFor = key;
-          this.loadPluginsForCluster(clusterId, opened).catch(() => {});
+          this.pluginRegistry.loadPlugins(clusterId, { fresh: opened }).catch(() => {});
         } else if (this.pluginsLoadedFor !== null && key !== this.pluginsLoadedFor) {
           this.pluginsLoadedFor = null;
           this.pluginRegistry.reset();
@@ -372,12 +385,10 @@ export default class App implements OnInit {
   // The organization and project or cluster page the shell last loaded plugins for.
   private pluginsLoadedFor: string | null = null;
 
-  // Fresh only for a page just opened, so it shows plugins installed since the
-  // last poll; a rerun for the same page leaves the poll's pace alone.
-  private async loadPluginsForCluster(clusterId: string, fresh: boolean): Promise<void> {
-    this.clusterContext.onClusterChange(clusterId);
-    await this.pluginRegistry.loadPlugins(clusterId, { fresh });
-  }
+  // Only once the organization's permissions are in and allow it, so the
+  // registry is not asked to read what it will be refused. A boolean, so a
+  // fresh answer that changes nothing does not rerun the effect above.
+  private readonly canLoadPlugins = computed(() => this.perm.organization().canManagePlugins);
 
   async ngOnInit() {
     this.initializeTheme();

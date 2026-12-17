@@ -20,15 +20,15 @@ import (
 
 const fakeFGAStoreID = "01HZX5B9N3T7Q2W8E4R6Y1V0KM"
 
-// fakeFGA answers Check, BatchCheck and ListObjects from allow, so a test
-// spells out what each user may do rather than loading the model.
+// fakeFGA answers Check and BatchCheck from allow, so a test spells out what
+// each user may do rather than loading the model. Any other request, such as
+// ListObjects, fails the test.
 type fakeFGA struct {
 	mu          sync.Mutex
 	allow       func(user, relation, object string) bool
-	listObjects func(user, relation, objectType string) []string
 	batchChecks int
-	// listed is each relation ListObjects was asked for, in order of arrival.
-	listed []string
+	// checked is each object a BatchCheck asked about, in order of arrival.
+	checked []string
 }
 
 func newFakeFGA(t *testing.T, f *fakeFGA) *httptest.Server {
@@ -63,19 +63,11 @@ func newFakeFGA(t *testing.T, f *fakeFGA) *httptest.Server {
 				check, _ := c.(map[string]any)
 				key, _ := check["tuple_key"].(map[string]any)
 				id, _ := check["correlation_id"].(string)
+				object, _ := key["object"].(string)
+				f.checked = append(f.checked, object)
 				results[id] = map[string]any{"allowed": f.allowTuple(key)}
 			}
 			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"result": results}))
-		case r.URL.Path == prefix+"list-objects":
-			user, _ := body["user"].(string)
-			relation, _ := body["relation"].(string)
-			objectType, _ := body["type"].(string)
-			f.listed = append(f.listed, relation)
-			var objects []string
-			if f.listObjects != nil {
-				objects = f.listObjects(user, relation, objectType)
-			}
-			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"objects": objects}))
 		default:
 			assert.Failf(t, "unexpected request", "%s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -143,24 +135,14 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 				return relation == "can_view"
 			case isViewer && p.memberOf != "" && object == "project:"+p.memberOf:
 				return true
+			// The viewer is project admin of the other organization's project
+			// too, as OpenFGA may well say: it is still not one of this
+			// organization's.
+			case isViewer && p.otherOrgProj != "" && object == "project:"+p.otherOrgProj:
+				return true
 			default:
 				return false
 			}
-		},
-		// The viewer is project admin of memberOf, so each of these relations
-		// lists it; OpenFGA lists the other organization's project too. Any
-		// other relation is not one GetOrganizationPermissions should ask for.
-		listObjects: func(user, relation, objectType string) []string {
-			switch relation {
-			case "can_view", "can_create_namespace", "can_manage_members":
-			default:
-				assert.Failf(t, "unexpected ListObjects relation", "%s on %s", relation, objectType)
-				return nil
-			}
-			if user != "user:"+p.viewerID.String() || objectType != "project" {
-				return nil
-			}
-			return []string{"project:" + p.memberOf, "project:" + p.otherOrgProj}
 		},
 	}
 	fga := newFakeFGA(t, p.fga)
@@ -302,14 +284,14 @@ func Test_Permission_OrganizationViewer(t *testing.T) {
 	assert.False(t, org.GetCanCreatePlugin())
 	assert.False(t, org.GetCanViewLogs())
 	assert.False(t, org.GetAllProjectsViewable())
-	// The project from another organization that OpenFGA also lists is left out.
+	// The project from another organization the viewer may also act on is left out.
 	assert.Equal(t, []string{p.memberOf}, org.GetViewableProjectIds())
 	assert.False(t, org.GetCanCreateProject())
 	assert.False(t, org.GetCanManagePlugins())
 	assert.Equal(t, []string{p.memberOf}, org.GetCanCreateNamespaceProjectIds())
 	assert.Equal(t, []string{p.memberOf}, org.GetCanManageMembersProjectIds())
 	p.fga.mu.Lock()
-	assert.ElementsMatch(t, []string{"can_view", "can_create_namespace", "can_manage_members"}, p.fga.listed)
+	assert.NotContains(t, p.fga.checked, "project:"+p.otherOrgProj)
 	p.fga.mu.Unlock()
 
 	// In a project of this cluster, so a ServiceAccount, but no cluster-wide access.
@@ -333,10 +315,18 @@ func Test_Permission_OrganizationViewer(t *testing.T) {
 	assert.True(t, member.GetCanManageMembers())
 	assert.True(t, member.GetCanCreateNamespace())
 
-	// Not in the project: an answer, not an error.
+	// Not in the project: an answer, not an error. The project was created a
+	// moment ago, but a viewer would not be allowed once it synced either, so
+	// the answer comes without asking again.
+	p.fga.mu.Lock()
+	p.fga.batchChecks = 0
+	p.fga.mu.Unlock()
 	notMember, err := p.client().GetProjectPermissions(ctx,
 		organizationv1.GetProjectPermissionsRequest_builder{ProjectId: p.notMemberOf}.Build())
 	require.NoError(t, err)
+	p.fga.mu.Lock()
+	assert.Equal(t, 1, p.fga.batchChecks)
+	p.fga.mu.Unlock()
 	assert.False(t, notMember.GetCanView())
 	assert.False(t, notMember.GetCanEdit())
 	assert.False(t, notMember.GetCanDelete())
@@ -371,7 +361,7 @@ func Test_Permission_UnknownObjectsNotFound(t *testing.T) {
 		organizationv1.GetClusterPermissionsRequest_builder{ClusterId: uuid.New().String()}.Build())
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 
-	// A project that exists, and that OpenFGA lists for the viewer, but in
+	// A project that exists, and that OpenFGA allows the caller on, but in
 	// another organization.
 	_, err = p.client().GetProjectPermissions(ctx,
 		organizationv1.GetProjectPermissionsRequest_builder{ProjectId: p.otherOrgProj}.Build())

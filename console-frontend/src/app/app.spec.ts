@@ -32,7 +32,7 @@ import {
   MARKETPLACE_TRANSPORT,
   INSTALL_TRANSPORT,
 } from '../connect/connect.module';
-import provideAllPermissions from './permission.testing';
+import provideAllPermissions, { ALL_ORGANIZATION } from './permission.testing';
 
 // The shell injects service clients (MetricsHealthService among them), and every
 // client token builds itself from one of these transports. Nothing here makes a
@@ -496,6 +496,61 @@ describe('App', () => {
     app.currentUrl.set('/organizations/globex/clusters/c3');
     TestBed.tick();
     expect(loadPlugins).toHaveBeenLastCalledWith('c3', { fresh: true });
+  });
+
+  it('loads no plugins for someone who may not manage them', async () => {
+    const loadPlugins = vi.fn(async () => {});
+    const reset = vi.fn();
+    const onClusterChange = vi.fn();
+    const organization = signal({ ...ALL_ORGANIZATION, canEdit: false, canManagePlugins: false });
+    await configure([
+      provideAllPermissions({ organization }),
+      {
+        provide: Router,
+        useValue: {
+          url: '/',
+          events: NEVER,
+          getCurrentNavigation: () => null,
+          serializeUrl: (tree: unknown) => tree as string,
+          navigateByUrl: () => {},
+        },
+      },
+      {
+        provide: OrganizationDataService,
+        useValue: {
+          userOrganizations: signal([{ id: 'org-1', name: 'acme-corp' }]),
+          organizations: signal([]),
+          clusterSummaries: signal([]),
+          clustersLoaded: signal(false),
+          getOrganizationById: () => undefined,
+          getProjectById: () => undefined,
+          getClusterById: () => undefined,
+        },
+      },
+      {
+        provide: PluginRegistryService,
+        useValue: { loadPlugins, reset, allPlugins: signal([]) },
+      },
+      { provide: KubeClusterContextService, useValue: { onClusterChange } },
+    ]);
+    TestBed.overrideComponent(App, { set: { template: '' } });
+    const app = TestBed.createComponent(App).componentInstance;
+
+    // Every read of the cluster's plugin installations would be refused, but
+    // the cluster in view is still the one the resource pages fall back on.
+    app.selectedOrgId.set('org-1');
+    app.currentUrl.set('/organizations/acme-corp/clusters/c2');
+    TestBed.tick();
+    expect(loadPlugins).not.toHaveBeenCalled();
+    expect(onClusterChange).toHaveBeenLastCalledWith('c2');
+
+    organization.set({ ...ALL_ORGANIZATION });
+    TestBed.tick();
+    expect(loadPlugins).toHaveBeenLastCalledWith('c2', { fresh: true });
+
+    organization.set({ ...ALL_ORGANIZATION, canEdit: false, canManagePlugins: false });
+    TestBed.tick();
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 });
 

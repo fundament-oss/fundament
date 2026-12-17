@@ -1,5 +1,6 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NavigationEnd, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { type Observable, Subject, of, throwError } from 'rxjs';
@@ -51,6 +52,13 @@ function build() {
   };
   const membersChanged = signal(0);
   const warning = vi.fn();
+  const navigation = new Subject<unknown>();
+  let navigations = 0;
+  const navigate = () => {
+    navigations += 1;
+    const url = `/page/${navigations}`;
+    navigation.next(new NavigationEnd(navigations, url, url));
+  };
 
   TestBed.configureTestingModule({
     providers: [
@@ -69,13 +77,14 @@ function build() {
         },
       },
       { provide: OrganizationDataService, useValue: { membersChanged } },
+      { provide: Router, useValue: { events: navigation } },
       { provide: NotificationService, useValue: { warning } },
     ],
   });
 
   const context = TestBed.inject(OrganizationContextService);
   const service = TestBed.inject(PermissionService);
-  return { service, server, context, membersChanged, warning };
+  return { service, server, context, membersChanged, warning, navigate };
 }
 
 /** Lets the effects run and the answers come in. */
@@ -144,6 +153,50 @@ describe('PermissionService', () => {
 
     expect(server.organizationCalls).toBe(2);
     expect(service.isOrganizationViewer()).toBe(true);
+  });
+
+  it('asks again on another page once the answer is a while old', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { service, server, context, navigate } = build();
+    server.organization = () => of(viewer());
+    context.setOrganizationId(ORGANIZATION_ID);
+    await settle();
+    expect(service.isClosedProject('added-elsewhere')).toBe(true);
+
+    // An admin adds you to a project from their own session.
+    const added = create(GetOrganizationPermissionsResponseSchema, {
+      viewableProjectIds: [PROJECT_ID, 'added-elsewhere'],
+    });
+    server.organization = () => of(added);
+
+    navigate();
+    await settle();
+    expect(server.organizationCalls).toBe(1);
+
+    now.mockReturnValue(1_000_000 + 20_000);
+    navigate();
+    await settle();
+    expect(server.organizationCalls).toBe(2);
+    expect(service.isClosedProject('added-elsewhere')).toBe(false);
+  });
+
+  it('keeps the last answer quietly when asking again fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const { service, server, context, navigate, warning } = build();
+    server.organization = () => of(viewer());
+    context.setOrganizationId(ORGANIZATION_ID);
+    await settle();
+
+    server.organization = () => throwError(() => new ConnectError('down', Code.Unavailable));
+    now.mockReturnValue(1_000_000 + 20_000);
+    navigate();
+    await settle();
+
+    expect(server.organizationCalls).toBe(2);
+    expect(service.organizationState()).toBe('loaded');
+    expect(service.isOrganizationViewer()).toBe(true);
+    expect(warning).not.toHaveBeenCalled();
   });
 
   it('drops an answer asked for before the members changed', async () => {

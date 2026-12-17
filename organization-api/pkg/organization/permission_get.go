@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/fundament-oss/fundament/common/authz"
 	db "github.com/fundament-oss/fundament/organization-api/pkg/db/gen"
@@ -45,11 +44,12 @@ func (s *Server) GetOrganizationPermissions(
 		if err != nil {
 			return nil, err
 		}
+		ids := uuidStrings(projectIDs)
 		return organizationv1.GetOrganizationPermissionsResponse_builder{
 			CanEdit: true, CanCreateCluster: true, CanInviteMember: true, CanEditMember: true,
 			CanDeleteMember: true, CanCreateApiKey: true, CanCreatePlugin: true, CanViewLogs: true,
 			AllProjectsViewable: true, CanCreateProject: true, CanManagePlugins: true,
-			CanCreateNamespaceProjectIds: projectIDs, CanManageMembersProjectIds: projectIDs,
+			CanCreateNamespaceProjectIds: ids, CanManageMembersProjectIds: ids,
 		}.Build(), nil
 	}
 
@@ -63,7 +63,7 @@ func (s *Server) GetOrganizationPermissions(
 		{Action: authz.CanDeleteMember(), Resource: org},
 		{Action: authz.CanCreateApikey(), Resource: org},
 		{Action: authz.CanCreatePlugin(), Resource: org},
-	}, 0, 0)
+	}, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -87,25 +87,15 @@ func (s *Server) GetOrganizationPermissions(
 	}
 
 	var viewable []string
-	createNamespace, manageMembers := projectIDs, projectIDs
+	createNamespace := uuidStrings(projectIDs)
+	manageMembers := createNamespace
 	if !isAdmin {
-		// One list per capability rather than one per relation it happens to
-		// be in the model today, asked at once so the extra lists cost no
-		// extra round trip.
-		g, gctx := errgroup.WithContext(ctx)
-		list := func(dst *[]string, action authz.Action) {
-			g.Go(func() error {
-				ids, err := s.projectIDsAllowed(gctx, action, projectIDs)
-				*dst = ids
-				return err
-			})
+		allowed, err := s.projectIDsAllowed(ctx, projectIDs,
+			authz.CanView(), authz.CanCreateNamespace(), authz.CanManageMembers())
+		if err != nil {
+			return nil, err
 		}
-		list(&viewable, authz.CanView())
-		list(&createNamespace, authz.CanCreateNamespace())
-		list(&manageMembers, authz.CanManageMembers())
-		if err := g.Wait(); err != nil {
-			return nil, err //nolint:wrapcheck // projectIDsAllowed already returns connect errors
-		}
+		viewable, createNamespace, manageMembers = allowed[0], allowed[1], allowed[2]
 	}
 
 	return organizationv1.GetOrganizationPermissionsResponse_builder{
@@ -129,43 +119,58 @@ func (s *Server) GetOrganizationPermissions(
 
 // organizationProjectIDs lists the projects of the current organization, in
 // the order ProjectList gives them: RLS shows no other organization's.
-func (s *Server) organizationProjectIDs(ctx context.Context) ([]string, error) {
+func (s *Server) organizationProjectIDs(ctx context.Context) ([]uuid.UUID, error) {
 	projects, err := s.queries.ProjectList(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to list projects: %w", err))
 	}
-	ids := make([]string, len(projects))
+	ids := make([]uuid.UUID, len(projects))
 	for i := range projects {
-		ids[i] = projects[i].ID.String()
+		ids[i] = projects[i].ID
 	}
 	return ids, nil
 }
 
-// projectIDsAllowed keeps the projects of projectIDs on which the caller holds
-// action. OpenFGA lists them across every organization the caller is in, so
-// the result is kept to projectIDs, the projects RLS shows in this one.
-func (s *Server) projectIDsAllowed(ctx context.Context, action authz.Action, projectIDs []string) ([]string, error) {
-	userID, ok := UserIDFromContext(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("user_id missing from context"))
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
+}
+
+// projectIDsAllowed gives, for each of actions, the projects of projectIDs on
+// which the caller holds it, in the order of projectIDs. Every pair is checked
+// in one CheckAll, which the SDK splits into batches the server accepts, so
+// the answer is complete. ListObjects is not: it stops at the server's
+// OPENFGA_LIST_OBJECTS_MAX_RESULTS and returns what it found by its deadline,
+// across every organization the caller is in, without saying it stopped short.
+func (s *Server) projectIDsAllowed(ctx context.Context, projectIDs []uuid.UUID, actions ...authz.Action) ([][]string, error) {
+	allowed := make([][]string, len(actions))
+	if len(projectIDs) == 0 {
+		return allowed, nil
 	}
 
-	ids, err := s.authz.ListObjects(ctx, authz.User(userID), action, authz.ObjectTypeProject)
-	if err != nil {
-		return nil, s.authzCallError(ctx, err, "action", action, "list", authz.ObjectTypeProject)
-	}
-	allowed := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		allowed[id] = true
-	}
-
-	kept := make([]string, 0, len(ids))
-	for _, id := range projectIDs {
-		if allowed[id] {
-			kept = append(kept, id)
+	checks := make([]authz.Check, 0, len(actions)*len(projectIDs))
+	for _, action := range actions {
+		for _, id := range projectIDs {
+			checks = append(checks, authz.Check{Action: action, Resource: authz.Project(id)})
 		}
 	}
-	return kept, nil
+	d, err := s.checkAllWithRetry(ctx, checks, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	for a := range actions {
+		allowed[a] = []string{}
+		for p, id := range projectIDs {
+			if d[a*len(projectIDs)+p] {
+				allowed[a] = append(allowed[a], id.String())
+			}
+		}
+	}
+	return allowed, nil
 }
 
 func (s *Server) GetClusterPermissions(
@@ -213,7 +218,7 @@ func (s *Server) GetClusterPermissions(
 		{Action: authz.CanDelete(), Resource: cluster},
 		{Action: authz.CanCreateNodePool(), Resource: cluster},
 		{Action: authz.CanCreateProject(), Resource: cluster},
-	}, 0, s.syncBudget(access.Created))
+	}, s.syncBudget(access.Created), func(d []bool) bool { return !d[0] })
 	if err != nil {
 		return nil, err
 	}
@@ -257,15 +262,23 @@ func (s *Server) GetProjectPermissions(
 
 	// The gate is the parent cluster, not the project: an organization viewer
 	// who is not in the project hears can_view=false rather than an error.
+	//
+	// A new project's tuples may still be syncing, but only for someone who
+	// will be allowed is that worth waiting for: while the cluster gate fails,
+	// or while a cluster admin, who is project admin of every project on it,
+	// cannot view the project yet. Anyone else, such as an organization viewer
+	// who is not in the project, gets their no at once.
 	p := authz.Project(projectID)
+	cluster := authz.Cluster(project.ClusterID)
 	d, err := s.checkAllWithRetry(ctx, []authz.Check{
-		{Action: authz.CanView(), Resource: authz.Cluster(project.ClusterID)}, // the gate
+		{Action: authz.CanView(), Resource: cluster}, // the gate
 		{Action: authz.CanView(), Resource: p},
 		{Action: authz.CanEdit(), Resource: p},
 		{Action: authz.CanDelete(), Resource: p},
 		{Action: authz.CanManageMembers(), Resource: p},
 		{Action: authz.CanCreateNamespace(), Resource: p},
-	}, 1, s.syncBudget(project.Created))
+		{Action: authz.CanEdit(), Resource: cluster},
+	}, s.syncBudget(project.Created), func(d []bool) bool { return !d[0] || (d[6] && !d[1]) })
 	if err != nil {
 		return nil, err
 	}
@@ -293,9 +306,15 @@ func (s *Server) syncBudget(created pgtype.Timestamptz) time.Duration {
 }
 
 // checkAllWithRetry asks OpenFGA all checks for the caller in one round trip.
-// While checks[retryOn] comes back false and budget has not run out, it asks
-// again with the same backoff as checkPermissionWithRetry.
-func (s *Server) checkAllWithRetry(ctx context.Context, checks []authz.Check, retryOn int, budget time.Duration) ([]bool, error) {
+// While pending says the decisions may still change as tuples sync, and budget
+// has not run out, it asks again with the same backoff as
+// checkPermissionWithRetry. A nil pending asks once.
+func (s *Server) checkAllWithRetry(
+	ctx context.Context,
+	checks []authz.Check,
+	budget time.Duration,
+	pending func(decisions []bool) bool,
+) ([]bool, error) {
 	userID, ok := UserIDFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("user_id missing from context"))
@@ -309,12 +328,12 @@ func (s *Server) checkAllWithRetry(ctx context.Context, checks []authz.Check, re
 		if err != nil {
 			return nil, s.authzCallError(ctx, err, "checks", len(checks), "first", checks[0].Resource)
 		}
-		if decisions[retryOn] || time.Now().After(deadline) {
+		if pending == nil || !pending(decisions) || time.Now().After(deadline) {
 			return decisions, nil
 		}
 
 		s.logger.DebugContext(ctx, "not allowed yet, retrying after authz sync delay",
-			"action", checks[retryOn].Action, "resource", checks[retryOn].Resource, "backoff", backoff)
+			"checks", len(checks), "first", checks[0].Resource, "backoff", backoff)
 
 		select {
 		case <-ctx.Done():

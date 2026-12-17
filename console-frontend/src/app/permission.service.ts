@@ -8,9 +8,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom } from 'rxjs';
 import { PERMISSION } from '../connect/tokens';
 import {
   GetClusterPermissionsRequestSchema,
@@ -116,6 +118,10 @@ interface Entry<T> {
 const RETRIES = 3;
 const RETRY_DELAY_MS = 1000;
 
+/** How long an answer about the organization is fresh enough that moving to
+ *  another page does not ask again. */
+const ORGANIZATION_REFRESH_MS = 15_000;
+
 /** The entry for id with its state set to state, keeping any earlier answer:
  *  while a fresh one loads, or after asking again failed, the last answer is
  *  still the best one there is. */
@@ -142,7 +148,10 @@ function isRefusal(error: unknown): boolean {
  * The server still checks every call: this is only about what to show.
  *
  * Organization permissions load whenever the organization changes and again
- * when membersChanged fires, since your own role may be what changed. Cluster
+ * when membersChanged fires, since your own role may be what changed. Someone
+ * else may change it too, such as an admin who adds you to a project from
+ * their own session, so they are also asked again when you move to another
+ * page, at most every ORGANIZATION_REFRESH_MS. Cluster
  * and project permissions load when a page asks for them through
  * watchCluster()/watchProject(), and are asked again on every page visit: the
  * last answer shows meanwhile, and an object created a moment ago gets a
@@ -168,6 +177,9 @@ export default class PermissionService {
   private generation = 0;
 
   private organizationLoad: Promise<void> | null = null;
+
+  /** When the organization's permissions were last asked for. */
+  private organizationAskedAt = 0;
 
   /** One notice per organization when permissions cannot be checked. */
   private warned = false;
@@ -225,6 +237,12 @@ export default class PermissionService {
     this.seenMembersChanged = changed;
     untracked(() => this.refreshAll());
   });
+
+  private readonly router = inject(Router);
+
+  private readonly refreshOnNavigation = this.router.events
+    .pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed())
+    .subscribe(() => this.refreshOrganization());
 
   /** Whether a project is one the user may not open, to show it as such. False
    *  until the answer is in, so nobody sees a project marked closed and then
@@ -363,7 +381,22 @@ export default class PermissionService {
     [...this.projects().keys()].forEach((id) => this.loadProject(id));
   }
 
-  private async loadOrganization(generation: number, attempt: number): Promise<void> {
+  /** Asks again for the organization's permissions, in the background: the
+   *  answer on screen stays until the new one is in, and stays if asking
+   *  fails. Nothing on the way is dropped, so a guard waiting on it is not
+   *  held up. */
+  private refreshOrganization() {
+    if (this.organizationId === null || this.organizationEntry().state !== 'loaded') return;
+    if (Date.now() - this.organizationAskedAt < ORGANIZATION_REFRESH_MS) return;
+    this.loadOrganization(this.generation, 0, true);
+  }
+
+  private async loadOrganization(
+    generation: number,
+    attempt: number,
+    background = false,
+  ): Promise<void> {
+    this.organizationAskedAt = Date.now();
     try {
       const response = await firstValueFrom(
         this.client.getOrganizationPermissions(
@@ -392,6 +425,12 @@ export default class PermissionService {
       });
     } catch (error) {
       if (generation !== this.generation) return;
+      if (background) {
+        // The last answer still holds; the next page visit asks again.
+        // eslint-disable-next-line no-console
+        console.error('Error refreshing permissions:', error);
+        return;
+      }
       this.organizationEntry.update((entry) => ({
         state: entry.value ? entry.state : 'error',
         value: entry.value,
