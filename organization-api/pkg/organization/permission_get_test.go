@@ -27,6 +27,8 @@ type fakeFGA struct {
 	allow       func(user, relation, object string) bool
 	listObjects func(user, relation, objectType string) []string
 	batchChecks int
+	// listed is each relation ListObjects was asked for, in order of arrival.
+	listed []string
 }
 
 func newFakeFGA(t *testing.T, f *fakeFGA) *httptest.Server {
@@ -68,6 +70,7 @@ func newFakeFGA(t *testing.T, f *fakeFGA) *httptest.Server {
 			user, _ := body["user"].(string)
 			relation, _ := body["relation"].(string)
 			objectType, _ := body["type"].(string)
+			f.listed = append(f.listed, relation)
 			var objects []string
 			if f.listObjects != nil {
 				objects = f.listObjects(user, relation, objectType)
@@ -144,9 +147,16 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 				return false
 			}
 		},
-		// The viewer is project admin of memberOf, so every project relation
-		// lists it; OpenFGA lists the other organization's project too.
-		listObjects: func(user, _, objectType string) []string {
+		// The viewer is project admin of memberOf, so each of these relations
+		// lists it; OpenFGA lists the other organization's project too. Any
+		// other relation is not one GetOrganizationPermissions should ask for.
+		listObjects: func(user, relation, objectType string) []string {
+			switch relation {
+			case "can_view", "can_create_namespace", "can_manage_members":
+			default:
+				assert.Failf(t, "unexpected ListObjects relation", "%s on %s", relation, objectType)
+				return nil
+			}
 			if user != "user:"+p.viewerID.String() || objectType != "project" {
 				return nil
 			}
@@ -298,6 +308,9 @@ func Test_Permission_OrganizationViewer(t *testing.T) {
 	assert.False(t, org.GetCanManagePlugins())
 	assert.Equal(t, []string{p.memberOf}, org.GetCanCreateNamespaceProjectIds())
 	assert.Equal(t, []string{p.memberOf}, org.GetCanManageMembersProjectIds())
+	p.fga.mu.Lock()
+	assert.ElementsMatch(t, []string{"can_view", "can_create_namespace", "can_manage_members"}, p.fga.listed)
+	p.fga.mu.Unlock()
 
 	// In a project of this cluster, so a ServiceAccount, but no cluster-wide access.
 	cluster, err := p.client().GetClusterPermissions(ctx,

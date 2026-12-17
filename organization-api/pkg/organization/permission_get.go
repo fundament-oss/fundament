@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/fundament-oss/fundament/common/authz"
 	db "github.com/fundament-oss/fundament/organization-api/pkg/db/gen"
@@ -88,14 +89,22 @@ func (s *Server) GetOrganizationPermissions(
 	var viewable []string
 	createNamespace, manageMembers := projectIDs, projectIDs
 	if !isAdmin {
-		if viewable, err = s.projectIDsAllowed(ctx, authz.CanView(), projectIDs); err != nil {
-			return nil, err
+		// One list per capability rather than one per relation it happens to
+		// be in the model today, asked at once so the extra lists cost no
+		// extra round trip.
+		g, gctx := errgroup.WithContext(ctx)
+		list := func(dst *[]string, action authz.Action) {
+			g.Go(func() error {
+				ids, err := s.projectIDsAllowed(gctx, action, projectIDs)
+				*dst = ids
+				return err
+			})
 		}
-		if createNamespace, err = s.projectIDsAllowed(ctx, authz.CanCreateNamespace(), projectIDs); err != nil {
-			return nil, err
-		}
-		if manageMembers, err = s.projectIDsAllowed(ctx, authz.CanManageMembers(), projectIDs); err != nil {
-			return nil, err
+		list(&viewable, authz.CanView())
+		list(&createNamespace, authz.CanCreateNamespace())
+		list(&manageMembers, authz.CanManageMembers())
+		if err := g.Wait(); err != nil {
+			return nil, err //nolint:wrapcheck // projectIDsAllowed already returns connect errors
 		}
 	}
 
