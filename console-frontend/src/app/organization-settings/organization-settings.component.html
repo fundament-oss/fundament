@@ -24,6 +24,10 @@
       </p>
     </nldd-rich-text>
     <nldd-spacer size="12"></nldd-spacer>
+    <app-view-only-note
+      spacing="12"
+      text="You can look at the organization's details; an organization admin changes them."
+    ></app-view-only-note>
     @if (loading()) {
       <nldd-activity-indicator
         show-text
@@ -44,17 +48,19 @@
             horizontal-alignment="right"
             [attr.text]="organization.alias"
           ></nldd-text-cell>
-          <nldd-spacer-cell size="8"></nldd-spacer-cell>
-          <nldd-cell width="fit-content">
-            <nldd-icon-button
-              type="button"
-              (click)="startEdit()"
-              icon="edit"
-              size="sm"
-              appearance="secondary"
-              accessible-label="Edit organization alias"
-            ></nldd-icon-button>
-          </nldd-cell>
+          @if (perm.organization().canEdit) {
+            <nldd-spacer-cell size="8"></nldd-spacer-cell>
+            <nldd-cell width="fit-content">
+              <nldd-icon-button
+                type="button"
+                (click)="startEdit()"
+                icon="edit"
+                size="sm"
+                appearance="secondary"
+                accessible-label="Edit organization alias"
+              ></nldd-icon-button>
+            </nldd-cell>
+          }
         </nldd-list-item>
         <nldd-list-item>
           <nldd-text-cell text="Organization name"></nldd-text-cell>

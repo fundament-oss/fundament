@@ -23,6 +23,8 @@ import {
 } from '../utils/cluster-status';
 import sortByName from '../utils/sort-by-name';
 import PageNavService from '../page-nav.service';
+import PermissionService from '../permission.service';
+import ViewOnlyNoteComponent from '../view-only-note/view-only-note.component';
 
 import '@nldd/design-system/badge';
 import '@nldd/design-system/banner';
@@ -51,13 +53,15 @@ function summarize(cluster: ClusterSummary): string {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ViewOnlyNoteComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.component.html',
 })
 export default class DashboardComponent implements OnInit, OnDestroy {
   protected pageNav = inject(PageNavService);
+
+  protected perm = inject(PermissionService);
 
   private titleService = inject(TitleService);
 

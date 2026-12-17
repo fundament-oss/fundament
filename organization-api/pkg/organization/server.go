@@ -169,6 +169,7 @@ func New(logger *slog.Logger, cfg *Config, database *psqldb.DB, authzClient *aut
 		"organization.v1.NamespaceService",
 		"organization.v1.MetricsService",
 		"organization.v1.LogsService",
+		"organization.v1.PermissionService",
 	)
 	reflectPath, reflectHandler := grpcreflect.NewHandlerV1(reflector, connectlimit.ReadMaxBytes())
 	mux.Handle(reflectPath, reflectHandler)
@@ -192,6 +193,9 @@ func New(logger *slog.Logger, cfg *Config, database *psqldb.DB, authzClient *aut
 
 	metricsPath, metricsHandler := organizationv1connect.NewMetricsServiceHandler(s, interceptors, connectlimit.ReadMaxBytes())
 	mux.Handle(metricsPath, metricsHandler)
+
+	permissionPath, permissionHandler := organizationv1connect.NewPermissionServiceHandler(s, interceptors, connectlimit.ReadMaxBytes())
+	mux.Handle(permissionPath, permissionHandler)
 
 	// A log response is the one payload here built entirely from
 	// tenant-controlled content, so it gets an explicit transport ceiling on top

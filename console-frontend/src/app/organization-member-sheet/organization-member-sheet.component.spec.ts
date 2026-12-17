@@ -11,6 +11,7 @@ import { OrganizationDataService } from '../organization-data.service';
 import OrganizationChangedError from '../organization-changed-error';
 import AuthnApiService from '../authn-api.service';
 import { MemberSchema, type Member } from '../../generated/v1/member_pb';
+import provideAllPermissions from '../permission.testing';
 
 const ALICE = create(MemberSchema, {
   id: 'membership-alice',
@@ -86,6 +87,7 @@ async function build(
   TestBed.configureTestingModule({
     imports: [OrganizationMemberSheetComponent],
     providers: [
+      provideAllPermissions(),
       { provide: ActivatedRoute, useValue: { snapshot: { params: { memberId } } } },
       { provide: Router, useValue: router },
       { provide: MEMBER, useValue: memberClient },

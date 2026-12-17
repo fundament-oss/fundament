@@ -32,6 +32,7 @@ import {
   MARKETPLACE_TRANSPORT,
   INSTALL_TRANSPORT,
 } from '../connect/connect.module';
+import provideAllPermissions from './permission.testing';
 
 // The shell injects service clients (MetricsHealthService among them), and every
 // client token builds itself from one of these transports. Nothing here makes a
@@ -57,6 +58,7 @@ async function configure(extraProviders: unknown[] = []) {
   await TestBed.configureTestingModule({
     imports: [App],
     providers: [
+      provideAllPermissions(),
       { provide: AUTHN_TRANSPORT, useValue: unusedTransport },
       { provide: ORGANIZATION_TRANSPORT, useValue: unusedTransport },
       { provide: MARKETPLACE_TRANSPORT, useValue: unusedTransport },

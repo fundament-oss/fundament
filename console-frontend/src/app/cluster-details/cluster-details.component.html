@@ -52,25 +52,37 @@
           ></nldd-menu-item>
         </nldd-toolbar-item>
         -->
-        <nldd-toolbar-item slot="start">
-          <!-- The span carries the hover: a disabled button fires no pointer
-               events, so the tooltip would never open on a disabled button. -->
-          <nldd-tooltip
-            [attr.text]="kubeconfigHint()"
-            [attr.timing]="kubeconfigHint() ? 'default' : 'never'"
-          >
-            <span class="inline-flex">
-              <nldd-button
-                type="button"
-                (click)="downloadKubeconfig()"
-                [disabled]="isDownloadingKubeconfig() || !canDownloadKubeconfig()"
-                [text]="isDownloadingKubeconfig() ? 'Downloading…' : 'Download kubeconfig'"
-                start-icon="download"
-              ></nldd-button>
-            </span>
-          </nldd-tooltip>
-        </nldd-toolbar-item>
+        <!-- Only with a ServiceAccount behind it: without one the kubeconfig
+             downloads fine and every kubectl call is refused. -->
+        @if (clusterPerm().canUseKubeconfig) {
+          <nldd-toolbar-item slot="start">
+            <!-- The span carries the hover: a disabled button fires no pointer
+                 events, so the tooltip would never open on a disabled button. -->
+            <nldd-tooltip
+              [attr.text]="kubeconfigHint()"
+              [attr.timing]="kubeconfigHint() ? 'default' : 'never'"
+            >
+              <span class="inline-flex">
+                <nldd-button
+                  type="button"
+                  (click)="downloadKubeconfig()"
+                  [disabled]="isDownloadingKubeconfig() || !canDownloadKubeconfig()"
+                  [text]="isDownloadingKubeconfig() ? 'Downloading…' : 'Download kubeconfig'"
+                  start-icon="download"
+                ></nldd-button>
+              </span>
+            </nldd-tooltip>
+          </nldd-toolbar-item>
+        }
       </nldd-toolbar>
+      @if (noKubeconfigAccess()) {
+        <nldd-rich-text>
+          <p>
+            You have no access inside this cluster. Organization viewers get access once they are
+            added to one of its projects.
+          </p>
+        </nldd-rich-text>
+      }
       <nldd-spacer size="24"></nldd-spacer>
       <!-- Under the header, not above it: the title and its actions say which
            cluster this is, and a message about that cluster reads as a remark on
@@ -334,7 +346,7 @@
           <nldd-container padding="16">
             <nldd-title size="5">
               <h3>Node pools</h3>
-              @if (!isClusterDeleting()) {
+              @if (!isClusterDeleting() && clusterPerm().canCreateNodePool) {
                 <nldd-button
                   slot="end"
                   [attr.href]="
@@ -445,7 +457,7 @@
         <!-- Container defaults -->
         <app-cluster-defaults-block
           [clusterId]="clusterData.basics.id"
-          [readOnly]="isClusterDeleting()"
+          [readOnly]="isClusterDeleting() || !clusterPerm().canEdit"
         ></app-cluster-defaults-block>
         <!-- Plugins Block -->
         <nldd-box>
@@ -465,7 +477,7 @@
                    and uninstall. So this starts where plugins are found, the
                    same as the toolbar's "Install plugins…". The marketplace is
                    another site, so only the console's own page opens in place. -->
-              @if (!isClusterDeleting()) {
+              @if (!isClusterDeleting() && clusterPerm().canManagePlugins) {
                 <nldd-button
                   slot="end"
                   [attr.href]="browsePluginsUrl || pageNav.path(clusterPath('/plugins'))"
@@ -478,7 +490,15 @@
               }
             </nldd-title>
             <nldd-spacer size="16"></nldd-spacer>
-            @if (isLoadingPlugins()) {
+            @if (noPluginAccess()) {
+              <nldd-inline-dialog
+                icon="plugin"
+                icon-color="secondary"
+                text="Plugins are for organization admins"
+                supporting-text="Only organization admins can see and install plugins on a cluster."
+              ></nldd-inline-dialog>
+              <nldd-spacer size="16"></nldd-spacer>
+            } @else if (isLoadingPlugins()) {
               <!-- Same shape as the empty state it will turn into, so the box does
                    not change height under you when the answer arrives. -->
               <nldd-inline-dialog
@@ -548,49 +568,51 @@
             }
           </nldd-container>
         </nldd-box>
-        <!-- Danger Zone -->
-        <nldd-box background="critical">
-          <nldd-container padding="16">
-            <nldd-title size="5">
-              <h3>Delete {{ clusterData.basics.name || 'this cluster' }}</h3>
-            </nldd-title>
-            <nldd-spacer size="8"></nldd-spacer>
-            <nldd-rich-text spacing="flat">
-              @if (isClusterDeleting()) {
-                <p>
-                  This cluster is being deleted. This page shows it until it is gone, which can take
-                  several minutes.
-                </p>
-              } @else {
-                <p>Deleting a cluster is permanent and cannot be undone.</p>
-                @if (projects().length > 0) {
+        <!-- Danger Zone: only for whoever may delete the cluster. -->
+        @if (clusterPerm().canDelete) {
+          <nldd-box background="critical">
+            <nldd-container padding="16">
+              <nldd-title size="5">
+                <h3>Delete {{ clusterData.basics.name || 'this cluster' }}</h3>
+              </nldd-title>
+              <nldd-spacer size="8"></nldd-spacer>
+              <nldd-rich-text spacing="flat">
+                @if (isClusterDeleting()) {
                   <p>
-                    This cluster still has {{ projects().length }} project{{
-                      projects().length === 1 ? '' : 's'
-                    }}. Delete {{ projects().length === 1 ? 'it, and its' : 'them, and their' }}
-                    namespaces, before you can delete the cluster.
+                    This cluster is being deleted. This page shows it until it is gone, which can take
+                    several minutes.
                   </p>
-                } @else if (projectsLoadError()) {
-                  <p>
-                    Couldn't load this cluster's projects, so deletion is blocked until we can
-                    confirm it is empty. Reload the page and try again.
-                  </p>
+                } @else {
+                  <p>Deleting a cluster is permanent and cannot be undone.</p>
+                  @if (projects().length > 0) {
+                    <p>
+                      This cluster still has {{ projects().length }} project{{
+                        projects().length === 1 ? '' : 's'
+                      }}. Delete {{ projects().length === 1 ? 'it, and its' : 'them, and their' }}
+                      namespaces, before you can delete the cluster.
+                    </p>
+                  } @else if (projectsLoadError()) {
+                    <p>
+                      Couldn't load this cluster's projects, so deletion is blocked until we can
+                      confirm it is empty. Reload the page and try again.
+                    </p>
+                  }
                 }
+              </nldd-rich-text>
+              @if (!isClusterDeleting()) {
+                <nldd-spacer size="16"></nldd-spacer>
+                <!-- Never disabled: a dead button leaves you guessing. Clicking while
+                     deletion is blocked explains why, and offers the way forward. -->
+                <nldd-button
+                  (click)="onDeleteClusterClick()"
+                  text="Delete cluster"
+                  start-icon="delete"
+                  appearance="destructive"
+                ></nldd-button>
               }
-            </nldd-rich-text>
-            @if (!isClusterDeleting()) {
-              <nldd-spacer size="16"></nldd-spacer>
-              <!-- Never disabled: a dead button leaves you guessing. Clicking while
-                   deletion is blocked explains why, and offers the way forward. -->
-              <nldd-button
-                (click)="onDeleteClusterClick()"
-                text="Delete cluster"
-                start-icon="delete"
-                appearance="destructive"
-              ></nldd-button>
-            }
-          </nldd-container>
-        </nldd-box>
+            </nldd-container>
+          </nldd-box>
+        }
       </nldd-container>
     }
   </nldd-simple-section>

@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fundament-oss/fundament/common/auth"
+	"github.com/fundament-oss/fundament/common/authz"
 	"github.com/fundament-oss/fundament/common/idempotency"
 
 	"github.com/fundament-oss/fundament/common/psqldb"
@@ -39,6 +40,7 @@ type testUser struct {
 	Email       string
 	ExternalRef *string
 	OrgIDs      []uuid.UUID
+	Permission  string
 }
 
 type apiOptions struct {
@@ -53,6 +55,7 @@ type apiOptions struct {
 	gardenerClient  gardener.Client
 	mockLogsClient  *logs.MockClient
 	apiKeyMaxExpiry time.Duration
+	authzURL        string
 }
 
 type APIOption func(*apiOptions)
@@ -74,6 +77,9 @@ type UserArgs struct {
 	Email       string
 	ExternalRef *string
 	OrgIDs      []uuid.UUID
+	// Permission is the user's role in each of OrgIDs: "admin" (the default)
+	// or "viewer".
+	Permission string
 }
 
 func WithUser(args *UserArgs) APIOption {
@@ -88,6 +94,7 @@ func WithUser(args *UserArgs) APIOption {
 			Email:       args.Email,
 			OrgIDs:      args.OrgIDs,
 			ExternalRef: args.ExternalRef,
+			Permission:  args.Permission,
 		}
 	}
 }
@@ -109,6 +116,14 @@ func Test_New_NegativeAPIKeyMaxExpiresIn(t *testing.T) {
 
 	_, err := organization.New(slog.Default(), &organization.Config{APIKeyMaxExpiresIn: -time.Hour}, nil, nil, nil)
 	require.ErrorContains(t, err, "must not be negative")
+}
+
+// WithAuthz checks permissions against the OpenFGA at url (usually a fake)
+// instead of allowing every call.
+func WithAuthz(url string) APIOption {
+	return func(o *apiOptions) {
+		o.authzURL = url
+	}
 }
 
 func WithIdempotency() APIOption {
@@ -191,7 +206,14 @@ func newTestAPI(t *testing.T, options ...APIOption) *testEnv {
 		idempotencyStore = idempotency.NewStore(testDb.Pool, idempotency.Config{}, testLogger)
 	}
 
-	organizationServer, err := organization.New(testLogger, organizationCfg, testDb, nil, idempotencyStore)
+	var authzClient *authz.Client
+	if opts.authzURL != "" {
+		store, storeErr := authz.NewStore(authz.Config{APIURL: opts.authzURL, StoreName: "fundament"})
+		require.NoError(t, storeErr)
+		authzClient = authz.NewClient(store)
+	}
+
+	organizationServer, err := organization.New(testLogger, organizationCfg, testDb, authzClient, idempotencyStore)
 	require.NoError(t, err)
 
 	ts := httptest.NewServer(organizationServer.Handler())
@@ -222,10 +244,14 @@ func newTestAPI(t *testing.T, options ...APIOption) *testEnv {
 		)
 		require.NoError(t, err)
 
+		permission := user.Permission
+		if permission == "" {
+			permission = "admin"
+		}
 		for _, orgID := range user.OrgIDs {
 			_, err = adminPool.Exec(t.Context(),
-				"INSERT INTO tenant.organizations_users (organization_id, user_id, permission, status) VALUES ($1, $2, 'admin', 'accepted')",
-				orgID, id,
+				"INSERT INTO tenant.organizations_users (organization_id, user_id, permission, status) VALUES ($1, $2, $3, 'accepted')",
+				orgID, id, permission,
 			)
 			require.NoError(t, err)
 		}

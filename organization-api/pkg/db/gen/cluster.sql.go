@@ -541,6 +541,70 @@ func (q *Queries) ClusterUpdate(ctx context.Context, arg ClusterUpdateParams) (i
 	return result.RowsAffected(), nil
 }
 
+const clusterUserAccess = `-- name: ClusterUserAccess :one
+SELECT
+    CASE
+        WHEN EXISTS (
+            SELECT 1
+            FROM tenant.organizations_users
+            WHERE tenant.organizations_users.organization_id = tenant.clusters.organization_id
+                AND tenant.organizations_users.user_id = $1
+                AND tenant.organizations_users.permission = 'admin'
+                AND tenant.organizations_users.status = 'accepted'
+                AND tenant.organizations_users.deleted IS NULL
+        )
+            THEN 'admin'
+        WHEN EXISTS (
+            SELECT 1
+            FROM tenant.projects
+            JOIN tenant.project_members
+                ON tenant.project_members.project_id = tenant.projects.id
+            WHERE tenant.projects.cluster_id = tenant.clusters.id
+                AND tenant.projects.deleted IS NULL
+                AND tenant.project_members.user_id = $1
+                AND tenant.project_members.deleted IS NULL
+        )
+            AND EXISTS (
+                SELECT 1
+                FROM tenant.organizations_users
+                WHERE tenant.organizations_users.organization_id = tenant.clusters.organization_id
+                    AND tenant.organizations_users.user_id = $1
+                    AND tenant.organizations_users.status = 'accepted'
+                    AND tenant.organizations_users.deleted IS NULL
+            )
+            THEN 'member'
+        ELSE 'none'
+    END::text AS access_level,
+    tenant.clusters.created
+FROM tenant.clusters
+WHERE tenant.clusters.id = $2
+`
+
+type ClusterUserAccessParams struct {
+	UserID    uuid.UUID
+	ClusterID uuid.UUID
+}
+
+type ClusterUserAccessRow struct {
+	AccessLevel string
+	Created     pgtype.Timestamptz
+}
+
+// access_level is the access the user gets inside the cluster: 'admin' for an accepted
+// organization admin, 'member' for an accepted organization member who is a
+// member of one of the cluster's projects, 'none' otherwise. The console uses
+// it to know what in-cluster pages will work for the user. created lets the
+// caller tell a cluster whose authz tuples may not have synced yet.
+// The same rule as cluster-worker's ResolveUserAccess
+// (cluster-worker/pkg/db/user_access.sql), which grants that access; change
+// them together.
+func (q *Queries) ClusterUserAccess(ctx context.Context, arg ClusterUserAccessParams) (ClusterUserAccessRow, error) {
+	row := q.db.QueryRow(ctx, clusterUserAccess, arg.UserID, arg.ClusterID)
+	var i ClusterUserAccessRow
+	err := row.Scan(&i.AccessLevel, &i.Created)
+	return i, err
+}
+
 const nodePoolClusterDeletionConfirmed = `-- name: NodePoolClusterDeletionConfirmed :one
 SELECT EXISTS (
     SELECT 1

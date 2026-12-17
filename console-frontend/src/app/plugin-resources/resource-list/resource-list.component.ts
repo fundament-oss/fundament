@@ -23,6 +23,7 @@ import pollResources from '../resource-poll';
 import type { ListScope } from '../plugin-resource-store.service';
 import DropdownSyncDirective from '../../dropdown-sync.directive';
 import pluginRouteScope from '../plugin-route-scope';
+import PermissionService from '../../permission.service';
 import { TitleService } from '../../title.service';
 import PageNavService from '../../page-nav.service';
 import { ConfigService } from '../../config.service';
@@ -183,9 +184,25 @@ export default class ResourceListComponent implements OnInit {
 
   installationVersion = computed(() => this.plugin()?.installationVersion ?? '');
 
+  private perm = inject(PermissionService);
+
+  protected orgPerm = this.perm.organization;
+
+  private projectPerm = this.perm.watchProject(() => this.scope().projectId);
+
+  private clusterPerm = this.perm.watchCluster(() => this.scope().clusterId);
+
+  /** Creating takes a project admin in a project's namespaces, and
+   *  cluster-wide access for the cluster's own resources. */
+  private mayChange = computed(() =>
+    this.scope().projectId !== null
+      ? this.projectPerm().canEdit
+      : this.clusterPerm().canManagePlugins,
+  );
+
   canCreate = computed(() => {
     const kind = this.crdDef()?.kind;
-    if (!kind) return false;
+    if (!kind || !this.mayChange()) return false;
     return Boolean(this.plugin()?.customComponents?.[kind]?.create);
   });
 

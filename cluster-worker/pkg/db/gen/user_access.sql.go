@@ -62,7 +62,9 @@ type ResolveUserAccessParams struct {
 // cluster, or 'none' otherwise. A project membership without an organization
 // membership grants nothing: it would come back into effect with a new
 // invitation.
-// Used by the write path (UserSyncHandler).
+// Used by the write path (UserSyncHandler). organization-api's
+// ClusterUserAccess (organization-api/pkg/db/cluster.sql) tells the
+// console the same thing; change them together.
 func (q *Queries) ResolveUserAccess(ctx context.Context, arg ResolveUserAccessParams) (string, error) {
 	row := q.db.QueryRow(ctx, resolveUserAccess, arg.UserID, arg.ClusterID)
 	var access_level string

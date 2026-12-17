@@ -99,7 +99,7 @@
             <!-- Nothing to start before there is an organization to start it in:
                  the picker, and the wait for an operator behind it, have no
                  place for a cluster to go. -->
-            @if (selectedOrgId()) {
+            @if (selectedOrgId() && hasCreateActions()) {
               <!-- One place to start something, wherever you are: the pages that
                    own these actions each have their own button, but you have to be
                    on them first. Left of the organization and account controls,
@@ -128,71 +128,90 @@
                       placement="bottom-end"
                       accessible-label="Create"
                     >
-                      <nldd-menu-item
-                        icon="new-kubernetes"
-                        text="New cluster…"
-                        [attr.href]="path('/clusters/new')"
-                        (click)="pageNav.openHere($event, overlays.newCluster, true)"
-                      ></nldd-menu-item>
+                      <!-- Each item only for someone who may do it: the menu
+                           is about starting things, and one that can only
+                           fail is no start. -->
+                      @if (perm.organization().canCreateCluster) {
+                        <nldd-menu-item
+                          icon="new-kubernetes"
+                          text="New cluster…"
+                          [attr.href]="path('/clusters/new')"
+                          (click)="pageNav.openHere($event, overlays.newCluster, true)"
+                        ></nldd-menu-item>
+                      }
                       <!-- Installing starts where plugins are found: the
                            marketplace when there is one, since the console's
                            page then lists only what is already installed. -->
-                      <nldd-menu-item
-                        icon="add-plugin"
-                        text="Install plugins…"
-                        [attr.href]="browsePluginsUrl || path(installPluginsPath())"
-                      ></nldd-menu-item>
-                      <nldd-menu-item
-                        icon="add-user"
-                        text="Invite member…"
-                        [attr.href]="path('/members/invite')"
-                        (click)="pageNav.openHere($event, overlays.inviteMember, true)"
-                      ></nldd-menu-item>
+                      @if (perm.organization().canManagePlugins) {
+                        <nldd-menu-item
+                          icon="add-plugin"
+                          text="Install plugins…"
+                          [attr.href]="browsePluginsUrl || path(installPluginsPath())"
+                        ></nldd-menu-item>
+                      }
+                      @if (perm.organization().canInviteMember) {
+                        <nldd-menu-item
+                          icon="add-user"
+                          text="Invite member…"
+                          [attr.href]="path('/members/invite')"
+                          (click)="pageNav.openHere($event, overlays.inviteMember, true)"
+                        ></nldd-menu-item>
+                      }
                       <!-- A project has two things you can add to it, so each one
                          carries its own submenu rather than a flat list that
                          repeats every project name twice. -->
-                      <nldd-menu-group text="Projects">
-                        @for (project of organizationProjects(); track project.id) {
-                          <nldd-menu-item
-                            icon="folder"
-                            [attr.text]="project.name"
-                          >
-                            <nldd-menu [attr.accessible-label]="project.name">
-                              <nldd-menu-item
-                                icon="new-namespace"
-                                text="New namespace…"
-                                [attr.href]="path('/projects/' + project.id + '/namespaces/new')"
-                                (click)="
-                                  pageNav.openHere($event, overlays.newNamespace, project.id)
-                                "
-                              ></nldd-menu-item>
-                              <nldd-menu-item
-                                icon="add-user"
-                                text="Add project member…"
-                                [attr.href]="path('/projects/' + project.id + '/members/add')"
-                                (click)="
-                                  pageNav.openHere($event, overlays.addProjectMember, project.id)
-                                "
-                              ></nldd-menu-item>
-                            </nldd-menu>
-                          </nldd-menu-item>
-                        }
-                        <nldd-menu-item
-                          icon="new-folder"
-                          text="New project…"
-                          [attr.href]="path('/projects/new')"
-                          (click)="openNewProject($event)"
-                        ></nldd-menu-item>
-                      </nldd-menu-group>
+                      @if (createMenuProjects().length > 0 || perm.organization().canCreateProject) {
+                        <nldd-menu-group text="Projects">
+                          @for (project of createMenuProjects(); track project.id) {
+                            <nldd-menu-item
+                              icon="folder"
+                              [attr.text]="project.name"
+                            >
+                              <nldd-menu [attr.accessible-label]="project.name">
+                                @if (project.canCreateNamespace) {
+                                  <nldd-menu-item
+                                    icon="new-namespace"
+                                    text="New namespace…"
+                                    [attr.href]="path('/projects/' + project.id + '/namespaces/new')"
+                                    (click)="
+                                      pageNav.openHere($event, overlays.newNamespace, project.id)
+                                    "
+                                  ></nldd-menu-item>
+                                }
+                                @if (project.canManageMembers) {
+                                  <nldd-menu-item
+                                    icon="add-user"
+                                    text="Add project member…"
+                                    [attr.href]="path('/projects/' + project.id + '/members/add')"
+                                    (click)="
+                                      pageNav.openHere($event, overlays.addProjectMember, project.id)
+                                    "
+                                  ></nldd-menu-item>
+                                }
+                              </nldd-menu>
+                            </nldd-menu-item>
+                          }
+                          @if (perm.organization().canCreateProject) {
+                            <nldd-menu-item
+                              icon="new-folder"
+                              text="New project…"
+                              [attr.href]="path('/projects/new')"
+                              (click)="openNewProject($event)"
+                            ></nldd-menu-item>
+                          }
+                        </nldd-menu-group>
+                      }
                     </nldd-menu>
                   </nldd-icon-button>
                 </nldd-just-in-time-education>
-                <nldd-menu-item
-                  slot="overflow"
-                  icon="plus-small"
-                  text="Create"
-                  [attr.href]="path('/clusters/new')"
-                ></nldd-menu-item>
+                @if (perm.organization().canCreateCluster) {
+                  <nldd-menu-item
+                    slot="overflow"
+                    icon="plus-small"
+                    text="Create"
+                    [attr.href]="path('/clusters/new')"
+                  ></nldd-menu-item>
+                }
               </nldd-toolbar-item>
             }
             @if (true) {

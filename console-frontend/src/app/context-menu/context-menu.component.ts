@@ -23,6 +23,7 @@ import { withinOrganization } from '../address';
 import MetricsHealthService from '../metrics-health.service';
 import NavContextService, { CONTEXT_KINDS } from '../nav-context.service';
 import { OrganizationDataService } from '../organization-data.service';
+import PermissionService from '../permission.service';
 import PageNavService from '../page-nav.service';
 import PluginNavService from '../plugin-resources/plugin-nav.service';
 import type { PluginNavGroup } from '../plugin-resources/types';
@@ -79,6 +80,8 @@ export default class ContextMenuComponent {
 
   private organizationData = inject(OrganizationDataService);
 
+  private perm = inject(PermissionService);
+
   private pluginNav = inject(PluginNavService);
 
   /**
@@ -112,7 +115,8 @@ export default class ContextMenuComponent {
               ? this.organizationData.clusterSummaries().length
               : null,
           }),
-          item('/logs', 'bullet-list', 'Logs'),
+          // Logs need cluster admin, so an organization viewer has none to read.
+          ...(this.perm.organization().canViewLogs ? [item('/logs', 'bullet-list', 'Logs')] : []),
           item('/quotas', 'score-meter', 'Quotas'),
         ];
       case 'cluster': {

@@ -80,6 +80,7 @@ import {
 } from '../utils/date-format';
 import { formatUsageValue, getUsagePercentage } from '../utils/usage';
 import formatEventMessage from '../utils/event-message';
+import PermissionService from '../permission.service';
 import '@nldd/design-system/multi-line-text-field';
 
 import '@nldd/design-system/activity-indicator';
@@ -301,6 +302,8 @@ const getEventLine = (event: ClusterEvent): string => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ClusterDetailsComponent implements OnInit, OnDestroy {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   protected readonly mockMetrics = inject(ConfigService).getConfig().mockMetrics ?? false;
@@ -453,6 +456,25 @@ export default class ClusterDetailsComponent implements OnInit, OnDestroy {
   projectsLoadError = signal<boolean>(false);
 
   // Plugin data
+  /** What the user may do on this cluster. */
+  protected clusterPerm = this.perm.watchCluster(() => this.route.snapshot.params['id']);
+
+  /** Known to have no cluster-wide access inside the cluster, so its plugins
+   *  cannot be read: the block says so instead of failing. Organization admins
+   *  have it; organization viewers, project members included, do not. */
+  protected noPluginAccess = computed(
+    () =>
+      this.perm.clusterState(this.route.snapshot.params['id']) === 'loaded' &&
+      !this.clusterPerm().canManagePlugins,
+  );
+
+  /** The same for a kubeconfig: no ServiceAccount, so one would not work. */
+  protected noKubeconfigAccess = computed(
+    () =>
+      this.perm.clusterState(this.route.snapshot.params['id']) === 'loaded' &&
+      !this.clusterPerm().canUseKubeconfig,
+  );
+
   installedPlugins = signal<PluginSummary[]>([]);
 
   /** What is wrong with each installed plugin, by installation name: on its
@@ -910,6 +932,11 @@ export default class ClusterDetailsComponent implements OnInit, OnDestroy {
     try {
       this.isLoadingPlugins.set(true);
 
+      // Not asked at all without cluster-wide access: the list would only be
+      // refused. Unknown, because the check failed, still asks.
+      const { state, permissions } = await this.perm.clusterReady(clusterId);
+      if (state === 'loaded' && !permissions.canManagePlugins) return;
+
       const [pluginsResponse, publishersResponse, installations] = await Promise.all([
         firstValueFrom(this.installClient.listPlugins(create(ListPluginsRequestSchema, {}))),
         firstValueFrom(this.installClient.listPublishers(create(ListPublishersRequestSchema, {}))),
@@ -935,7 +962,7 @@ export default class ClusterDetailsComponent implements OnInit, OnDestroy {
    *  is shown: it says nothing about whether a plugin went away. */
   private async refreshInstalledPlugins(): Promise<void> {
     const clusterId = this.clusterData.basics.id;
-    if (!clusterId) return;
+    if (!clusterId || this.noPluginAccess()) return;
     try {
       this.applyInstallations(await this.pluginInstallationService.listInstallations(clusterId));
     } catch {

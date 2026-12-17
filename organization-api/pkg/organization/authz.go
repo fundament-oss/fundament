@@ -53,28 +53,7 @@ func (s *Server) checkPermission(ctx context.Context, action authz.Action, resou
 		Resource: resource,
 	})
 	if err != nil {
-		// A caller that went away or ran out of time is not an outage.
-		if errors.Is(ctx.Err(), context.Canceled) {
-			return connect.NewError(connect.CodeCanceled, ctx.Err())
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
-		}
-
-		// The detail names OpenFGA's address, which is for the log and not for
-		// whoever made the request.
-		s.logger.ErrorContext(ctx, "authorization check failed", "error", err, "action", action, "resource", resource)
-
-		// A request OpenFGA refused, for a relation the model lacks or with
-		// credentials it does not take, is refused again on the next try.
-		var invalid openfga.FgaApiValidationError
-		var unauthenticated openfga.FgaApiAuthenticationError
-		if errors.As(err, &invalid) || errors.As(err, &unauthenticated) {
-			return connect.NewError(connect.CodeInternal, errAuthzFailed)
-		}
-
-		// Unavailable tells them asking again may work.
-		return connect.NewError(connect.CodeUnavailable, errAuthzUnavailable)
+		return s.authzCallError(ctx, err, "action", action, "resource", resource)
 	}
 
 	if !decision.Decision {
@@ -82,6 +61,33 @@ func (s *Server) checkPermission(ctx context.Context, action authz.Action, resou
 	}
 
 	return nil
+}
+
+// authzCallError turns an error from asking OpenFGA into the connect error the
+// caller gets. logArgs say what was asked, for the log.
+func (s *Server) authzCallError(ctx context.Context, err error, logArgs ...any) error {
+	// A caller that went away or ran out of time is not an outage.
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return connect.NewError(connect.CodeCanceled, ctx.Err())
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+	}
+
+	// The detail names OpenFGA's address, which is for the log and not for
+	// whoever made the request.
+	s.logger.ErrorContext(ctx, "authorization check failed", append([]any{"error", err}, logArgs...)...)
+
+	// A request OpenFGA refused, for a relation the model lacks or with
+	// credentials it does not take, is refused again on the next try.
+	var invalid openfga.FgaApiValidationError
+	var unauthenticated openfga.FgaApiAuthenticationError
+	if errors.As(err, &invalid) || errors.As(err, &unauthenticated) {
+		return connect.NewError(connect.CodeInternal, errAuthzFailed)
+	}
+
+	// Unavailable tells them asking again may work.
+	return connect.NewError(connect.CodeUnavailable, errAuthzUnavailable)
 }
 
 // checkPermissionWithRetry behaves like checkPermission but tolerates the

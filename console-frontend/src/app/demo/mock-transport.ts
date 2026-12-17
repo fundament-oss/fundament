@@ -5,6 +5,12 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, Transport, createRouterTransport } from '@connectrpc/connect';
 import { NodePoolStatus, type ContainerDefaults } from '../../generated/v1/common_pb';
 import {
+  PermissionService,
+  GetOrganizationPermissionsResponseSchema,
+  GetClusterPermissionsResponseSchema,
+  GetProjectPermissionsResponseSchema,
+} from '../../generated/v1/permission_pb';
+import {
   OrganizationService,
   ListOrganizationsResponseSchema,
   GetOrganizationQuotasResponseSchema,
@@ -198,6 +204,48 @@ export default function createDemoTransport(): Transport {
       getUserInfo: async () => {
         await delay(80);
         return create(GetUserInfoResponseSchema, { user: fx.demoUser });
+      },
+    });
+
+    // The demo user is an organization admin: every action is there to show.
+    router.service(PermissionService, {
+      getOrganizationPermissions: async () => {
+        await delay(80);
+        return create(GetOrganizationPermissionsResponseSchema, {
+          canEdit: true,
+          canCreateCluster: true,
+          canInviteMember: true,
+          canEditMember: true,
+          canDeleteMember: true,
+          canCreateApiKey: true,
+          canCreatePlugin: true,
+          canViewLogs: true,
+          allProjectsViewable: true,
+          canCreateProject: true,
+          canManagePlugins: true,
+        });
+      },
+      getClusterPermissions: async () => {
+        await delay(80);
+        return create(GetClusterPermissionsResponseSchema, {
+          canEdit: true,
+          canDelete: true,
+          canCreateNodePool: true,
+          canCreateProject: true,
+          canViewLogs: true,
+          canUseKubeconfig: true,
+          canManagePlugins: true,
+        });
+      },
+      getProjectPermissions: async () => {
+        await delay(80);
+        return create(GetProjectPermissionsResponseSchema, {
+          canView: true,
+          canEdit: true,
+          canDelete: true,
+          canManageMembers: true,
+          canCreateNamespace: true,
+        });
       },
     });
 

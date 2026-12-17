@@ -62,6 +62,7 @@ import { OrganizationDataService } from './organization-data.service';
 import { TitleService } from './title.service';
 import { inOrganization, organizationOf, withinOrganization } from './address';
 import OrganizationContextService from './organization-context.service';
+import PermissionService from './permission.service';
 import type { Invitation } from '../generated/v1/invite_pb';
 import ProfileComponent from './profile/profile.component';
 import ApiKeysComponent from './api-keys/api-keys.component';
@@ -191,6 +192,9 @@ export default class App implements OnInit {
   /** The marketplace, where plugins are found; '' when the console's own
    *  plugins page is still the catalog (see injectBrowsePluginsUrl). */
   protected browsePluginsUrl = injectBrowsePluginsUrl();
+
+  /** What the user may do, so the create menu offers only what will work. */
+  protected readonly perm = inject(PermissionService);
 
   /** Where "Install plugins…" leads without a marketplace: plugins are a page
    *  of a cluster, so the plugins of the cluster you are on (a project's
@@ -873,6 +877,41 @@ export default class App implements OnInit {
     ),
   );
 
+  /** Whether each project in the create menu lets the user add a namespace
+   *  or a member to it. */
+  private createMenuProjectPermissions = this.perm.watchProjects(() =>
+    this.organizationProjects().map((project) => project.id),
+  );
+
+  /** The projects the create menu offers something for, with what it offers:
+   *  a project viewer can add neither a namespace nor a member. */
+  createMenuProjects = computed(() => {
+    const permissions = this.createMenuProjectPermissions();
+    return this.organizationProjects()
+      .map((project) => {
+        const can = permissions.get(project.id);
+        return {
+          ...project,
+          canCreateNamespace: can?.canCreateNamespace ?? false,
+          canManageMembers: can?.canManageMembers ?? false,
+        };
+      })
+      .filter((project) => project.canCreateNamespace || project.canManageMembers);
+  });
+
+  /** The create menu goes when there is nothing in it, as for an
+   *  organization viewer who is in no project. */
+  hasCreateActions = computed(() => {
+    const org = this.perm.organization();
+    return (
+      org.canCreateCluster ||
+      org.canManagePlugins ||
+      org.canInviteMember ||
+      org.canCreateProject ||
+      this.createMenuProjects().length > 0
+    );
+  });
+
   /** Dismissed for good once you close it, so a coach-mark never becomes
    *  furniture. Stored per browser rather than per account: it is about knowing
    *  where the button is, not about anything on the server. */
@@ -892,6 +931,7 @@ export default class App implements OnInit {
     () =>
       !this.presentationEnabled &&
       !this.educationDismissed() &&
+      this.perm.organization().canCreateCluster &&
       this.organizationDataService.clustersLoaded() &&
       this.isOrganizationHome() &&
       this.organizationDataService.clusterSummaries().length === 0,

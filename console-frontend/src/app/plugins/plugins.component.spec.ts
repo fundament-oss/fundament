@@ -27,6 +27,7 @@ import {
 } from '../../generated/v1/cluster_pb';
 import { ClusterStatus } from '../../generated/v1/common_pb';
 import type { PluginInstallationItem } from '../plugin-resources/types';
+import provideAllPermissions from '../permission.testing';
 
 const cluster: ClusterSummary = create(ListClustersResponse_ClusterSummarySchema, {
   id: 'cl-1',
@@ -97,6 +98,7 @@ function build(
 ) {
   TestBed.configureTestingModule({
     providers: [
+      provideAllPermissions(),
       ...(route
         ? [
             {

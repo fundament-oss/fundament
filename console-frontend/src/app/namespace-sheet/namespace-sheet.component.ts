@@ -18,6 +18,7 @@ import SheetSyncDirective from '../sheet-sync.directive';
 import { NotificationService } from '../notification.service';
 import { OrganizationDataService } from '../organization-data.service';
 import { formatDate } from '../utils/date-format';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/box';
@@ -51,6 +52,8 @@ type LoadState = 'loading' | 'found' | 'missing' | 'failed';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class NamespaceSheetComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private route = inject(ActivatedRoute);
 
   private router = inject(Router);
@@ -62,6 +65,9 @@ export default class NamespaceSheetComponent implements OnInit {
   private organizationData = inject(OrganizationDataService);
 
   projectId = signal('');
+
+  /** Deleting takes a project admin. */
+  protected projectPerm = this.perm.watchProject(() => this.projectId());
 
   namespaceName = signal('');
 

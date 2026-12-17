@@ -29,6 +29,8 @@ import InvitationEmailComponent from '../invitation-email/invitation-email.compo
 import '@nldd/design-system/search-field';
 import opensElsewhere from '../opens-elsewhere';
 import copyWithNotice from '../utils/copy-with-notice';
+import PermissionService from '../permission.service';
+import ViewOnlyNoteComponent from '../view-only-note/view-only-note.component';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/avatar';
@@ -130,12 +132,14 @@ const comparatorFor =
 
 @Component({
   selector: 'app-organization-members',
-  imports: [RouterOutlet, DialogSyncDirective, InvitationEmailComponent],
+  imports: [ViewOnlyNoteComponent, RouterOutlet, DialogSyncDirective, InvitationEmailComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './organization-members.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class OrganizationMembersComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private router = inject(Router);
 
   private route = inject(ActivatedRoute);
@@ -373,9 +377,6 @@ export default class OrganizationMembersComponent implements OnInit {
    *  the menu flips it directly instead of opening a sheet to hold one radio
    *  group. Reversible in one click, so no confirmation. */
   async setPermission(member: OrganizationMember) {
-    // The organization viewer role is temporarily disabled, so an admin stays
-    // an admin. Remove this guard to bring the viewer role back.
-    if (member.permission === 'admin') return;
     const permission = member.permission === 'admin' ? 'viewer' : 'admin';
     // An invitation is a member record without a name yet, and nobody is
     // anything until they accept: "will be admin", not "is admin".

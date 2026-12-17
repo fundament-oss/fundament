@@ -31,6 +31,7 @@ import { OrganizationDataService } from '../organization-data.service';
 import PageNavService from '../page-nav.service';
 import { ClusterStatus } from '../../generated/v1/common_pb';
 import { getStatusBadgeColor, getStatusLabel } from '../utils/cluster-status';
+import PermissionService from '../permission.service';
 
 export interface PickerProject {
   id: string;
@@ -79,6 +80,8 @@ export function filterTree(clusters: PickerCluster[], query: string): PickerClus
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class ContextPickerComponent {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   private navContext = inject(NavContextService);

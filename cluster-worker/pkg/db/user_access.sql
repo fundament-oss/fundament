@@ -5,7 +5,9 @@
 -- cluster, or 'none' otherwise. A project membership without an organization
 -- membership grants nothing: it would come back into effect with a new
 -- invitation.
--- Used by the write path (UserSyncHandler).
+-- Used by the write path (UserSyncHandler). organization-api's
+-- ClusterUserAccess (organization-api/pkg/db/cluster.sql) tells the
+-- console the same thing; change them together.
 SELECT
     CASE
         WHEN EXISTS (

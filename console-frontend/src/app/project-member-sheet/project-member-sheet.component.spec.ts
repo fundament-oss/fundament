@@ -11,6 +11,7 @@ import { OrganizationDataService } from '../organization-data.service';
 import PageNavService from '../page-nav.service';
 import { MemberSchema } from '../../generated/v1/member_pb';
 import { ProjectMemberRole, ProjectMemberSchema } from '../../generated/v1/project_pb';
+import provideAllPermissions from '../permission.testing';
 
 const ORG_MEMBERS = [
   create(MemberSchema, {
@@ -51,6 +52,7 @@ async function build(memberId: string, { listFails = false } = {}) {
   TestBed.configureTestingModule({
     imports: [ProjectMemberSheetComponent],
     providers: [
+      provideAllPermissions(),
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { params: { memberId }, parent: { params: { id: 'project-1' } } } },

@@ -12,6 +12,7 @@ import PageNavService from '../page-nav.service';
 import { TitleService } from '../title.service';
 import { MemberSchema } from '../../generated/v1/member_pb';
 import { ProjectMemberRole, ProjectMemberSchema } from '../../generated/v1/project_pb';
+import provideAllPermissions from '../permission.testing';
 
 const ORG_MEMBERS = [
   create(MemberSchema, {
@@ -63,6 +64,7 @@ async function build() {
   TestBed.configureTestingModule({
     imports: [ProjectMembersComponent],
     providers: [
+      provideAllPermissions(),
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 'project-1' } } } },
       {

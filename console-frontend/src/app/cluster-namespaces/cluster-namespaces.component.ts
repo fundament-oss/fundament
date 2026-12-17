@@ -30,6 +30,7 @@ import focusFirstModalInput from '../modal-focus';
 import { formatDateTime as formatDateTimeUtil } from '../utils/date-format';
 import NamespaceSelection from '../utils/namespace-selection';
 import PageNavService from '../page-nav.service';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/banner';
@@ -58,6 +59,8 @@ import '@nldd/design-system/top-title-bar';
   templateUrl: './cluster-namespaces.component.html',
 })
 export default class ClusterNamespacesComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private pageNav = inject(PageNavService);
 
   private titleService = inject(TitleService);
@@ -81,6 +84,12 @@ export default class ClusterNamespacesComponent implements OnInit {
   private fb = inject(FormBuilder);
 
   private clusterId = '';
+
+  /** Deleting here takes an organization admin, who is project admin of every
+   *  project on the cluster. A project admin who is an organization viewer
+   *  deletes from their own project's Namespaces page instead: asking per row
+   *  which project the user administers would take a call per project. */
+  protected clusterPerm = this.perm.watchCluster(() => this.route.snapshot.paramMap.get('id'));
 
   errorMessage = signal<string | null>(null);
 
