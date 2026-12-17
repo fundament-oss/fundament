@@ -66,21 +66,23 @@ func (b0 GetOrganizationPermissionsRequest_builder) Build() *GetOrganizationPerm
 }
 
 type GetOrganizationPermissionsResponse struct {
-	state                          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_CanEdit             bool                   `protobuf:"varint,10,opt,name=can_edit,json=canEdit"`
-	xxx_hidden_CanCreateCluster    bool                   `protobuf:"varint,11,opt,name=can_create_cluster,json=canCreateCluster"`
-	xxx_hidden_CanInviteMember     bool                   `protobuf:"varint,12,opt,name=can_invite_member,json=canInviteMember"`
-	xxx_hidden_CanEditMember       bool                   `protobuf:"varint,13,opt,name=can_edit_member,json=canEditMember"`
-	xxx_hidden_CanDeleteMember     bool                   `protobuf:"varint,14,opt,name=can_delete_member,json=canDeleteMember"`
-	xxx_hidden_CanCreateApiKey     bool                   `protobuf:"varint,15,opt,name=can_create_api_key,json=canCreateApiKey"`
-	xxx_hidden_CanCreatePlugin     bool                   `protobuf:"varint,16,opt,name=can_create_plugin,json=canCreatePlugin"`
-	xxx_hidden_CanViewLogs         bool                   `protobuf:"varint,17,opt,name=can_view_logs,json=canViewLogs"`
-	xxx_hidden_AllProjectsViewable bool                   `protobuf:"varint,18,opt,name=all_projects_viewable,json=allProjectsViewable"`
-	xxx_hidden_ViewableProjectIds  []string               `protobuf:"bytes,19,rep,name=viewable_project_ids,json=viewableProjectIds"`
-	xxx_hidden_CanCreateProject    bool                   `protobuf:"varint,20,opt,name=can_create_project,json=canCreateProject"`
-	xxx_hidden_CanManagePlugins    bool                   `protobuf:"varint,21,opt,name=can_manage_plugins,json=canManagePlugins"`
-	unknownFields                  protoimpl.UnknownFields
-	sizeCache                      protoimpl.SizeCache
+	state                                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_CanEdit                      bool                   `protobuf:"varint,10,opt,name=can_edit,json=canEdit"`
+	xxx_hidden_CanCreateCluster             bool                   `protobuf:"varint,11,opt,name=can_create_cluster,json=canCreateCluster"`
+	xxx_hidden_CanInviteMember              bool                   `protobuf:"varint,12,opt,name=can_invite_member,json=canInviteMember"`
+	xxx_hidden_CanEditMember                bool                   `protobuf:"varint,13,opt,name=can_edit_member,json=canEditMember"`
+	xxx_hidden_CanDeleteMember              bool                   `protobuf:"varint,14,opt,name=can_delete_member,json=canDeleteMember"`
+	xxx_hidden_CanCreateApiKey              bool                   `protobuf:"varint,15,opt,name=can_create_api_key,json=canCreateApiKey"`
+	xxx_hidden_CanCreatePlugin              bool                   `protobuf:"varint,16,opt,name=can_create_plugin,json=canCreatePlugin"`
+	xxx_hidden_CanViewLogs                  bool                   `protobuf:"varint,17,opt,name=can_view_logs,json=canViewLogs"`
+	xxx_hidden_AllProjectsViewable          bool                   `protobuf:"varint,18,opt,name=all_projects_viewable,json=allProjectsViewable"`
+	xxx_hidden_ViewableProjectIds           []string               `protobuf:"bytes,19,rep,name=viewable_project_ids,json=viewableProjectIds"`
+	xxx_hidden_CanCreateProject             bool                   `protobuf:"varint,20,opt,name=can_create_project,json=canCreateProject"`
+	xxx_hidden_CanManagePlugins             bool                   `protobuf:"varint,21,opt,name=can_manage_plugins,json=canManagePlugins"`
+	xxx_hidden_CanCreateNamespaceProjectIds []string               `protobuf:"bytes,22,rep,name=can_create_namespace_project_ids,json=canCreateNamespaceProjectIds"`
+	xxx_hidden_CanManageMembersProjectIds   []string               `protobuf:"bytes,23,rep,name=can_manage_members_project_ids,json=canManageMembersProjectIds"`
+	unknownFields                           protoimpl.UnknownFields
+	sizeCache                               protoimpl.SizeCache
 }
 
 func (x *GetOrganizationPermissionsResponse) Reset() {
@@ -192,6 +194,20 @@ func (x *GetOrganizationPermissionsResponse) GetCanManagePlugins() bool {
 	return false
 }
 
+func (x *GetOrganizationPermissionsResponse) GetCanCreateNamespaceProjectIds() []string {
+	if x != nil {
+		return x.xxx_hidden_CanCreateNamespaceProjectIds
+	}
+	return nil
+}
+
+func (x *GetOrganizationPermissionsResponse) GetCanManageMembersProjectIds() []string {
+	if x != nil {
+		return x.xxx_hidden_CanManageMembersProjectIds
+	}
+	return nil
+}
+
 func (x *GetOrganizationPermissionsResponse) SetCanEdit(v bool) {
 	x.xxx_hidden_CanEdit = v
 }
@@ -240,6 +256,14 @@ func (x *GetOrganizationPermissionsResponse) SetCanManagePlugins(v bool) {
 	x.xxx_hidden_CanManagePlugins = v
 }
 
+func (x *GetOrganizationPermissionsResponse) SetCanCreateNamespaceProjectIds(v []string) {
+	x.xxx_hidden_CanCreateNamespaceProjectIds = v
+}
+
+func (x *GetOrganizationPermissionsResponse) SetCanManageMembersProjectIds(v []string) {
+	x.xxx_hidden_CanManageMembersProjectIds = v
+}
+
 type GetOrganizationPermissionsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -265,6 +289,12 @@ type GetOrganizationPermissionsResponse_builder struct {
 	// Install plugins on the organization's clusters and see what is installed:
 	// GetClusterPermissionsResponse.can_manage_plugins on every cluster.
 	CanManagePlugins bool
+	// The projects of this organization where the caller may create a
+	// namespace: GetProjectPermissionsResponse.can_create_namespace for each
+	// project at once, for a menu that offers it per project.
+	CanCreateNamespaceProjectIds []string
+	// The same for GetProjectPermissionsResponse.can_manage_members.
+	CanManageMembersProjectIds []string
 }
 
 func (b0 GetOrganizationPermissionsResponse_builder) Build() *GetOrganizationPermissionsResponse {
@@ -283,6 +313,8 @@ func (b0 GetOrganizationPermissionsResponse_builder) Build() *GetOrganizationPer
 	x.xxx_hidden_ViewableProjectIds = b.ViewableProjectIds
 	x.xxx_hidden_CanCreateProject = b.CanCreateProject
 	x.xxx_hidden_CanManagePlugins = b.CanManagePlugins
+	x.xxx_hidden_CanCreateNamespaceProjectIds = b.CanCreateNamespaceProjectIds
+	x.xxx_hidden_CanManageMembersProjectIds = b.CanManageMembersProjectIds
 	return m0
 }
 
@@ -668,7 +700,7 @@ var File_v1_permission_proto protoreflect.FileDescriptor
 const file_v1_permission_proto_rawDesc = "" +
 	"\n" +
 	"\x13v1/permission.proto\x12\x0forganization.v1\x1a\x1bbuf/validate/validate.proto\x1a!google/protobuf/go_features.proto\"#\n" +
-	"!GetOrganizationPermissionsRequest\"\xac\x04\n" +
+	"!GetOrganizationPermissionsRequest\"\xb8\x05\n" +
 	"\"GetOrganizationPermissionsResponse\x12\x19\n" +
 	"\bcan_edit\x18\n" +
 	" \x01(\bR\acanEdit\x12,\n" +
@@ -682,7 +714,9 @@ const file_v1_permission_proto_rawDesc = "" +
 	"\x15all_projects_viewable\x18\x12 \x01(\bR\x13allProjectsViewable\x120\n" +
 	"\x14viewable_project_ids\x18\x13 \x03(\tR\x12viewableProjectIds\x12,\n" +
 	"\x12can_create_project\x18\x14 \x01(\bR\x10canCreateProject\x12,\n" +
-	"\x12can_manage_plugins\x18\x15 \x01(\bR\x10canManagePlugins\"G\n" +
+	"\x12can_manage_plugins\x18\x15 \x01(\bR\x10canManagePlugins\x12F\n" +
+	" can_create_namespace_project_ids\x18\x16 \x03(\tR\x1ccanCreateNamespaceProjectIds\x12B\n" +
+	"\x1ecan_manage_members_project_ids\x18\x17 \x03(\tR\x1acanManageMembersProjectIds\"G\n" +
 	"\x1cGetClusterPermissionsRequest\x12'\n" +
 	"\n" +
 	"cluster_id\x18\n" +

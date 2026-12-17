@@ -93,7 +93,13 @@
               icon="users"
               icon-color="secondary"
               text="Nobody in this project yet"
-              supporting-text="Add organization members to give them access to this project."
+              [attr.supporting-text]="
+                projectPerm().canManageMembers
+                  ? 'Add organization members to give them access to this project.'
+                  : perm.projectState(projectId()) === 'loaded'
+                    ? 'A project admin adds members.'
+                    : null
+              "
             >
               @if (projectPerm().canManageMembers) {
                 <nldd-button

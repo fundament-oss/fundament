@@ -96,7 +96,9 @@
         [attr.supporting-text]="
           perm.organization().canCreateCluster
             ? 'Add your first Kubernetes cluster to get started.'
-            : 'An organization admin adds clusters.'
+            : perm.organizationState() === 'loaded'
+              ? 'An organization admin adds clusters.'
+              : null
         "
       >
         @if (perm.organization().canCreateCluster) {

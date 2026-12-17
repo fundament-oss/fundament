@@ -9,7 +9,7 @@ import {
   type RouterStateSnapshot,
 } from '@angular/router';
 import { vi } from 'vitest';
-import { organizationAllows, paramOf, projectAllows, whenPermitted } from './permission.guard';
+import { organizationAllows, projectAllows, whenPermitted } from './permission.guard';
 import PermissionService, {
   NO_ORGANIZATION_PERMISSIONS,
   NO_PROJECT_PERMISSIONS,
@@ -25,6 +25,10 @@ const route = {
 const state = { url: '/organizations/acme/projects/p1/members/add' } as RouterStateSnapshot;
 
 function build(organization: PermissionState, canInviteMember: boolean) {
+  const projectReady = vi.fn(async () => ({
+    state: 'loaded' as const,
+    permissions: { ...NO_PROJECT_PERMISSIONS, canManageMembers: true },
+  }));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -35,14 +39,12 @@ function build(organization: PermissionState, canInviteMember: boolean) {
             state: organization,
             permissions: { ...NO_ORGANIZATION_PERMISSIONS, canInviteMember },
           }),
-          projectReady: async () => ({
-            state: 'loaded',
-            permissions: { ...NO_PROJECT_PERMISSIONS, canManageMembers: true },
-          }),
+          projectReady,
         },
       },
     ],
   });
+  return { projectReady };
 }
 
 function run(guard: CanActivateFn) {
@@ -82,11 +84,11 @@ describe('whenPermitted', () => {
   });
 
   it('checks the project the route above names', async () => {
-    build('loaded', false);
+    const { projectReady } = build('loaded', false);
 
     const result = await run(whenPermitted(projectAllows('canManageMembers'), () => '/clusters'));
 
     expect(result).toBe(true);
-    expect(paramOf(route, 'id')).toBe('p1');
+    expect(projectReady).toHaveBeenCalledWith('p1');
   });
 });

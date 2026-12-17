@@ -50,6 +50,12 @@ message GetOrganizationPermissionsResponse {
   // Install plugins on the organization's clusters and see what is installed:
   // GetClusterPermissionsResponse.can_manage_plugins on every cluster.
   bool can_manage_plugins = 21;
+  // The projects of this organization where the caller may create a
+  // namespace: GetProjectPermissionsResponse.can_create_namespace for each
+  // project at once, for a menu that offers it per project.
+  repeated string can_create_namespace_project_ids = 22;
+  // The same for GetProjectPermissionsResponse.can_manage_members.
+  repeated string can_manage_members_project_ids = 23;
 }
 
 message GetClusterPermissionsRequest {

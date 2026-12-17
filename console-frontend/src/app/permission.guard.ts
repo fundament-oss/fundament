@@ -78,9 +78,15 @@ export const whenPermitted =
     return then ? settle(runInInjectionContext(injector, () => then(route, state))) : true;
   };
 
+/** The organization's permissions that are a yes or no rather than a list of
+ *  projects. */
+type OrganizationCapability = {
+  [K in keyof OrganizationPermissions]: OrganizationPermissions[K] extends boolean ? K : never;
+}[keyof OrganizationPermissions];
+
 /** A permission in the organization. */
 export const organizationAllows =
-  (key: keyof Omit<OrganizationPermissions, 'viewableProjectIds'>): Check =>
+  (key: OrganizationCapability): Check =>
   async (perm) => {
     const { state, permissions } = await perm.organizationReady();
     return state === 'loaded' ? permissions[key] : null;

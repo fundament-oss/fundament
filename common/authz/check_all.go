@@ -19,9 +19,19 @@ type Check struct {
 // come back in the order of checks. A check OpenFGA could not answer fails the
 // whole call: a caller that hides what the user may not do must not read an
 // error as "no".
+//
+// Unlike Evaluate it sends no check context, so a check whose action or
+// resource carries properties, for a conditional relation, is refused rather
+// than asked without them.
 func (c *Client) CheckAll(ctx context.Context, subject Object, checks []Check) ([]bool, error) {
 	if len(checks) == 0 {
 		return nil, nil
+	}
+	for _, check := range checks {
+		if check.Action.Properties != nil || check.Resource.Properties != nil {
+			return nil, fmt.Errorf("batch check: %s on %s has properties, which CheckAll does not send; use Evaluate",
+				check.Action.Name, check.Resource)
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, callBudget)

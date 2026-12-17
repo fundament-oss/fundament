@@ -92,18 +92,21 @@ func (f *fakeFGA) allowTuple(key map[string]any) bool {
 
 // permissionEnv is an organization with an admin, two viewers, a cluster and
 // two projects on it; the viewer is project admin of the first project only,
-// the outsider is in no project.
+// the outsider is in no project. A second organization, with an admin of its
+// own, has a cluster and a project too.
 type permissionEnv struct {
 	env          *testEnv
 	fga          *fakeFGA
 	orgID        uuid.UUID
+	otherOrgID   uuid.UUID
 	adminID      uuid.UUID
+	otherAdminID uuid.UUID
 	viewerID     uuid.UUID
 	outsiderID   uuid.UUID
 	clusterID    string
 	memberOf     string // the project the viewer is in
 	notMemberOf  string // the project the viewer is not in
-	otherOrgProj string // a project id from another organization
+	otherOrgProj string // the project of the other organization
 }
 
 func newPermissionEnv(t *testing.T) *permissionEnv {
@@ -111,10 +114,11 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 
 	p := &permissionEnv{
 		orgID:        uuid.New(),
+		otherOrgID:   uuid.New(),
 		adminID:      uuid.New(),
+		otherAdminID: uuid.New(),
 		viewerID:     uuid.New(),
 		outsiderID:   uuid.New(),
-		otherOrgProj: uuid.New().String(),
 	}
 
 	// The roles, as the model gives them: an organization admin may do
@@ -122,7 +126,7 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 	// keys, and do what a project admin does in the project they are in.
 	p.fga = &fakeFGA{
 		allow: func(user, relation, object string) bool {
-			if user == "user:"+p.adminID.String() {
+			if user == "user:"+p.adminID.String() || user == "user:"+p.otherAdminID.String() {
 				return true
 			}
 			isViewer := user == "user:"+p.viewerID.String()
@@ -140,8 +144,10 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 				return false
 			}
 		},
-		listObjects: func(user, relation, objectType string) []string {
-			if user != "user:"+p.viewerID.String() || relation != "can_view" || objectType != "project" {
+		// The viewer is project admin of memberOf, so every project relation
+		// lists it; OpenFGA lists the other organization's project too.
+		listObjects: func(user, _, objectType string) []string {
+			if user != "user:"+p.viewerID.String() || objectType != "project" {
 				return nil
 			}
 			return []string{"project:" + p.memberOf, "project:" + p.otherOrgProj}
@@ -152,22 +158,39 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 	p.env = newTestAPI(t,
 		WithAuthz(fga.URL),
 		WithOrganization(p.orgID, "test-org"),
+		WithOrganization(p.otherOrgID, "other-org"),
 		WithUser(&UserArgs{ID: p.adminID, Name: "admin", OrgIDs: []uuid.UUID{p.orgID}}),
 		WithUser(&UserArgs{ID: p.viewerID, Name: "viewer", OrgIDs: []uuid.UUID{p.orgID}, Permission: "viewer"}),
 		WithUser(&UserArgs{ID: p.outsiderID, Name: "outsider", OrgIDs: []uuid.UUID{p.orgID}, Permission: "viewer"}),
+		WithUser(&UserArgs{ID: p.otherAdminID, Name: "other-admin", OrgIDs: []uuid.UUID{p.otherOrgID}}),
 	)
 
+	clusters := organizationv1connect.NewClusterServiceClient(p.env.server.Client(), p.env.server.URL)
+	projects := organizationv1connect.NewProjectServiceClient(p.env.server.Client(), p.env.server.URL)
+
+	otherCtx := p.ctxIn(t, p.otherAdminID, p.otherOrgID)
+	otherCluster, err := clusters.CreateCluster(otherCtx, organizationv1.CreateClusterRequest_builder{
+		Name:              "cluster-b",
+		Region:            "eu-west-1",
+		KubernetesVersion: "1.28",
+	}.Build())
+	require.NoError(t, err)
+	otherProject, err := projects.CreateProject(otherCtx, organizationv1.CreateProjectRequest_builder{
+		ClusterId: otherCluster.GetClusterId(),
+		Name:      "elsewhere",
+	}.Build())
+	require.NoError(t, err)
+	p.otherOrgProj = otherProject.GetProjectId()
+
 	ctx := p.ctx(t, p.adminID)
-	cluster, err := organizationv1connect.NewClusterServiceClient(p.env.server.Client(), p.env.server.URL).
-		CreateCluster(ctx, organizationv1.CreateClusterRequest_builder{
-			Name:              "cluster-a",
-			Region:            "eu-west-1",
-			KubernetesVersion: "1.28",
-		}.Build())
+	cluster, err := clusters.CreateCluster(ctx, organizationv1.CreateClusterRequest_builder{
+		Name:              "cluster-a",
+		Region:            "eu-west-1",
+		KubernetesVersion: "1.28",
+	}.Build())
 	require.NoError(t, err)
 	p.clusterID = cluster.GetClusterId()
 
-	projects := organizationv1connect.NewProjectServiceClient(p.env.server.Client(), p.env.server.URL)
 	for _, name := range []string{"member", "other"} {
 		project, err := projects.CreateProject(ctx, organizationv1.CreateProjectRequest_builder{
 			ClusterId: p.clusterID,
@@ -193,9 +216,15 @@ func newPermissionEnv(t *testing.T) *permissionEnv {
 func (p *permissionEnv) ctx(t *testing.T, userID uuid.UUID) context.Context {
 	t.Helper()
 
+	return p.ctxIn(t, userID, p.orgID)
+}
+
+func (p *permissionEnv) ctxIn(t *testing.T, userID, orgID uuid.UUID) context.Context {
+	t.Helper()
+
 	ctx, callInfo := connect.NewClientContext(context.Background())
 	callInfo.RequestHeader().Set("Authorization", "Bearer "+p.env.createAuthnToken(t, userID))
-	callInfo.RequestHeader().Set("Fun-Organization", p.orgID.String())
+	callInfo.RequestHeader().Set("Fun-Organization", orgID.String())
 	return ctx
 }
 
@@ -222,6 +251,9 @@ func Test_Permission_OrganizationAdmin(t *testing.T) {
 	assert.Empty(t, org.GetViewableProjectIds())
 	assert.True(t, org.GetCanCreateProject())
 	assert.True(t, org.GetCanManagePlugins())
+	// Project admin of every project, without a list from OpenFGA.
+	assert.ElementsMatch(t, []string{p.memberOf, p.notMemberOf}, org.GetCanCreateNamespaceProjectIds())
+	assert.ElementsMatch(t, []string{p.memberOf, p.notMemberOf}, org.GetCanManageMembersProjectIds())
 
 	cluster, err := p.client().GetClusterPermissions(ctx,
 		organizationv1.GetClusterPermissionsRequest_builder{ClusterId: p.clusterID}.Build())
@@ -264,6 +296,8 @@ func Test_Permission_OrganizationViewer(t *testing.T) {
 	assert.Equal(t, []string{p.memberOf}, org.GetViewableProjectIds())
 	assert.False(t, org.GetCanCreateProject())
 	assert.False(t, org.GetCanManagePlugins())
+	assert.Equal(t, []string{p.memberOf}, org.GetCanCreateNamespaceProjectIds())
+	assert.Equal(t, []string{p.memberOf}, org.GetCanManageMembersProjectIds())
 
 	// In a project of this cluster, so a ServiceAccount, but no cluster-wide access.
 	cluster, err := p.client().GetClusterPermissions(ctx,
@@ -282,6 +316,8 @@ func Test_Permission_OrganizationViewer(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, member.GetCanView())
 	assert.True(t, member.GetCanEdit())
+	assert.True(t, member.GetCanDelete())
+	assert.True(t, member.GetCanManageMembers())
 	assert.True(t, member.GetCanCreateNamespace())
 
 	// Not in the project: an answer, not an error.
@@ -309,6 +345,8 @@ func Test_Permission_ViewerOutsideAnyProject(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, org.GetAllProjectsViewable())
 	assert.Empty(t, org.GetViewableProjectIds())
+	assert.Empty(t, org.GetCanCreateNamespaceProjectIds())
+	assert.Empty(t, org.GetCanManageMembersProjectIds())
 }
 
 func Test_Permission_UnknownObjectsNotFound(t *testing.T) {
@@ -320,7 +358,8 @@ func Test_Permission_UnknownObjectsNotFound(t *testing.T) {
 		organizationv1.GetClusterPermissionsRequest_builder{ClusterId: uuid.New().String()}.Build())
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 
-	// OpenFGA lists it for the viewer, but it is not in this organization.
+	// A project that exists, and that OpenFGA lists for the viewer, but in
+	// another organization.
 	_, err = p.client().GetProjectPermissions(ctx,
 		organizationv1.GetProjectPermissionsRequest_builder{ProjectId: p.otherOrgProj}.Build())
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))

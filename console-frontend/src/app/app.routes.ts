@@ -235,6 +235,9 @@ const routes: Routes = [
         path: 'projects/:id/general',
         loadComponent: () =>
           import('./project-detail/project-detail.component').then((m) => m.default),
+        // The page reads the project, and the user's permissions on it, once,
+        // as it opens.
+        data: { remountOnParamChange: true },
       },
       {
         // The cluster itself, the way `projects/:id` is the project: its menu,
@@ -276,6 +279,9 @@ const routes: Routes = [
         path: 'clusters/:id/general',
         loadComponent: () =>
           import('./cluster-details/cluster-details.component').then((m) => m.default),
+        // The page and its editors read the cluster, and the user's permissions
+        // on it, once, as they open.
+        data: { remountOnParamChange: true },
         // The editors open as a sheet over the detail page, so they are children
         // of it: the page behind the sheet stays mounted and keeps its scroll.
         children: [

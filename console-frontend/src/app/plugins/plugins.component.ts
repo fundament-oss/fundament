@@ -419,18 +419,18 @@ export default class PluginsComponent implements OnInit, OnDestroy {
       document.addEventListener(PLUGIN_INSTALLS_RESET_EVENT, this.onDemoReset);
     }
 
-    // A cluster whose plugins the user cannot read is not read at all. Unknown,
-    // because the check failed, still reads: the server decides.
-    if (this.scopedClusterId) {
-      const { state, permissions } = await this.perm.clusterReady(this.scopedClusterId);
-      if (state === 'loaded' && !permissions.canManagePlugins) {
-        this.noPluginAccess.set(true);
-        this.isLoading.set(false);
-        return;
-      }
-    }
-
     try {
+      // A cluster whose plugins the user cannot read is not read at all.
+      // Unknown, because the check failed, still reads: the server decides.
+      if (this.scopedClusterId) {
+        const { state, permissions } = await this.perm.clusterReady(this.scopedClusterId);
+        if (state === 'loaded' && !permissions.canManagePlugins) {
+          this.noPluginAccess.set(true);
+          this.isLoading.set(false);
+          return;
+        }
+      }
+
       // The catalog returns organization and category ids; their names come
       // from ListPublishers and ListCategories, fetched alongside rather than
       // per plugin.

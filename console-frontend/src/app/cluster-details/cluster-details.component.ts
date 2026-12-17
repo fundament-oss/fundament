@@ -933,8 +933,9 @@ export default class ClusterDetailsComponent implements OnInit, OnDestroy {
       this.isLoadingPlugins.set(true);
 
       // Not asked at all without cluster-wide access: the list would only be
-      // refused. Unknown, because the check failed, still asks.
-      const { state, permissions } = await this.perm.clusterReady(clusterId);
+      // refused. Unknown, because the check failed, still asks. The answer is
+      // the one clusterPerm already asked for, not a second request.
+      const { state, permissions } = await this.perm.clusterSettled(clusterId);
       if (state === 'loaded' && !permissions.canManagePlugins) return;
 
       const [pluginsResponse, publishersResponse, installations] = await Promise.all([

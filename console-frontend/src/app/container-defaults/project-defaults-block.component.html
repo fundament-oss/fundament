@@ -39,6 +39,7 @@
     } @else {
       <app-container-defaults-summary
         [sections]="sections()"
+        [readOnly]="readOnly()"
         (edit)="openEdit()"
       ></app-container-defaults-summary>
     }

@@ -111,3 +111,20 @@ func TestCheckAll_NoChecksNoRequest(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
+
+// Properties feed a conditional relation's context, which CheckAll does not
+// send: asking without them would answer a different question.
+func TestCheckAll_RefusesChecksWithProperties(t *testing.T) {
+	t.Parallel()
+
+	c := NewClient(newRef(t, "http://127.0.0.1:1"))
+	resource := ApiKey(uuid.New())
+	resource.Properties = map[string]any{"expires": "2026-12-31T00:00:00Z"}
+
+	_, err := c.CheckAll(context.Background(), User(uuid.New()), []Check{
+		{Action: CanView(), Resource: Organization(uuid.New())},
+		{Action: CanView(), Resource: resource},
+	})
+
+	require.ErrorContains(t, err, "has properties")
+}

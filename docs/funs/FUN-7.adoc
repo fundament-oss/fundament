@@ -221,7 +221,7 @@ In-cluster authorization is intentionally simple for now. The RoleBindings grant
 
 The console does not repeat these rules. It asks organization-api's `PermissionService`, which answers with fixed capabilities rather than exposing the authorization model:
 
-* `GetOrganizationPermissions`: what the caller may do in the organization, including which projects they may open (an organization viewer sees that every project exists, but opens only the ones they are in).
+* `GetOrganizationPermissions`: what the caller may do in the organization, including which projects they may open (an organization viewer sees that every project exists, but opens only the ones they are in) and in which projects they may create a namespace or manage members, so a menu that offers those per project needs no call per project.
 * `GetClusterPermissions`: what the caller may do on a cluster. Two answers come from the in-cluster rule rather than from OpenFGA, from a query that mirrors cluster-worker's `ResolveUserAccess`: `can_use_kubeconfig` (the caller has a ServiceAccount) and `can_manage_plugins` (the caller has cluster-wide access, so may list and install plugins).
 * `GetProjectPermissions`: what the caller may do in a project. An organization member outside the project gets `can_view = false`, not an error.
 

@@ -223,6 +223,8 @@ export default function createDemoTransport(): Transport {
           allProjectsViewable: true,
           canCreateProject: true,
           canManagePlugins: true,
+          canCreateNamespaceProjectIds: fx.projects.map((project) => project.id),
+          canManageMembersProjectIds: fx.projects.map((project) => project.id),
         });
       },
       getClusterPermissions: async () => {

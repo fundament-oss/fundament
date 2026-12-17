@@ -18,6 +18,8 @@ export const ALL_ORGANIZATION: OrganizationPermissions = {
   viewableProjectIds: new Set(),
   canCreateProject: true,
   canManagePlugins: true,
+  canCreateNamespaceProjectIds: new Set(),
+  canManageMembersProjectIds: new Set(),
 };
 
 const ALL_CLUSTER: ClusterPermissions = {
@@ -41,23 +43,25 @@ const ALL_PROJECT: ProjectPermissions = {
 /**
  * A PermissionService for an organization admin, who may do everything: for
  * specs about a page rather than about who may use it. Override what a spec
- * needs, such as `organization`, through `overrides`.
+ * needs, such as `organization`, through `overrides`; what follows from the
+ * organization's permissions follows the override.
  */
 export default function provideAllPermissions(overrides: Partial<PermissionService> = {}): Provider {
-  const organization = signal(ALL_ORGANIZATION);
-  const stub = {
-    organization: organization.asReadonly(),
+  const organization = overrides.organization ?? signal(ALL_ORGANIZATION).asReadonly();
+  // Every public member, so the compiler names one this stub lacks.
+  const stub: { [K in keyof PermissionService]: unknown } = {
+    organization,
     organizationState: signal('loaded' as const).asReadonly(),
     isOrganizationViewer: computed(() => !organization().canEdit),
-    isClosedProject: () => false,
+    isClosedProject: (projectId: string) =>
+      !organization().allProjectsViewable && !organization().viewableProjectIds.has(projectId),
     watchCluster: () => signal(ALL_CLUSTER).asReadonly(),
     watchProject: () => signal(ALL_PROJECT).asReadonly(),
-    watchProjects: (ids: () => readonly string[]) =>
-      computed(() => new Map(ids().map((id) => [id, ALL_PROJECT] as const))),
     clusterState: () => 'loaded' as const,
     projectState: () => 'loaded' as const,
-    organizationReady: async () => ({ state: 'loaded' as const, permissions: ALL_ORGANIZATION }),
+    organizationReady: async () => ({ state: 'loaded' as const, permissions: organization() }),
     clusterReady: async () => ({ state: 'loaded' as const, permissions: ALL_CLUSTER }),
+    clusterSettled: async () => ({ state: 'loaded' as const, permissions: ALL_CLUSTER }),
     projectReady: async () => ({ state: 'loaded' as const, permissions: ALL_PROJECT }),
     ...overrides,
   };

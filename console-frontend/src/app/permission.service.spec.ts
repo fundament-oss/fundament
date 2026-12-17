@@ -2,7 +2,7 @@ import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { type Observable, of, throwError } from 'rxjs';
+import { type Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { PERMISSION } from '../connect/tokens';
 import {
@@ -26,6 +26,8 @@ const viewer = (): GetOrganizationPermissionsResponse =>
   create(GetOrganizationPermissionsResponseSchema, {
     canCreateApiKey: true,
     viewableProjectIds: [PROJECT_ID],
+    canCreateNamespaceProjectIds: [PROJECT_ID],
+    canManageMembersProjectIds: [PROJECT_ID],
   });
 
 const admin = (): GetOrganizationPermissionsResponse =>
@@ -112,6 +114,8 @@ describe('PermissionService', () => {
     expect(service.organization().canCreateApiKey).toBe(true);
     expect(service.isClosedProject(PROJECT_ID)).toBe(false);
     expect(service.isClosedProject('someone-elses')).toBe(true);
+    expect(service.organization().canCreateNamespaceProjectIds).toEqual(new Set([PROJECT_ID]));
+    expect(service.organization().canManageMembersProjectIds).toEqual(new Set([PROJECT_ID]));
   });
 
   it('does not read a failed request as a viewer', async () => {
@@ -139,6 +143,26 @@ describe('PermissionService', () => {
     await settle();
 
     expect(server.organizationCalls).toBe(2);
+    expect(service.isOrganizationViewer()).toBe(true);
+  });
+
+  it('drops an answer asked for before the members changed', async () => {
+    const { service, server, context, membersChanged } = build();
+    const stale = new Subject<GetOrganizationPermissionsResponse>();
+    server.organization = () => stale;
+    context.setOrganizationId(ORGANIZATION_ID);
+    await settle();
+
+    server.organization = () => of(viewer());
+    membersChanged.update((count) => count + 1);
+    await settle();
+    expect(service.isOrganizationViewer()).toBe(true);
+
+    // The admin answer from before the change lands last.
+    stale.next(admin());
+    stale.complete();
+    await settle();
+
     expect(service.isOrganizationViewer()).toBe(true);
   });
 
@@ -175,6 +199,20 @@ describe('PermissionService', () => {
     // one rather than leaving it standing.
     expect(refused.state).toBe('loaded');
     expect(refused.permissions.canEdit).toBe(false);
+  });
+
+  it('waits for a watched cluster without asking a second time', async () => {
+    const { service, server, context } = build();
+    context.setOrganizationId(ORGANIZATION_ID);
+    runInInjectionContext(TestBed.inject(Injector), () => service.watchCluster(() => CLUSTER_ID));
+    await settle();
+    expect(server.clusterCalls).toBe(1);
+
+    const { state, permissions } = await service.clusterSettled(CLUSTER_ID);
+
+    expect(state).toBe('loaded');
+    expect(permissions.canEdit).toBe(true);
+    expect(server.clusterCalls).toBe(1);
   });
 
   it('answers a guard for a project only once the organization is known', async () => {

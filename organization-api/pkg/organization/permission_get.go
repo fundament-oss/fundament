@@ -40,10 +40,15 @@ func (s *Server) GetOrganizationPermissions(
 
 	if s.authz == nil {
 		// Without OpenFGA every check passes (see checkPermission).
+		projectIDs, err := s.organizationProjectIDs(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return organizationv1.GetOrganizationPermissionsResponse_builder{
 			CanEdit: true, CanCreateCluster: true, CanInviteMember: true, CanEditMember: true,
 			CanDeleteMember: true, CanCreateApiKey: true, CanCreatePlugin: true, CanViewLogs: true,
 			AllProjectsViewable: true, CanCreateProject: true, CanManagePlugins: true,
+			CanCreateNamespaceProjectIds: projectIDs, CanManageMembersProjectIds: projectIDs,
 		}.Build(), nil
 	}
 
@@ -71,13 +76,25 @@ func (s *Server) GetOrganizationPermissions(
 	// organization; project admin is granted through the cluster to
 	// organization admins too. Cluster-wide access inside a cluster, which
 	// plugins need, is what cluster-worker gives organization admins (see
-	// ClusterUserAccess).
+	// ClusterUserAccess). Being project admin of every project, an
+	// organization admin may also create namespaces and manage members in each.
 	isAdmin := d[1]
 
+	projectIDs, err := s.organizationProjectIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	var viewable []string
+	createNamespace, manageMembers := projectIDs, projectIDs
 	if !isAdmin {
-		viewable, err = s.viewableProjectIDs(ctx)
-		if err != nil {
+		if viewable, err = s.projectIDsAllowed(ctx, authz.CanView(), projectIDs); err != nil {
+			return nil, err
+		}
+		if createNamespace, err = s.projectIDsAllowed(ctx, authz.CanCreateNamespace(), projectIDs); err != nil {
+			return nil, err
+		}
+		if manageMembers, err = s.projectIDsAllowed(ctx, authz.CanManageMembers(), projectIDs); err != nil {
 			return nil, err
 		}
 	}
@@ -95,42 +112,51 @@ func (s *Server) GetOrganizationPermissions(
 		ViewableProjectIds:  viewable,
 		CanCreateProject:    isAdmin,
 		CanManagePlugins:    isAdmin,
+
+		CanCreateNamespaceProjectIds: createNamespace,
+		CanManageMembersProjectIds:   manageMembers,
 	}.Build(), nil
 }
 
-// viewableProjectIDs lists the projects of the current organization the caller
-// may open. OpenFGA lists them across every organization the caller is in, so
-// the result is kept to the projects RLS shows in this one.
-func (s *Server) viewableProjectIDs(ctx context.Context) ([]string, error) {
+// organizationProjectIDs lists the projects of the current organization, in
+// the order ProjectList gives them: RLS shows no other organization's.
+func (s *Server) organizationProjectIDs(ctx context.Context) ([]string, error) {
+	projects, err := s.queries.ProjectList(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to list projects: %w", err))
+	}
+	ids := make([]string, len(projects))
+	for i := range projects {
+		ids[i] = projects[i].ID.String()
+	}
+	return ids, nil
+}
+
+// projectIDsAllowed keeps the projects of projectIDs on which the caller holds
+// action. OpenFGA lists them across every organization the caller is in, so
+// the result is kept to projectIDs, the projects RLS shows in this one.
+func (s *Server) projectIDsAllowed(ctx context.Context, action authz.Action, projectIDs []string) ([]string, error) {
 	userID, ok := UserIDFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("user_id missing from context"))
 	}
 
-	ids, err := s.authz.ListObjects(ctx, authz.User(userID), authz.CanView(), authz.ObjectTypeProject)
+	ids, err := s.authz.ListObjects(ctx, authz.User(userID), action, authz.ObjectTypeProject)
 	if err != nil {
-		return nil, s.authzCallError(ctx, err, "action", authz.CanView(), "list", authz.ObjectTypeProject)
+		return nil, s.authzCallError(ctx, err, "action", action, "list", authz.ObjectTypeProject)
 	}
-	if len(ids) == 0 {
-		return []string{}, nil
-	}
-
-	projects, err := s.queries.ProjectList(ctx)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to list projects: %w", err))
-	}
-	inOrganization := make(map[string]bool, len(projects))
-	for i := range projects {
-		inOrganization[projects[i].ID.String()] = true
-	}
-
-	viewable := make([]string, 0, len(ids))
+	allowed := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if inOrganization[id] {
-			viewable = append(viewable, id)
+		allowed[id] = true
+	}
+
+	kept := make([]string, 0, len(ids))
+	for _, id := range projectIDs {
+		if allowed[id] {
+			kept = append(kept, id)
 		}
 	}
-	return viewable, nil
+	return kept, nil
 }
 
 func (s *Server) GetClusterPermissions(

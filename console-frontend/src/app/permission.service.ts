@@ -42,6 +42,11 @@ export interface OrganizationPermissions {
   canCreateProject: boolean;
   /** Install plugins and see what is installed, on every cluster. */
   canManagePlugins: boolean;
+  /** The projects where ProjectPermissions.canCreateNamespace holds, for a
+   *  menu that offers it per project without asking per project. */
+  canCreateNamespaceProjectIds: ReadonlySet<string>;
+  /** The same for ProjectPermissions.canManageMembers. */
+  canManageMembersProjectIds: ReadonlySet<string>;
 }
 
 export interface ClusterPermissions {
@@ -79,6 +84,8 @@ export const NO_ORGANIZATION_PERMISSIONS: OrganizationPermissions = {
   viewableProjectIds: new Set(),
   canCreateProject: false,
   canManagePlugins: false,
+  canCreateNamespaceProjectIds: new Set(),
+  canManageMembersProjectIds: new Set(),
 };
 
 export const NO_CLUSTER_PERMISSIONS: ClusterPermissions = {
@@ -266,26 +273,6 @@ export default class PermissionService {
     });
   }
 
-  /** The permissions on several projects at once, for a list or menu that
-   *  offers an action per project. Each project is asked once per
-   *  organization; a page that acts on one project uses watchProject(), which
-   *  asks again on every visit. */
-  watchProjects(ids: () => readonly string[]): Signal<ReadonlyMap<string, ProjectPermissions>> {
-    effect(() => {
-      const list = ids();
-      untracked(() => {
-        const known = this.projects();
-        list.filter((id) => !known.has(id)).forEach((id) => this.loadProject(id));
-      });
-    });
-    return computed(() => {
-      const known = this.projects();
-      return new Map(
-        ids().map((id) => [id, known.get(id)?.value ?? NO_PROJECT_PERMISSIONS] as const),
-      );
-    });
-  }
-
   /** For route guards: the organization's permissions once they have been
    *  asked for, with how that went. */
   async organizationReady(): Promise<{
@@ -303,6 +290,23 @@ export default class PermissionService {
   ): Promise<{ state: PermissionState; permissions: ClusterPermissions }> {
     await this.organizationContext.organizationIdSet();
     await this.loadCluster(clusterId);
+    const entry = this.clusters().get(clusterId);
+    return {
+      state: entry?.state ?? 'error',
+      permissions: entry?.value ?? NO_CLUSTER_PERMISSIONS,
+    };
+  }
+
+  /** The answer watchCluster() has or is getting about a cluster, for a page
+   *  that watches it and must wait for it: unlike clusterReady() it does not
+   *  ask again once the answer is in. */
+  async clusterSettled(
+    clusterId: string,
+  ): Promise<{ state: PermissionState; permissions: ClusterPermissions }> {
+    await this.organizationContext.organizationIdSet();
+    const inFlight = this.clusterLoads.get(clusterId);
+    if (inFlight) await inFlight;
+    else if (this.clusters().get(clusterId)?.state !== 'loaded') await this.loadCluster(clusterId);
     const entry = this.clusters().get(clusterId);
     return {
       state: entry?.state ?? 'error',
@@ -346,9 +350,14 @@ export default class PermissionService {
   }
 
   /** Asks again for everything known: your own role may have changed. The
-   *  answers on screen stay until the new ones are in. */
+   *  answers on screen stay until the new ones are in. A new generation drops
+   *  the answers still on their way, which were asked before the change and
+   *  could otherwise land after the fresh ones. */
   private refreshAll() {
     if (this.organizationId === null) return;
+    this.generation += 1;
+    this.clusterLoads.clear();
+    this.projectLoads.clear();
     this.organizationLoad = this.loadOrganization(this.generation, 0);
     [...this.clusters().keys()].forEach((id) => this.loadCluster(id));
     [...this.projects().keys()].forEach((id) => this.loadProject(id));
@@ -377,6 +386,8 @@ export default class PermissionService {
           viewableProjectIds: new Set(response.viewableProjectIds),
           canCreateProject: response.canCreateProject,
           canManagePlugins: response.canManagePlugins,
+          canCreateNamespaceProjectIds: new Set(response.canCreateNamespaceProjectIds),
+          canManageMembersProjectIds: new Set(response.canManageMembersProjectIds),
         },
       });
     } catch (error) {

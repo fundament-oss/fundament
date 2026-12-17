@@ -42,6 +42,7 @@ import '@nldd/design-system/title';
 import '@nldd/design-system/tooltip';
 import '@nldd/design-system/identity';
 import '@nldd/design-system/menu';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { filter, skip } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
@@ -105,6 +106,7 @@ export function isBarePageUrl(url: string): boolean {
   selector: 'app-root',
   imports: [
     RouterOutlet,
+    NgTemplateOutlet,
     DialogSyncDirective,
     MainPaneDirective,
     OrgPickerComponent,
@@ -877,25 +879,20 @@ export default class App implements OnInit {
     ),
   );
 
-  /** Whether each project in the create menu lets the user add a namespace
-   *  or a member to it. */
-  private createMenuProjectPermissions = this.perm.watchProjects(() =>
-    this.organizationProjects().map((project) => project.id),
-  );
-
   /** The projects the create menu offers something for, with what it offers:
-   *  a project viewer can add neither a namespace nor a member. */
+   *  a project viewer can add neither a namespace nor a member. The
+   *  organization's permissions name these projects, so the menu asks nothing
+   *  per project. A project created since they were loaded is not named yet,
+   *  but only an organization admin creates one, and they are project admin
+   *  of every project. */
   createMenuProjects = computed(() => {
-    const permissions = this.createMenuProjectPermissions();
+    const org = this.perm.organization();
     return this.organizationProjects()
-      .map((project) => {
-        const can = permissions.get(project.id);
-        return {
-          ...project,
-          canCreateNamespace: can?.canCreateNamespace ?? false,
-          canManageMembers: can?.canManageMembers ?? false,
-        };
-      })
+      .map((project) => ({
+        ...project,
+        canCreateNamespace: org.canEdit || org.canCreateNamespaceProjectIds.has(project.id),
+        canManageMembers: org.canEdit || org.canManageMembersProjectIds.has(project.id),
+      }))
       .filter((project) => project.canCreateNamespace || project.canManageMembers);
   });
 
