@@ -1,0 +1,94 @@
+edition = "2023";
+
+package organization.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/go_features.proto";
+
+option features.(pb.go).api_level = API_OPAQUE;
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/fundament-oss/fundament/organization-api/pkg/proto/gen/v1;organizationv1";
+
+// PermissionService tells the caller what they may do, so a client can leave
+// out actions that would only fail. Each RPC names fixed capabilities rather
+// than exposing the authorization model: the model may change, the names stay.
+//
+// These are hints for the UI. Every other RPC still checks for itself.
+service PermissionService {
+  // What the caller may do in the current organization (Fun-Organization header).
+  rpc GetOrganizationPermissions(GetOrganizationPermissionsRequest) returns (GetOrganizationPermissionsResponse);
+
+  // What the caller may do on one cluster of the current organization.
+  rpc GetClusterPermissions(GetClusterPermissionsRequest) returns (GetClusterPermissionsResponse);
+
+  // What the caller may do on one project of the current organization.
+  rpc GetProjectPermissions(GetProjectPermissionsRequest) returns (GetProjectPermissionsResponse);
+}
+
+message GetOrganizationPermissionsRequest {}
+
+message GetOrganizationPermissionsResponse {
+  // Edit the organization itself. False for organization viewers.
+  bool can_edit = 10;
+  bool can_create_cluster = 11;
+  bool can_invite_member = 12;
+  bool can_edit_member = 13;
+  bool can_delete_member = 14;
+  bool can_create_api_key = 15;
+  bool can_create_plugin = 16;
+  // Read logs on the organization's clusters.
+  bool can_view_logs = 17;
+  // The caller may open every project of the organization; viewable_project_ids
+  // is then left empty.
+  bool all_projects_viewable = 18;
+  // The projects of this organization the caller may open, when
+  // all_projects_viewable is false. Other projects exist but are closed to them.
+  repeated string viewable_project_ids = 19;
+  // Create a project on any of the organization's clusters, for a form that
+  // lets the user pick the cluster.
+  bool can_create_project = 20;
+  // Install plugins on the organization's clusters and see what is installed:
+  // GetClusterPermissionsResponse.can_manage_plugins on every cluster.
+  bool can_manage_plugins = 21;
+  // The projects of this organization where the caller may create a
+  // namespace: GetProjectPermissionsResponse.can_create_namespace for each
+  // project at once, for a menu that offers it per project.
+  repeated string can_create_namespace_project_ids = 22;
+  // The same for GetProjectPermissionsResponse.can_manage_members.
+  repeated string can_manage_members_project_ids = 23;
+}
+
+message GetClusterPermissionsRequest {
+  string cluster_id = 10 [(buf.validate.field).string = {uuid: true}];
+}
+
+message GetClusterPermissionsResponse {
+  bool can_edit = 10;
+  bool can_delete = 11;
+  bool can_create_node_pool = 12;
+  bool can_create_project = 13;
+  bool can_view_logs = 14;
+  // The caller has a ServiceAccount in the cluster, so a kubeconfig works for
+  // them: organization admins, and members of one of the cluster's projects.
+  // Says what the caller will have once the cluster is synced, so a request
+  // inside the cluster may still be refused for a short while.
+  bool can_use_kubeconfig = 15;
+  // List installed plugins, install and uninstall them, and read cluster-wide
+  // plugin resources. Needs cluster-wide access inside the cluster, which only
+  // organization admins get.
+  bool can_manage_plugins = 16;
+}
+
+message GetProjectPermissionsRequest {
+  string project_id = 10 [(buf.validate.field).string = {uuid: true}];
+}
+
+message GetProjectPermissionsResponse {
+  // Open the project. False for an organization member who is not a member of
+  // the project; every other field is then false too.
+  bool can_view = 10;
+  bool can_edit = 11;
+  bool can_delete = 12;
+  bool can_manage_members = 13;
+  bool can_create_namespace = 14;
+}

@@ -42,6 +42,7 @@ import '@nldd/design-system/title';
 import '@nldd/design-system/tooltip';
 import '@nldd/design-system/identity';
 import '@nldd/design-system/menu';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { filter, skip } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
@@ -62,6 +63,7 @@ import { OrganizationDataService } from './organization-data.service';
 import { TitleService } from './title.service';
 import { inOrganization, organizationOf, withinOrganization } from './address';
 import OrganizationContextService from './organization-context.service';
+import PermissionService from './permission.service';
 import type { Invitation } from '../generated/v1/invite_pb';
 import ProfileComponent from './profile/profile.component';
 import ApiKeysComponent from './api-keys/api-keys.component';
@@ -104,6 +106,7 @@ export function isBarePageUrl(url: string): boolean {
   selector: 'app-root',
   imports: [
     RouterOutlet,
+    NgTemplateOutlet,
     DialogSyncDirective,
     MainPaneDirective,
     OrgPickerComponent,
@@ -191,6 +194,9 @@ export default class App implements OnInit {
   /** The marketplace, where plugins are found; '' when the console's own
    *  plugins page is still the catalog (see injectBrowsePluginsUrl). */
   protected browsePluginsUrl = injectBrowsePluginsUrl();
+
+  /** What the user may do, so the create menu offers only what will work. */
+  protected readonly perm = inject(PermissionService);
 
   /** Where "Install plugins…" leads without a marketplace: plugins are a page
    *  of a cluster, so the plugins of the cluster you are on (a project's
@@ -337,7 +343,14 @@ export default class App implements OnInit {
     // organizations selects the new one before it navigates away, and until
     // that navigation ends the address is the old organization's cluster: read
     // as the new one, its definitions are refused the same way.
+    //
+    // Nor for someone who may not manage plugins, an organization viewer: the
+    // registry lists the cluster's plugin installations, which only cluster-wide
+    // access may read, so for them every read is refused and the registry would
+    // retry it for as long as the page is open. The cluster in view is still
+    // passed on, for the resource pages that fall back on it.
     effect(() => {
+      const mayLoad = this.canLoadPlugins();
       const orgId = this.selectedOrgId();
       const addressed = organizationOf(this.navContext.currentUrl());
       const context = this.navContext.context();
@@ -351,10 +364,16 @@ export default class App implements OnInit {
         if (inOrg && projectId) key = `${orgId}/${projectId}`;
         else if (inOrg && pageClusterId) key = `${orgId}/clusters/${pageClusterId}`;
 
+        if (key && clusterId) this.clusterContext.onClusterChange(clusterId);
+        if (!mayLoad) key = null;
+
         if (key && clusterId) {
+          // Fresh only for a page just opened, so it shows plugins installed
+          // since the last poll; a rerun for the same page leaves the poll's
+          // pace alone.
           const opened = key !== this.pluginsLoadedFor;
           this.pluginsLoadedFor = key;
-          this.loadPluginsForCluster(clusterId, opened).catch(() => {});
+          this.pluginRegistry.loadPlugins(clusterId, { fresh: opened }).catch(() => {});
         } else if (this.pluginsLoadedFor !== null && key !== this.pluginsLoadedFor) {
           this.pluginsLoadedFor = null;
           this.pluginRegistry.reset();
@@ -366,12 +385,10 @@ export default class App implements OnInit {
   // The organization and project or cluster page the shell last loaded plugins for.
   private pluginsLoadedFor: string | null = null;
 
-  // Fresh only for a page just opened, so it shows plugins installed since the
-  // last poll; a rerun for the same page leaves the poll's pace alone.
-  private async loadPluginsForCluster(clusterId: string, fresh: boolean): Promise<void> {
-    this.clusterContext.onClusterChange(clusterId);
-    await this.pluginRegistry.loadPlugins(clusterId, { fresh });
-  }
+  // Only once the organization's permissions are in and allow it, so the
+  // registry is not asked to read what it will be refused. A boolean, so a
+  // fresh answer that changes nothing does not rerun the effect above.
+  private readonly canLoadPlugins = computed(() => this.perm.organization().canManagePlugins);
 
   async ngOnInit() {
     this.initializeTheme();
@@ -873,6 +890,36 @@ export default class App implements OnInit {
     ),
   );
 
+  /** The projects the create menu offers something for, with what it offers:
+   *  a project viewer can add neither a namespace nor a member. The
+   *  organization's permissions name these projects, so the menu asks nothing
+   *  per project. A project created since they were loaded is not named yet,
+   *  but only an organization admin creates one, and they are project admin
+   *  of every project. */
+  createMenuProjects = computed(() => {
+    const org = this.perm.organization();
+    return this.organizationProjects()
+      .map((project) => ({
+        ...project,
+        canCreateNamespace: org.canEdit || org.canCreateNamespaceProjectIds.has(project.id),
+        canManageMembers: org.canEdit || org.canManageMembersProjectIds.has(project.id),
+      }))
+      .filter((project) => project.canCreateNamespace || project.canManageMembers);
+  });
+
+  /** The create menu goes when there is nothing in it, as for an
+   *  organization viewer who is in no project. */
+  hasCreateActions = computed(() => {
+    const org = this.perm.organization();
+    return (
+      org.canCreateCluster ||
+      org.canManagePlugins ||
+      org.canInviteMember ||
+      org.canCreateProject ||
+      this.createMenuProjects().length > 0
+    );
+  });
+
   /** Dismissed for good once you close it, so a coach-mark never becomes
    *  furniture. Stored per browser rather than per account: it is about knowing
    *  where the button is, not about anything on the server. */
@@ -892,6 +939,7 @@ export default class App implements OnInit {
     () =>
       !this.presentationEnabled &&
       !this.educationDismissed() &&
+      this.perm.organization().canCreateCluster &&
       this.organizationDataService.clustersLoaded() &&
       this.isOrganizationHome() &&
       this.organizationDataService.clusterSummaries().length === 0,

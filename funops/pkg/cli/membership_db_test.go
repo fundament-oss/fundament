@@ -75,6 +75,20 @@ func TestOrganizationMemberAdd_AcceptsPendingInvitationWithGivenPermission(t *te
 	assert.Equal(t, dbconst.OrganizationsUserPermission_Viewer, m.Permission)
 }
 
+func TestOrganizationMemberAdd_NewMembershipDefaultsToViewer(t *testing.T) {
+	ctx := newTestContext(t)
+
+	// No invitation and no --permission: a new member only looks until an
+	// admin says otherwise.
+	cmd := &OrganizationMemberAddCmd{Organization: "globex", User: testUserBart.String()}
+	require.NoError(t, cmd.Run(ctx))
+
+	m := membershipOf(t, ctx, "globex", testUserBart)
+	require.NotNil(t, m)
+	assert.Equal(t, dbconst.OrganizationsUserStatus_Accepted, m.Status)
+	assert.Equal(t, dbconst.OrganizationsUserPermission_Viewer, m.Permission)
+}
+
 func TestOrganizationMemberAdd_RefusesAnExistingMember(t *testing.T) {
 	ctx := newTestContext(t)
 

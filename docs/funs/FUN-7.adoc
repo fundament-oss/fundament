@@ -110,7 +110,7 @@ This is a simplification, we could have cluster-specific roles, but the current 
 
 |List installs
 |yes
-|yes
+|no (see below)
 
 |Create projects
 |yes
@@ -123,7 +123,13 @@ This is a simplification, we could have cluster-specific roles, but the current 
 |List namespaces (cluster-wide)
 |yes
 |yes
+
+|Read logs
+|yes
+|no
 |===
+
+Installs are `PluginInstallation` resources inside the cluster, and that resource is cluster-scoped. Reading them takes cluster-wide access in the cluster, which only organization admins have (see RoleBindings and Service Accounts below). A viewer who is a member of one of the cluster's projects can use the resources plugins add in that project's namespaces with kubectl, but cannot list or install plugins. The console finds a cluster's plugins by listing its installs, so it cannot show those resources to such a member yet. The logs RPCs check `can_edit` on the cluster, so reading logs takes an organization admin.
 
 == Project Permissions
 
@@ -205,11 +211,23 @@ The permissions described above govern access to the Fundament platform itself; 
 
 The current approach is:
 
-* Each user gets a Kubernetes ServiceAccount on the cluster
+* Organization admins, and organization members who are in one of the cluster's projects, get a Kubernetes ServiceAccount on the cluster. An organization viewer in none of its projects gets none, so a kubeconfig would not work for them
 * RoleBindings are created from project membership. When a user is added to a project, corresponding Kubernetes RoleBindings are synced to every namespace within that project
 * Users can download a KubeConfig with their credentials via the API or the console
 
 In-cluster authorization is intentionally simple for now. The RoleBindings grant either read or write access to standard Kubernetes resources (deployments, services, pods, etc.) based on the user's project permission: project admins are bound to the built-in `admin` ClusterRole and project viewers to the built-in `view` ClusterRole. Organization admins get no RoleBindings; their ServiceAccount is bound to `cluster-admin` instead. Every user's ServiceAccount may also get, list and watch StorageClasses cluster-wide (ClusterRole `fundament:storageclass-reader`, bound to the `system:serviceaccounts:fundament-system` group), so plugin forms can offer a storage picker.
+
+== How the console learns permissions
+
+The console does not repeat these rules. It asks organization-api's `PermissionService`, which answers with fixed capabilities rather than exposing the authorization model:
+
+* `GetOrganizationPermissions`: what the caller may do in the organization, including which projects they may open (an organization viewer sees that every project exists, but opens only the ones they are in) and in which projects they may create a namespace or manage members, so a menu that offers those per project needs no call per project.
+* `GetClusterPermissions`: what the caller may do on a cluster. Two answers come from the in-cluster rule rather than from OpenFGA, from a query that mirrors cluster-worker's `ResolveUserAccess`: `can_use_kubeconfig` (the caller has a ServiceAccount) and `can_manage_plugins` (the caller has cluster-wide access, so may list and install plugins).
+* `GetProjectPermissions`: what the caller may do in a project. An organization member outside the project gets `can_view = false`, not an error.
+
+The checks for one RPC go to OpenFGA in one `BatchCheck`, which the SDK splits into batches the server accepts. That includes the per-project lists of `GetOrganizationPermissions`: one check per project of the organization and capability, rather than `ListObjects`, which stops at a maximum number of results or at its deadline without saying it stopped short. Right after an object is created its tuples may not have reached OpenFGA yet, so for an object created in the last 30 seconds a "no" is asked again for a while, as `checkPermissionWithRetry` does for creates. Only a "no" that could still become a "yes" is asked again: a caller who would not be allowed once the tuples are in, such as an organization viewer outside a new project, gets the answer at once.
+
+The console hides an action the user may not take, and marks a project the user is not in as "Not a member". Until the answer is in, every capability reads as "no", so an action does not appear and then disappear for a viewer. When permissions could not be checked at all, the console says so instead of treating the user as a viewer, and a route that only opens a create form lets them through. These answers only decide what to show: every other RPC still checks for itself.
 
 == Related
 

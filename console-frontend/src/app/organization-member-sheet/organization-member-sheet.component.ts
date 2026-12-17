@@ -23,6 +23,7 @@ import { formatTimeAgo } from '../utils/date-format';
 import { organizationPermissionLabel } from '../utils/role-label';
 import copyWithNotice from '../utils/copy-with-notice';
 import type { Member } from '../../generated/v1/member_pb';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/box';
@@ -65,6 +66,8 @@ const SHOWN_STATUSES = new Set(['pending', 'accepted']);
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class OrganizationMemberSheetComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private route = inject(ActivatedRoute);
 
   private router = inject(Router);
@@ -112,6 +115,11 @@ export default class OrganizationMemberSheetComponent implements OnInit {
    *  is known whose this is. The signed-in user is undefined until authn has
    *  answered, and a link to your own membership would show Remove until then. */
   canAct = computed(() => !!this.currentUser()?.id && !this.isCurrentUser());
+
+  /** The role menu and the removal, each only for an admin who may do it. */
+  canChangeRole = computed(() => this.canAct() && this.perm.organization().canEditMember);
+
+  canRemove = computed(() => this.canAct() && this.perm.organization().canDeleteMember);
 
   /** An invitation has no name of its own yet: the address is what it is called. */
   displayName = computed(() => {
@@ -173,9 +181,6 @@ export default class OrganizationMemberSheetComponent implements OnInit {
   /** The same flip as the row's menu. Reversible in one click, so no
    *  confirmation. */
   async setPermission(member: Member) {
-    // The organization viewer role is temporarily disabled, so an admin stays
-    // an admin. Remove this guard to bring the viewer role back.
-    if (member.permission === 'admin') return;
     const permission = member.permission === 'admin' ? 'viewer' : 'admin';
     const who = this.displayName();
     const becomes = this.isInvitation() ? 'is invited as' : 'is now';

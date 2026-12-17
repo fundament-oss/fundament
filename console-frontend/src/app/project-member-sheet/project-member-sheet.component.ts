@@ -23,6 +23,7 @@ import PageNavService from '../page-nav.service';
 import opensElsewhere from '../opens-elsewhere';
 import copyWithNotice from '../utils/copy-with-notice';
 import emailsByUserId from '../utils/emails-by-user-id';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/box';
@@ -75,6 +76,8 @@ const formatMemberDate = (member: ProjectMember): string =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ProjectMemberSheetComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   private route = inject(ActivatedRoute);
@@ -88,6 +91,9 @@ export default class ProjectMemberSheetComponent implements OnInit {
   private organizationData = inject(OrganizationDataService);
 
   projectId = signal('');
+
+  /** Changing a role or removing someone takes a project admin. */
+  protected projectPerm = this.perm.watchProject(() => this.projectId());
 
   memberId = signal('');
 

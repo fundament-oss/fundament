@@ -23,6 +23,7 @@ import DialogSyncDirective from '../dialog-sync.directive';
 import { formatDate as formatDateUtil } from '../utils/date-format';
 import { NAMESPACE } from '../../connect/tokens';
 import opensElsewhere from '../opens-elsewhere';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/button';
@@ -49,6 +50,8 @@ import '@nldd/design-system/top-title-bar';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class NamespacesComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private titleService = inject(TitleService);
 
   protected pageNav = inject(PageNavService);
@@ -70,6 +73,9 @@ export default class NamespacesComponent implements OnInit {
   private organizationDataService = inject(OrganizationDataService);
 
   projectId = signal<string>('');
+
+  /** A new namespace takes a project admin. */
+  protected projectPerm = this.perm.watchProject(() => this.projectId());
 
   /** Named in the sheet title, so it says which project the namespace lands in;
    *  the page header is behind the sheet while it is open. */

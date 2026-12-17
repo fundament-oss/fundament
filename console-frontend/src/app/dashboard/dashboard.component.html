@@ -23,26 +23,31 @@
       ></nldd-banner>
     }
     <nldd-spacer size="12"></nldd-spacer>
+    <app-view-only-note
+      text="You can look at clusters, members and settings; an organization admin makes changes."
+    ></app-view-only-note>
     @if (clusters().length > 0) {
-      <nldd-toolbar accessible-label="Cluster actions">
-        <nldd-toolbar-item slot="start">
-          <nldd-button
-            [attr.href]="pageNav.path('/clusters/new')"
-            text="New cluster…"
-            start-icon="plus-small"
-            appearance="primary"
-            (click)="pageNav.navigate($event, '/clusters/new')"
-          ></nldd-button>
-          <nldd-menu-item
-            slot="overflow"
-            icon="plus-small"
-            text="New cluster…"
-            [attr.href]="pageNav.path('/clusters/new')"
-            (select)="pageNav.navigate($event, '/clusters/new')"
-          ></nldd-menu-item>
-        </nldd-toolbar-item>
-      </nldd-toolbar>
-      <nldd-spacer size="16"></nldd-spacer>
+      @if (perm.organization().canCreateCluster) {
+        <nldd-toolbar accessible-label="Cluster actions">
+          <nldd-toolbar-item slot="start">
+            <nldd-button
+              [attr.href]="pageNav.path('/clusters/new')"
+              text="New cluster…"
+              start-icon="plus-small"
+              appearance="primary"
+              (click)="pageNav.navigate($event, '/clusters/new')"
+            ></nldd-button>
+            <nldd-menu-item
+              slot="overflow"
+              icon="plus-small"
+              text="New cluster…"
+              [attr.href]="pageNav.path('/clusters/new')"
+              (select)="pageNav.navigate($event, '/clusters/new')"
+            ></nldd-menu-item>
+          </nldd-toolbar-item>
+        </nldd-toolbar>
+        <nldd-spacer size="16"></nldd-spacer>
+      }
       <!-- The same list as a cluster's Projects page: the organization's way
            into a cluster mirrors the cluster's way into a project. -->
       <nldd-list
@@ -88,16 +93,24 @@
         icon="kubernetes"
         icon-color="secondary"
         text="No clusters yet"
-        supporting-text="Add your first Kubernetes cluster to get started."
+        [attr.supporting-text]="
+          perm.organization().canCreateCluster
+            ? 'Add your first Kubernetes cluster to get started.'
+            : perm.organizationState() === 'loaded'
+              ? 'An organization admin adds clusters.'
+              : null
+        "
       >
-        <nldd-button
-          slot="actions"
-          [attr.href]="pageNav.path('/clusters/new')"
-          text="New cluster…"
-          start-icon="plus-small"
-          appearance="primary"
-          (click)="pageNav.navigate($event, '/clusters/new')"
-        ></nldd-button>
+        @if (perm.organization().canCreateCluster) {
+          <nldd-button
+            slot="actions"
+            [attr.href]="pageNav.path('/clusters/new')"
+            text="New cluster…"
+            start-icon="plus-small"
+            appearance="primary"
+            (click)="pageNav.navigate($event, '/clusters/new')"
+          ></nldd-button>
+        }
       </nldd-inline-dialog>
     }
   </nldd-simple-section>

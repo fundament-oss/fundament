@@ -62,6 +62,7 @@ import PluginInstallWatchService, {
 import PluginInstallDetailsComponent from '../plugin-installation/plugin-install-details.component';
 import type { PluginInstallationCondition } from '../plugin-resources/types';
 import injectBrowsePluginsUrl from './browse-plugins-url';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/badge';
@@ -210,6 +211,8 @@ function isOfficialPlugin(plugin: { tags: string[] }): boolean {
   templateUrl: './plugins.component.html',
 })
 export default class PluginsComponent implements OnInit, OnDestroy {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   // Optional so the component can be built without a router in tests; without
@@ -224,6 +227,12 @@ export default class PluginsComponent implements OnInit, OnDestroy {
    *  every cluster. */
   readonly scopedClusterId: string | null =
     this.view === 'cluster' ? (this.route?.snapshot.paramMap.get('id') ?? null) : null;
+
+  /** Known to have no cluster-wide access inside this cluster, which reading
+   *  and installing plugins takes: the page says so instead of failing.
+   *  Organization admins have it; organization viewers, project members
+   *  included, do not. Set before anything is read. */
+  protected readonly noPluginAccess = signal(false);
 
   /** The plugin the install page is for. */
   private readonly installPluginId: string | null =
@@ -411,6 +420,17 @@ export default class PluginsComponent implements OnInit, OnDestroy {
     }
 
     try {
+      // A cluster whose plugins the user cannot read is not read at all.
+      // Unknown, because the check failed, still reads: the server decides.
+      if (this.scopedClusterId) {
+        const { state, permissions } = await this.perm.clusterReady(this.scopedClusterId);
+        if (state === 'loaded' && !permissions.canManagePlugins) {
+          this.noPluginAccess.set(true);
+          this.isLoading.set(false);
+          return;
+        }
+      }
+
       // The catalog returns organization and category ids; their names come
       // from ListPublishers and ListCategories, fetched alongside rather than
       // per plugin.

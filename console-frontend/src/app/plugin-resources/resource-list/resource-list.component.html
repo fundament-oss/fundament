@@ -204,13 +204,15 @@
           icon-color="secondary"
           text="No clusters found"
         >
-          <nldd-button
-            [routerLink]="pageNav.path('/clusters/new')"
-            slot="actions"
-            text="New cluster…"
-            start-icon="plus-small"
-            appearance="primary"
-          ></nldd-button>
+          @if (orgPerm().canCreateCluster) {
+            <nldd-button
+              [routerLink]="pageNav.path('/clusters/new')"
+              slot="actions"
+              text="New cluster…"
+              start-icon="plus-small"
+              appearance="primary"
+            ></nldd-button>
+          }
         </nldd-inline-dialog>
       } @else {
         <nldd-inline-dialog

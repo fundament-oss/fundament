@@ -9,6 +9,13 @@ import authGuard from './auth.guard';
 import { atRoot, HOME, inOrganization, organizationOf } from './address';
 import OrganizationContextService from './organization-context.service';
 import { OverlayService } from './overlay.service';
+import {
+  clusterAllows,
+  organizationAllows,
+  paramOf,
+  projectAllows,
+  whenPermitted,
+} from './permission.guard';
 
 /** The organization the address names, read from wherever it sits above. */
 const organizationNameOf = (route: ActivatedRouteSnapshot): string | null =>
@@ -134,9 +141,13 @@ const routes: Routes = [
           {
             path: 'invite',
             canActivate: [
-              opensSheet(
-                (o) => o.inviteMember.set(true),
+              whenPermitted(
+                organizationAllows('canInviteMember'),
                 () => '/members',
+                opensSheet(
+                  (o) => o.inviteMember.set(true),
+                  () => '/members',
+                ),
               ),
             ],
             children: [],
@@ -178,9 +189,13 @@ const routes: Routes = [
           {
             path: 'new',
             canActivate: [
-              opensSheet(
-                (o) => o.newCluster.set(true),
+              whenPermitted(
+                organizationAllows('canCreateCluster'),
                 () => '/clusters',
+                opensSheet(
+                  (o) => o.newCluster.set(true),
+                  () => '/clusters',
+                ),
               ),
             ],
             children: [],
@@ -190,7 +205,13 @@ const routes: Routes = [
       },
       {
         path: 'projects/new',
-        canActivate: [opensOverlay('newProject')],
+        canActivate: [
+          whenPermitted(
+            organizationAllows('canCreateProject'),
+            () => '/clusters',
+            opensOverlay('newProject'),
+          ),
+        ],
         children: [],
       },
       {
@@ -214,6 +235,9 @@ const routes: Routes = [
         path: 'projects/:id/general',
         loadComponent: () =>
           import('./project-detail/project-detail.component').then((m) => m.default),
+        // The page reads the project, and the user's permissions on it, once,
+        // as it opens.
+        data: { remountOnParamChange: true },
       },
       {
         // The cluster itself, the way `projects/:id` is the project: its menu,
@@ -255,11 +279,22 @@ const routes: Routes = [
         path: 'clusters/:id/general',
         loadComponent: () =>
           import('./cluster-details/cluster-details.component').then((m) => m.default),
+        // The page and its editors read the cluster, and the user's permissions
+        // on it, once, as they open.
+        data: { remountOnParamChange: true },
         // The editors open as a sheet over the detail page, so they are children
         // of it: the page behind the sheet stays mounted and keeps its scroll.
         children: [
           {
             path: 'nodes',
+            // An editor and nothing else: without the right to change the
+            // pools it could only fail on Save.
+            canActivate: [
+              whenPermitted(
+                clusterAllows('canCreateNodePool'),
+                (route) => `/clusters/${paramOf(route, 'id')}/general`,
+              ),
+            ],
             loadComponent: () =>
               import('./cluster-nodes/cluster-nodes.component').then((m) => m.default),
           },
@@ -275,6 +310,15 @@ const routes: Routes = [
       {
         path: 'clusters/:id/plugin-resources/:pluginName',
         data: { pluginScope: 'cluster' },
+        // Cluster-wide resources take cluster-wide access inside the cluster.
+        // Without it the cluster's Plugins page says so, rather than these
+        // pages failing on every request.
+        canActivate: [
+          whenPermitted(
+            clusterAllows('canManagePlugins'),
+            (route) => `/clusters/${paramOf(route, 'id')}/plugins`,
+          ),
+        ],
         children: [
           {
             path: ':resourceKind',
@@ -308,9 +352,13 @@ const routes: Routes = [
             // Before `:name`, or a namespace called "new" would swallow it.
             path: 'new',
             canActivate: [
-              opensSheet(
-                (o, route) => o.newNamespace.set(route.parent?.params['id'] ?? null),
-                (route) => `/projects/${route.parent?.params['id']}/namespaces`,
+              whenPermitted(
+                projectAllows('canCreateNamespace'),
+                (route) => `/projects/${paramOf(route, 'id')}/namespaces`,
+                opensSheet(
+                  (o, route) => o.newNamespace.set(route.parent?.params['id'] ?? null),
+                  (route) => `/projects/${route.parent?.params['id']}/namespaces`,
+                ),
               ),
             ],
             children: [],
@@ -335,9 +383,13 @@ const routes: Routes = [
             // Before `:memberId`, or a member called "add" would swallow it.
             path: 'add',
             canActivate: [
-              opensSheet(
-                (o, route) => o.addProjectMember.set(route.parent?.params['id'] ?? null),
-                (route) => `/projects/${route.parent?.params['id']}/members`,
+              whenPermitted(
+                projectAllows('canManageMembers'),
+                (route) => `/projects/${paramOf(route, 'id')}/members`,
+                opensSheet(
+                  (o, route) => o.addProjectMember.set(route.parent?.params['id'] ?? null),
+                  (route) => `/projects/${route.parent?.params['id']}/members`,
+                ),
               ),
             ],
             children: [],
@@ -382,6 +434,7 @@ const routes: Routes = [
         // Installing a plugin, on whichever clusters, as a page of its own: the
         // marketplace's "Install plugin" button lands here.
         path: 'plugins/:pluginId/install',
+        canActivate: [whenPermitted(organizationAllows('canManagePlugins'), () => '/clusters')],
         loadComponent: () => import('./plugins/plugins.component').then((m) => m.default),
         data: { pluginsView: 'install', remountOnParamChange: true },
       },
@@ -399,6 +452,7 @@ const routes: Routes = [
       },
       {
         path: 'logs',
+        canActivate: [whenPermitted(organizationAllows('canViewLogs'), () => '/clusters')],
         loadComponent: () =>
           import('./logs/log-explorer/log-explorer.component').then((m) => m.default),
         data: {
@@ -425,6 +479,13 @@ const routes: Routes = [
           {
             // Must precede :resourceKind/:resourceId so `create` is not parsed as an id.
             path: ':resourceKind/create',
+            canActivate: [
+              whenPermitted(
+                projectAllows('canEdit'),
+                (route) =>
+                  `/projects/${paramOf(route, 'id')}/plugin-resources/${paramOf(route, 'pluginName')}/${paramOf(route, 'resourceKind')}`,
+              ),
+            ],
             loadComponent: () =>
               import('./plugin-resources/resource-create/resource-create.component').then(
                 (m) => m.default,

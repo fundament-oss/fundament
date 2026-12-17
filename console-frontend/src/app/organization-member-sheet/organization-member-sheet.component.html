@@ -121,7 +121,7 @@
             ></nldd-text-cell>
             <!-- Nobody changes their own role, just as their row has no role
                  actions. -->
-            @if (canAct()) {
+            @if (canChangeRole()) {
               <nldd-spacer-cell size="8"></nldd-spacer-cell>
               <nldd-cell width="fit-content">
                 <nldd-icon-button
@@ -133,9 +133,6 @@
                   [attr.loading]="saving() ? '' : null"
                 >
                   <nldd-menu slot="popup">
-                    <!-- The organization viewer role is temporarily disabled:
-                         an admin cannot be made viewer, so the item stays
-                         visible but switched off, as it does in the row. -->
                     @if (isInvitation()) {
                       <nldd-menu-item
                         icon="user-admin"
@@ -143,10 +140,6 @@
                           member.permission === 'admin'
                             ? 'Switch to organization viewer'
                             : 'Switch to organization admin'
-                        "
-                        [attr.disabled]="member.permission === 'admin' ? '' : null"
-                        [attr.details]="
-                          member.permission === 'admin' ? 'Temporarily unavailable' : null
                         "
                         (select)="setPermission(member)"
                       ></nldd-menu-item>
@@ -164,10 +157,6 @@
                           member.permission === 'admin'
                             ? 'Make organization viewer'
                             : 'Make organization admin'
-                        "
-                        [attr.disabled]="member.permission === 'admin' ? '' : null"
-                        [attr.details]="
-                          member.permission === 'admin' ? 'Temporarily unavailable' : null
                         "
                         (select)="setPermission(member)"
                       ></nldd-menu-item>
@@ -198,7 +187,7 @@
             ></nldd-text-cell>
           </nldd-list-item>
         </nldd-list>
-        @if (canAct()) {
+        @if (canRemove()) {
           <nldd-spacer size="24"></nldd-spacer>
           <nldd-box background="critical">
             <nldd-container padding="16">

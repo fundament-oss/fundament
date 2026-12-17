@@ -3,6 +3,7 @@ import { OrganizationService } from '../generated/v1/organization_pb';
 import { ClusterService } from '../generated/v1/cluster_pb';
 import { MetricsService } from '../generated/v1/metrics_pb';
 import { LogsService } from '../generated/v1/logs_pb';
+import { PermissionService } from '../generated/v1/permission_pb';
 import { NamespaceService } from '../generated/v1/namespace_pb';
 import { ProjectService } from '../generated/v1/project_pb';
 import { MemberService } from '../generated/v1/member_pb';
@@ -52,6 +53,9 @@ export const METRICS = createClientToken(MetricsService, ORGANIZATION_TRANSPORT)
 
 // Create an injection token for the Logs service client
 export const LOGS = createClientToken(LogsService, ORGANIZATION_TRANSPORT);
+
+// What the signed-in user may do, so the console leaves out what would fail
+export const PERMISSION = createClientToken(PermissionService, ORGANIZATION_TRANSPORT);
 
 // The storefront: browsing, plugin detail and published versions. Anonymous, so
 // it goes over its own transport rather than the organization one.
