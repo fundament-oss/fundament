@@ -18,6 +18,7 @@ import (
 	"github.com/fundament-oss/fundament/common/circuitbreaker"
 	"github.com/fundament-oss/fundament/common/connectlimit"
 	"github.com/fundament-oss/fundament/common/connectrecovery"
+	"github.com/fundament-oss/fundament/common/discovery"
 	"github.com/fundament-oss/fundament/common/idempotency"
 	"github.com/fundament-oss/fundament/common/psqldb"
 	"github.com/fundament-oss/fundament/organization-api/pkg/catrust"
@@ -40,6 +41,7 @@ type Config struct {
 	PrometheusCAFile        string // extra PEM bundle for seed-ingress TLS, on top of each shoot's own CA
 	KubeAPIProxyURL         string // Browser-facing kube-api-proxy URL (embedded in kubeconfigs handed to users)
 	KubeAPIProxyInternalURL string // kube-api-proxy URL for org-api's own server-side calls; falls back to KubeAPIProxyURL
+	RootURL                 string // root URL of this installation; kubeconfigs name it as FUNCTL_URL. Required with KubeAPIProxyURL
 	GardenerClient          gardener.Client
 	APIKeyMaxExpiresIn      time.Duration // longest API key lifetime; 0 = no maximum, and keys may never expire
 }
@@ -63,6 +65,9 @@ type Server struct {
 	gardener       gardener.Client
 	perShoot       *perShootClients
 	perShootLogs   *perShootLogs
+	// rootURL is Config.RootURL in canonical form, the key functl stores
+	// this installation's context under.
+	rootURL string
 }
 
 // Option configures optional Server dependencies.
@@ -79,6 +84,20 @@ func New(logger *slog.Logger, cfg *Config, database *psqldb.DB, authzClient *aut
 	// Refused rather than read as "no maximum", which is what 0 means.
 	if cfg.APIKeyMaxExpiresIn < 0 {
 		return nil, fmt.Errorf("API key maximum lifetime must not be negative, got %s", cfg.APIKeyMaxExpiresIn)
+	}
+
+	var rootURL string
+	if cfg.RootURL != "" {
+		var err error
+		rootURL, err = discovery.CanonicalURL(cfg.RootURL)
+		if err != nil {
+			return nil, fmt.Errorf("FUNDAMENT_URL: %w", err)
+		}
+	}
+	// A kubeconfig without the installation's URL would make functl use
+	// whatever context is current.
+	if cfg.KubeAPIProxyURL != "" && rootURL == "" {
+		return nil, fmt.Errorf("FUNDAMENT_URL must be set when KUBE_API_PROXY_URL is: kubeconfigs name their installation by it")
 	}
 
 	clk := cfg.Clock
@@ -119,6 +138,7 @@ func New(logger *slog.Logger, cfg *Config, database *psqldb.DB, authzClient *aut
 		gardener:       gardenerClient,
 		perShoot:       newPerShootClients(gardenerClient, logger, trust),
 		perShootLogs:   newPerShootLogs(gardenerClient, logger, trust),
+		rootURL:        rootURL,
 	}
 
 	for _, opt := range opts {

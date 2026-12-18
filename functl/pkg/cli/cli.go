@@ -4,7 +4,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/fundament-oss/fundament/functl/pkg/client"
@@ -27,10 +26,12 @@ type CLI struct {
 	Debug       bool         `help:"Enable debug logging." short:"d" env:"FUNCTL_DEBUG"`
 	Output      OutputFormat `help:"Output format: table or json." short:"o" default:"table" enum:"table,json"`
 	OrgOverride string       `name:"org" help:"Organization ID (overrides the active organization configured via 'functl org set')."`
+	URL         string       `name:"url" help:"Root URL of the installation to use for this command (overrides FUNCTL_URL and the current context); a unique part of a stored context's URL will do."`
 
 	Auth      AuthCmd      `cmd:"" help:"Authentication commands."`
 	Cluster   ClusterCmd   `cmd:"" help:"Manage clusters."`
 	Config    ConfigCmd    `cmd:"" help:"Configuration introspection."`
+	Context   ContextCmd   `cmd:"" help:"List and switch the installations functl knows."`
 	Org       OrgCmd       `cmd:"" help:"Manage organization."`
 	Project   ProjectCmd   `cmd:"" help:"Manage projects."`
 	Namespace NamespaceCmd `cmd:"" help:"Manage namespaces."`
@@ -45,6 +46,7 @@ type Context struct {
 	Output OutputFormat
 	Org    string
 	Logger *slog.Logger
+	// Config is the installation selected for this command.
 	Config *config.Config
 	Client *client.Client
 }
@@ -63,22 +65,18 @@ func WithOrg(id string) ClientOpt {
 	}
 }
 
-// NewClientFromConfig creates a new API client from configuration.
+// NewClientFromConfig creates a new API client for the selected installation.
 // Returns an error if not authenticated.
-func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
+func NewClientFromConfig(ctx *Context, opts ...ClientOpt) (*client.Client, error) {
 	var o clientOpts
 	for _, opt := range opts {
 		opt(&o)
 	}
 
-	cfg, err := config.LoadConfig()
+	cfg := ctx.Config
+	apiKey, err := cfg.RequireAPIKey()
 	if err != nil {
-		return nil, fmt.Errorf("failed to load config: %w", err)
-	}
-
-	creds, err := config.LoadCredentials()
-	if err != nil {
-		return nil, err //nolint:wrapcheck // ErrNotAuthenticated is shown to the user as-is
+		return nil, err //nolint:wrapcheck // names the installation and the login command
 	}
 
 	err = cfg.Resolve(context.Background())
@@ -91,7 +89,7 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		orgID = cfg.Organization
 	}
 
-	return client.New(creds.APIKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
+	return client.New(apiKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
 }
 
 // NewClientFromConfigWithOrg creates a new API client scoped to the active organization.
@@ -105,7 +103,7 @@ func NewClientFromConfigWithOrg(ctx *Context) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewClientFromConfig(WithOrg(orgID))
+	return NewClientFromConfig(ctx, WithOrg(orgID))
 }
 
 // activeOrg resolves the organization ID as NewClientFromConfigWithOrg does.

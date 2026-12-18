@@ -15,6 +15,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/fundament-oss/fundament/functl/pkg/config"
 )
 
 func TestClassifyAuthError(t *testing.T) {
@@ -50,6 +52,7 @@ func statusEnv(t *testing.T, authnURL, apiKey string) string {
 	dir := t.TempDir()
 	t.Setenv("FUNCTL_CONFIG_DIR", dir)
 	t.Setenv("FUNDAMENT_API_KEY", apiKey)
+	t.Setenv("FUNCTL_URL", authnURL)
 	t.Setenv("FUNCTL_AUTHN_URL", authnURL)
 	t.Setenv("FUNCTL_API_ENDPOINT", authnURL)
 	return dir
@@ -58,7 +61,12 @@ func statusEnv(t *testing.T, authnURL, apiKey string) string {
 func runStatus(t *testing.T, output OutputFormat) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	err := (&AuthStatusCmd{}).run(&Context{Output: output}, &buf)
+	// main loads the config before any command runs.
+	cfg, err := config.Load("")
+	if err != nil {
+		return "", fmt.Errorf("failed to load config: %w", err)
+	}
+	err = (&AuthStatusCmd{}).run(&Context{Output: output, Config: cfg}, &buf)
 	return buf.String(), err
 }
 
@@ -92,7 +100,7 @@ func TestAuthStatus_NotLoggedInIsAnAnswer(t *testing.T) {
 
 	out, err := runStatus(t, OutputTable)
 	require.NoError(t, err)
-	assert.Contains(t, out, "functl auth login")
+	assert.Contains(t, out, "Run 'functl auth login --url http://127.0.0.1:1' to authenticate.")
 
 	out, err = runStatus(t, OutputJSON)
 	require.NoError(t, err)
@@ -114,6 +122,7 @@ func TestAuthStatus_RejectedKeyIsAnAnswer(t *testing.T) {
 	assert.Equal(t, false, got["authenticated"])
 	assert.Equal(t, authReasonRejected, got["reason"])
 	assert.Contains(t, got["hint"], "FUNDAMENT_API_KEY")
+	assert.Contains(t, got["hint"], "functl auth login --url "+got["url"].(string))
 }
 
 func TestAuthStatus_UnreachableFails(t *testing.T) {
@@ -136,7 +145,7 @@ func TestAuthStatus_UnreadableCredentialsFail(t *testing.T) {
 	out, err := runStatus(t, OutputJSON)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "credentials file")
+	assert.Contains(t, err.Error(), "failed to parse "+filepath.Join(dir, "credentials"))
 	assert.Empty(t, out)
 }
 

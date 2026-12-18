@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -32,13 +34,19 @@ func main() {
 		Level: logLevel,
 	}))
 
-	cfg, err := config.LoadConfig()
+	// auth login replaces old-format files itself, so the notice would only
+	// repeat what it is doing.
+	if strings.HasPrefix(ctx.Command(), "auth login") {
+		config.NoticeOutput = io.Discard
+	}
+	cfg, err := config.Load(root.URL)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: failed to load config: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 	logger.Debug("configured endpoints",
 		"url", cfg.URL,
+		"url_source", cfg.Source,
 		"api_endpoint", cfg.APIEndpoint,
 		"api_endpoint_from_env", os.Getenv(config.EnvAPIEndpoint) != "",
 		"authn_url", cfg.AuthnURL,

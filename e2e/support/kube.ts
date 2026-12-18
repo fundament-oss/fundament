@@ -36,6 +36,17 @@ export async function withClusterAccess<T>(
     const kubeconfig = join(dir, 'kubeconfig');
     writeFileSync(kubeconfig, await clusters.getKubeconfig(clusterId));
 
+    // The kubeconfig names its installation in the exec env; kubectl runs
+    // `functl cluster token` with it, so functl must be logged in under that URL.
+    const functlUrl = execFileSync(
+      'kubectl',
+      ['config', 'view', '--kubeconfig', kubeconfig, '-o', 'jsonpath={.users[0].user.exec.env[?(@.name=="FUNCTL_URL")].value}'],
+      { encoding: 'utf8', stdio: 'pipe' },
+    ).trim();
+    if (!functlUrl) {
+      throw new Error('the kubeconfig names no FUNCTL_URL in its exec env');
+    }
+
     // functl needs a login: an API key of the same user, in a config dir of its own.
     const key = await apiKeys.createAPIKey({ name: `e2e-kube-${Date.now().toString(36)}`, expiresIn: '1h' });
     // Pointed at the same installation as the session, so the key never goes
@@ -45,6 +56,7 @@ export async function withClusterAccess<T>(
     const env = {
       ...inherited,
       FUNCTL_CONFIG_DIR: join(dir, 'functl'),
+      FUNCTL_URL: functlUrl,
       FUNCTL_API_ENDPOINT: organizationApiUrl,
       FUNCTL_AUTHN_URL: process.env.AUTHN_API_URL ?? 'https://authn.fundament.localhost:8443',
       PATH: `${dirname(functl)}:${process.env.PATH}`,

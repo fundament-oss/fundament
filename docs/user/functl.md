@@ -35,39 +35,96 @@ Expand-Archive functl.zip -DestinationPath .
 Checksums are published alongside the archives as `SHA256SUMS`. Verify the
 install with `functl version`.
 
-## Point functl at the sandbox
+## Installations and contexts
 
-Without a config file, `functl` talks to the `fundament-poc.nl` installation.
-An API key only works on the installation it was created on, so to use a key
-from the sandbox console (`console.fundament.projects.digilab.network/api-keys`),
-create `config.yaml` in the [config directory](#configuration) first
-(`~/.config/fundament/config.yaml`, or `%APPDATA%\fundament\config.yaml` on
-Windows):
+An API key only works on the installation it was created on. `functl` keeps a
+*context* per installation, named by the installation's root URL: its API key,
+its active organization and, if needed, its endpoints. Logging in creates the
+context:
 
-```yaml
-api_endpoint: https://organization.fundament.projects.digilab.network
-authn_url: https://authn.fundament.projects.digilab.network
-registry_url: https://marketplace-registry-api.fundament.projects.digilab.network
+```bash
+functl auth login --url https://fundament-poc.nl
+functl auth login --url https://fundament.localhost:8443
 ```
 
-Without it, `functl auth login` sends the key to `fundament-poc.nl`, which
-rejects it. See
-[Configuration](#configuration) for the other settings.
+Each command uses one installation, chosen in this order:
+
+1. `--url <URL>` on the command, for that command only;
+2. the `FUNCTL_URL` environment variable;
+3. the current context, set by `functl context use` or by the last
+   `functl auth login` that did not get its installation from `FUNCTL_URL`;
+4. `https://fundament-poc.nl`.
+
+```bash
+functl context list               # URL, current marker, organization, key stored
+functl context use <URL>          # make it the current context
+functl context remove <URL>       # forget it, with its key
+functl --url <URL> cluster list   # one command against another installation
+```
+
+Where `functl` takes a context URL you type (`context use`, `context remove`,
+`--url`), a part of a stored URL that matches only one context will do, such as
+`functl context use poc`. Several matches are listed and nothing changes. A full
+URL (with `https://`) only ever matches exactly: `https://fundament.localhost`
+and `https://fundament.localhost:8443` are different installations.
+
+When `FUNCTL_URL` or `--url` selects another installation than the current
+context, `context list` and `context use` warn: the current context does not
+apply where `FUNCTL_URL` is set, such as inside the fundament repository, whose
+`mise.toml` sets it.
+
+Kubeconfigs name their installation themselves, so `kubectl` uses the right
+context whichever one is current; see [Cluster credentials](#cluster-credentials).
+
+### The sandbox
+
+The sandbox serves no discovery document yet, so its context needs its endpoints.
+Create `config.yaml` in the [config directory](#configuration)
+(`~/.config/fundament/config.yaml`, or `%APPDATA%\fundament\config.yaml` on
+Windows), or add the context to the one you have:
+
+```yaml
+version: 2
+contexts:
+  https://fundament.projects.digilab.network:
+    api_endpoint: https://organization.fundament.projects.digilab.network
+    authn_url: https://authn.fundament.projects.digilab.network
+    registry_url: https://marketplace-registry-api.fundament.projects.digilab.network
+```
+
+Then log in with a key from the sandbox console
+(`console.fundament.projects.digilab.network/api-keys`):
+
+```bash
+functl auth login --url https://fundament.projects.digilab.network
+```
+
+### After upgrading from a single-installation functl
+
+Earlier versions of `functl` kept one key and one organization. Their files are
+not carried over: `functl` prints a notice on stderr and treats you as logged out
+until you log in again with `functl auth login --url <URL>` and set your
+organization with `functl org set`. Endpoints that were in the old
+`config.yaml` go under the context, as shown for [the sandbox](#the-sandbox).
+An older `functl` that writes the files (`auth login`, `org set`) replaces them
+in the old format, and every context is gone; log in again with the new one.
 
 ## Authenticate
 
 `functl` authenticates with an [API key](./api-keys.md):
 
 ```bash
-functl auth login            # prompts for the key
-functl auth login <API_KEY>  # or pass it directly
-functl auth status           # show who you are
-functl auth logout           # remove stored credentials
+functl auth login --url <URL>  # prompts for the key
+functl auth login <API_KEY>    # or pass it; without --url: the selected installation
+functl auth status             # show who you are, and on which installation
+functl auth logout             # remove the selected installation's key
 ```
 
-The key is stored in `credentials` in the config directory. Setting
-`FUNDAMENT_API_KEY` in the environment takes precedence over the stored key,
-which is what you want in CI.
+`auth login` checks the key against the installation, stores it in `credentials`
+in the config directory under that installation's URL, and makes it the current
+context, unless `FUNCTL_URL` chose the installation. Setting `FUNDAMENT_API_KEY` in the environment takes precedence over the
+stored key, which is what you want in CI. It is sent to whichever installation
+the command selects, including the one a kubeconfig names.
 
 `functl auth status` exits 0 whenever it could check the key, also when you are not
 authenticated: that is its answer, not a failure. With `-o json`, `authenticated`
@@ -80,7 +137,7 @@ file cannot be read; the message then goes to stderr.
 ## Select an organization
 
 Most commands work within one organization. Select it by its ID, which
-`functl org list` shows:
+`functl org list` shows; each installation remembers its own:
 
 ```bash
 functl org list
@@ -102,6 +159,7 @@ instead, for example in CI.
 | `functl cluster` | `list`, `get`, `kubeconfig`, `token` |
 | `functl apikey` | `list`, `create`, `revoke`, `delete` |
 | `functl config` | `dir`, `path` |
+| `functl context` | `list`, `use`, `remove` |
 | `functl plugin` | `create`, `publish` |
 | `functl version` | none |
 
@@ -153,28 +211,42 @@ point `kubectl` at a Fundament cluster. `functl cluster token` is the exec
 credential plugin that kubeconfig calls: it exchanges your API key for a
 short-lived platform token and prints it as an `ExecCredential`. You rarely run
 it yourself, but `functl` has to stay installed and logged in for the kubeconfig
-to keep working. See [Cluster access](./clusters.md#cluster-access).
+to keep working. The kubeconfig sets `FUNCTL_URL` to its installation, so
+`functl` uses that installation's context whichever one is current; when there
+is none, `kubectl` shows `no context for <URL>: run functl auth login --url <URL>`.
+See [Cluster access](./clusters.md#cluster-access).
 
 ## Configuration
 
-`functl` works without a config file, and then uses the `fundament-poc.nl`
-installation (`https://organization-api.fundament-poc.nl` and
-`https://authn.fundament-poc.nl`). Create `config.yaml` in the config directory
-to target another installation, such as [the sandbox](#point-functl-at-the-sandbox):
+`functl` writes `config.yaml` and `credentials` in the config directory itself
+(`auth login`, `org set`, `context use`). `config.yaml` looks like this:
 
 ```yaml
-api_endpoint: https://organization-api.my-own-fundament.example
-authn_url: https://authn.my-own-fundament.example
-registry_url: https://marketplace-registry-api.my-own-fundament.example
+version: 2
+current: https://fundament.localhost:8443
 output: table
+contexts:
+  https://fundament-poc.nl:
+    organization: 0193f6a2-...
+  https://fundament.localhost:8443:
+    organization: 0193e001-...
+  https://fundament.projects.digilab.network:
+    api_endpoint: https://organization.fundament.projects.digilab.network
+    authn_url: https://authn.fundament.projects.digilab.network
+    registry_url: https://marketplace-registry-api.fundament.projects.digilab.network
 ```
 
-`registry_url` is only needed for `functl plugin publish`; there is no default.
+An installation's root URL serves a discovery document
+(`<URL>/.well-known/fundament.json`) that names its APIs, so a context needs no
+endpoints. `api_endpoint`, `authn_url` and `registry_url` override what it names,
+for an installation without one, such as [the sandbox](#the-sandbox).
+`registry_url` is only needed for `functl plugin publish`.
 
 Environment variables override the config file:
 
 | Variable | Description |
 | --- | --- |
+| `FUNCTL_URL` | Root URL of the installation to use, ahead of the current context |
 | `FUNDAMENT_API_KEY` | API key, takes precedence over the credentials file |
 | `FUNCTL_API_ENDPOINT` | Organization API endpoint |
 | `FUNCTL_AUTHN_URL` | Authentication API endpoint |
@@ -186,6 +258,7 @@ These flags work on every command:
 
 | Flag | Description |
 | --- | --- |
+| `--url=<URL>` | Use this installation instead of `FUNCTL_URL` or the current context |
 | `--org=<ORG_ID>` | Use this organization instead of the one from `functl org set` |
 | `-o`, `--output` | `table` (default) or `json` |
 | `-d`, `--debug` | Enable debug logging |

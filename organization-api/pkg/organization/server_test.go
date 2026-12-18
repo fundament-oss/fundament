@@ -48,6 +48,7 @@ type apiOptions struct {
 	clock           clock.Clock
 	idempotency     bool
 	kubeAPIProxyURL string
+	rootURL         string
 	prometheusURL   string
 	logsURL         string
 	gardenerClient  gardener.Client
@@ -117,10 +118,37 @@ func WithIdempotency() APIOption {
 	}
 }
 
+// WithKubeAPIProxy sets the kube-api-proxy URL, and the root URL that must
+// come with it unless WithRootURL sets another.
 func WithKubeAPIProxy(url string) APIOption {
 	return func(o *apiOptions) {
 		o.kubeAPIProxyURL = url
+		if o.rootURL == "" {
+			o.rootURL = "https://fundament.example.com"
+		}
 	}
+}
+
+// WithRootURL sets the installation's root URL (FUNDAMENT_URL).
+func WithRootURL(url string) APIOption {
+	return func(o *apiOptions) {
+		o.rootURL = url
+	}
+}
+
+func Test_New_KubeAPIProxyNeedsRootURL(t *testing.T) {
+	t.Parallel()
+
+	_, err := organization.New(slog.Default(), &organization.Config{KubeAPIProxyURL: "https://k8s-api.example.com"}, nil, nil, nil)
+	require.ErrorContains(t, err, "FUNDAMENT_URL must be set when KUBE_API_PROXY_URL is")
+}
+
+func Test_New_InvalidRootURL(t *testing.T) {
+	t.Parallel()
+
+	_, err := organization.New(slog.Default(), &organization.Config{RootURL: "https://fundament.example.com/path"}, nil, nil, nil)
+	require.ErrorContains(t, err, "FUNDAMENT_URL")
+	require.ErrorContains(t, err, "must not have a path")
 }
 
 // WithPrometheusBackend sets the metrics backend selection: prometheusURL
@@ -179,6 +207,7 @@ func newTestAPI(t *testing.T, options ...APIOption) *testEnv {
 		CORSAllowedOrigins: []string{"*"},
 		Clock:              opts.clock,
 		KubeAPIProxyURL:    opts.kubeAPIProxyURL,
+		RootURL:            opts.rootURL,
 		PrometheusURL:      opts.prometheusURL,
 		LogsURL:            opts.logsURL,
 		GardenerClient:     opts.gardenerClient,
