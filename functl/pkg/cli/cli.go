@@ -30,7 +30,7 @@ type CLI struct {
 	Debug       bool         `help:"Enable debug logging." short:"d" env:"FUNCTL_DEBUG"`
 	Output      OutputFormat `help:"Output format: table or json." short:"o" default:"table" enum:"table,json"`
 	OrgOverride string       `name:"org" help:"Organization ID (overrides the active organization configured via 'functl org set')."`
-	URL         URLFlag      `name:"url" placeholder:"URL" help:"Root URL of the installation to use for this command (overrides FUNCTL_URL and the current context)."`
+	URL         URLFlag      `name:"url" placeholder:"URL" help:"Root URL of the installation to use for this command (overrides FUNCTL_URL and the current context); a unique part of a stored context's URL will do, except for auth login, which takes the URL or its host."`
 
 	Auth      AuthCmd      `cmd:"" help:"Authentication commands."`
 	Cluster   ClusterCmd   `cmd:"" help:"Manage clusters."`

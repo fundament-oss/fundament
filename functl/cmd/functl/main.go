@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -32,7 +33,11 @@ func main() {
 		Level: logLevel,
 	}))
 
-	cfg, err := config.Load(string(root.URL))
+	load := config.Load
+	if strings.HasPrefix(ctx.Command(), "auth login") {
+		load = config.LoadForLogin
+	}
+	cfg, err := load(string(root.URL))
 	if err != nil && cli.NeedsInstallation(ctx.Command()) {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)

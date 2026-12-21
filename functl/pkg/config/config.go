@@ -130,10 +130,21 @@ func Load(flagURL string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return selectContext(flagURL, l.file, l.creds)
+	return selectContext(flagURL, MatchContext, l.file, l.creds)
 }
 
-func selectContext(flagURL string, file *File, creds *Credentials) (*Config, error) {
+// LoadForLogin is Load for auth login, which sends the key it is given to the
+// installation it selects: --url names a stored context by its URL or host,
+// never by a part that could match another installation.
+func LoadForLogin(flagURL string) (*Config, error) {
+	l, err := readFiles(os.Getenv(EnvAPIKey) == "")
+	if err != nil {
+		return nil, err
+	}
+	return selectContext(flagURL, MatchContextExact, l.file, l.creds)
+}
+
+func selectContext(flagURL string, match func(string, []string) (string, error), file *File, creds *Credentials) (*Config, error) {
 	raw, source := flagURL, SourceFlag
 	if raw == "" {
 		raw, source = os.Getenv(EnvURL), SourceEnv
@@ -148,7 +159,7 @@ func selectContext(flagURL string, file *File, creds *Credentials) (*Config, err
 	var url string
 	var err error
 	if source == SourceFlag {
-		url, err = MatchContext(raw, file.ContextURLs())
+		url, err = match(raw, file.ContextURLs())
 	} else {
 		url, err = discovery.CanonicalURL(raw)
 	}
