@@ -62,7 +62,7 @@ func orgClient(ctx context.Context, cliCtx *Context) (apiClient *client.Client, 
 	if err != nil {
 		return nil, "", "", err
 	}
-	apiClient, err = NewClientFromConfig(WithOrg(id))
+	apiClient, err = NewClientFromConfig(cliCtx, WithOrg(id))
 	if err != nil {
 		return nil, "", "", err
 	}

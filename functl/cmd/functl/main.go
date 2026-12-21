@@ -32,9 +32,9 @@ func main() {
 		Level: logLevel,
 	}))
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(string(root.URL))
 	if err != nil && cli.NeedsInstallation(ctx.Command()) {
-		fmt.Fprintf(os.Stderr, "Error: failed to load config: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 	if err != nil {

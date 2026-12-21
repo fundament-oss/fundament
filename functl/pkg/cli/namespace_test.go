@@ -99,7 +99,10 @@ func TestNamespaceCommandsSendTheActiveOrganization(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			orgHeaders := newFakeAPI(t)
 
-			ctx := &Context{Output: OutputJSON, Config: &config.Config{Organization: orgID}}
+			cfg, err := config.Load("")
+			require.NoError(t, err)
+			cfg.Organization = orgID
+			ctx := &Context{Output: OutputJSON, Config: cfg}
 			require.NoError(t, cmd.Run(ctx))
 
 			assert.Equal(t, []string{orgID}, orgHeaders())

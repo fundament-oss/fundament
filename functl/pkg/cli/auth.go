@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"text/tabwriter"
 
 	"connectrpc.com/connect"
 
@@ -48,11 +49,8 @@ func (c *AuthLoginCmd) Run(ctx *Context) error {
 	}
 
 	// Validate the API key by trying to get user info
-	cfg, err := config.Load("")
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-	err = cfg.Resolve(context.Background())
+	cfg := ctx.Config
+	err := cfg.Resolve(context.Background())
 	if err != nil {
 		return err //nolint:wrapcheck // already names the installation and the cause
 	}
@@ -77,7 +75,7 @@ func (c *AuthLoginCmd) Run(ctx *Context) error {
 		return fmt.Errorf("failed to save credentials: %w", err)
 	}
 
-	fmt.Printf("Logged in as %s\n", resp.GetUser().GetName())
+	fmt.Printf("Logged in as %s on %s\n", resp.GetUser().GetName(), cfg.URL)
 	if len(resp.GetUser().GetOrganizationIds()) == 0 {
 		fmt.Println()
 		fmt.Println(NoOrganizationsHint)
@@ -96,19 +94,23 @@ const (
 type notAuthenticated struct {
 	reason  string
 	message string
-	hint    string
+	hint    func(url string) string
 }
 
 var (
 	notLoggedIn = notAuthenticated{
 		reason:  authReasonNotLoggedIn,
 		message: "not logged in",
-		hint:    "Run 'functl auth login' to authenticate.",
+		hint: func(url string) string {
+			return fmt.Sprintf("Run 'functl auth login --url %s' to authenticate.", url)
+		},
 	}
 	keyRejected = notAuthenticated{
 		reason:  authReasonRejected,
 		message: "credentials rejected, they may be invalid or expired",
-		hint:    "Check FUNDAMENT_API_KEY if it is set, else run 'functl auth login' to sign in again.",
+		hint: func(url string) string {
+			return fmt.Sprintf("Check FUNDAMENT_API_KEY if it is set, else run 'functl auth login --url %s' to sign in again.", url)
+		},
 	}
 )
 
@@ -123,13 +125,10 @@ func (c *AuthStatusCmd) Run(ctx *Context) error {
 }
 
 func (c *AuthStatusCmd) run(ctx *Context, w io.Writer) error {
-	cfg, err := config.Load("")
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
+	cfg := ctx.Config
 	apiKey, err := cfg.RequireAPIKey()
 	if errors.Is(err, config.ErrNotAuthenticated) {
-		return reportNotAuthenticated(w, ctx.Output, notLoggedIn)
+		return reportNotAuthenticated(w, ctx.Output, cfg.URL, notLoggedIn)
 	}
 	if err != nil {
 		return fmt.Errorf("checking authentication: %w", err)
@@ -145,7 +144,7 @@ func (c *AuthStatusCmd) run(ctx *Context, w io.Writer) error {
 	if err != nil {
 		rejected, failure := classifyAuthError(err, cfg.AuthnURL)
 		if rejected {
-			return reportNotAuthenticated(w, ctx.Output, keyRejected)
+			return reportNotAuthenticated(w, ctx.Output, cfg.URL, keyRejected)
 		}
 		return failure
 	}
@@ -155,13 +154,15 @@ func (c *AuthStatusCmd) run(ctx *Context, w io.Writer) error {
 	if ctx.Output == OutputJSON {
 		return writeJSON(w, map[string]any{
 			"authenticated":    true,
+			"url":              cfg.URL,
 			"user_id":          user.GetId(),
 			"user_name":        user.GetName(),
 			"organization_ids": user.GetOrganizationIds(),
 		})
 	}
 
-	tw := NewTableWriter()
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	PrintKeyValue(tw, "Installation", cfg.URL)
 	PrintKeyValue(tw, "Authenticated", "yes")
 	PrintKeyValue(tw, "User ID", user.GetId())
 	PrintKeyValue(tw, "User Name", user.GetName())
@@ -193,18 +194,19 @@ func classifyAuthError(err error, authnURL string) (rejected bool, failure error
 	}
 }
 
-// reportNotAuthenticated prints the answer for a caller who is not authenticated:
-// JSON under -o json, else the message and the hint.
-func reportNotAuthenticated(w io.Writer, output OutputFormat, answer notAuthenticated) error {
+// reportNotAuthenticated prints the answer for a caller who is not authenticated
+// at the installation url: JSON under -o json, else the message and the hint.
+func reportNotAuthenticated(w io.Writer, output OutputFormat, url string, answer notAuthenticated) error {
 	if output == OutputJSON {
 		return writeJSON(w, map[string]any{
 			"authenticated": false,
+			"url":           url,
 			"reason":        answer.reason,
 			"message":       answer.message,
-			"hint":          answer.hint,
+			"hint":          answer.hint(url),
 		})
 	}
-	_, err := fmt.Fprintf(w, "Not authenticated: %s\n%s\n", answer.message, answer.hint)
+	_, err := fmt.Fprintf(w, "Installation: %s\nNot authenticated: %s\n%s\n", url, answer.message, answer.hint(url))
 	return err //nolint:wrapcheck // a failed write to stdout needs no context
 }
 
@@ -213,11 +215,8 @@ type AuthLogoutCmd struct{}
 
 // Run executes the logout command.
 func (c *AuthLogoutCmd) Run(ctx *Context) error {
-	cfg, err := config.Load("")
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-	err = config.Update(func(_ *config.File, creds *config.Credentials) error {
+	cfg := ctx.Config
+	err := config.Update(func(_ *config.File, creds *config.Credentials) error {
 		delete(creds.APIKeys, cfg.URL)
 		return nil
 	})

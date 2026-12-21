@@ -218,7 +218,7 @@ func TestLoad_NothingSelectedIsAnError(t *testing.T) {
 
 	_, err := Load("")
 	require.ErrorIs(t, err, ErrNoInstallation, "no installation is chosen for the user")
-	assert.EqualError(t, err, "no installation selected: run functl auth login --url <root URL>, such as --url https://fundament-poc.nl, or set FUNCTL_URL")
+	assert.EqualError(t, err, "no installation selected: run functl auth login --url <root URL>, such as --url https://fundament-poc.nl, or functl context use <URL>, or set FUNCTL_URL")
 }
 
 // The endpoint variables belong to the installation FUNCTL_URL names; any

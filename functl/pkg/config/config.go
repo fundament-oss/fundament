@@ -83,7 +83,7 @@ type Config struct {
 }
 
 // ErrNoInstallation is returned when nothing selects an installation.
-var ErrNoInstallation = errors.New("no installation selected: run functl auth login --url <root URL>, such as --url " + PoCURL + ", or set FUNCTL_URL")
+var ErrNoInstallation = errors.New("no installation selected: run functl auth login --url <root URL>, such as --url " + PoCURL + ", or functl context use <URL>, or set FUNCTL_URL")
 
 // ErrNotAuthenticated is returned when no API key is configured.
 var ErrNotAuthenticated = errors.New("not authenticated: run 'functl auth login' to authenticate")
@@ -145,7 +145,16 @@ func selectContext(flagURL string, file *File, creds *Credentials) (*Config, err
 		return nil, ErrNoInstallation
 	}
 
-	url, err := discovery.CanonicalURL(raw)
+	var url string
+	var err error
+	if source == SourceFlag {
+		url, err = MatchContext(raw, file.ContextURLs())
+	} else {
+		url, err = discovery.CanonicalURL(raw)
+	}
+	if err != nil && source == SourceFlag {
+		return nil, err //nolint:wrapcheck // the match errors quote the --url value
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", source, err)
 	}
