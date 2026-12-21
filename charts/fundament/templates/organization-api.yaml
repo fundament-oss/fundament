@@ -60,6 +60,10 @@ spec:
             {{- if $.Values.externalUrls.kubeApiProxy }}
             - name: KUBE_API_PROXY_URL
               value: {{ $.Values.externalUrls.kubeApiProxy }}
+            # Kubeconfigs name their installation by its root URL (FUNCTL_URL
+            # in the exec env), so functl picks the matching context.
+            - name: FUNDAMENT_URL
+              value: {{ required "externalUrls.root must be set when externalUrls.kubeApiProxy is: kubeconfigs name their installation by it" $.Values.externalUrls.root | quote }}
             {{- end }}
             # org-api's own calls to the proxy (plugin-pod logs) go over the
             # in-cluster Service; the external URL above is browser-facing and

@@ -78,7 +78,7 @@ Credentials are per cluster, not per namespace. Install the
 [functl CLI](./functl.md) and log in, then fetch a kubeconfig:
 
 ```bash
-functl auth login
+functl auth login --url <installation root URL>
 functl cluster kubeconfig <CLUSTER_ID> > ~/.kube/fundament.yaml
 export KUBECONFIG=~/.kube/fundament.yaml
 kubectl get ns

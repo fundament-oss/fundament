@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -156,7 +157,7 @@ func (s *Server) GetKubeconfig(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to get organization: %w", err))
 	}
 
-	kubeconfig := buildKubeconfig(kubeconfigEntryName(org.Name, cluster.Name, clusterID), clusterID.String(), proxyURL)
+	kubeconfig := buildKubeconfig(kubeconfigEntryName(org.Name, cluster.Name, clusterID, s.rootURL), clusterID.String(), proxyURL, s.rootURL)
 
 	return organizationv1.GetKubeconfigResponse_builder{
 		KubeconfigContent: kubeconfig,
@@ -185,15 +186,17 @@ func clusterDetailsFromRow(row *db.ClusterGetByIDRow) *organizationv1.ClusterDet
 }
 
 // kubeconfigEntryName names a cluster's kubeconfig cluster, context and user
-// entries: "<org>--<cluster>", e.g. "acme-corp--production". kubectl, k9s,
-// Lens and Headlamp all show it, and Headlamp puts it in URL paths, so it is
-// reduced to [a-z0-9-]. Organization names already are; cluster names are
-// free-form, so a cluster name that had to change gets a short suffix derived
-// from its id, keeping clusters whose names reduce to the same slug apart. The
-// "--" keeps different organization/cluster pairs apart in a merged kubeconfig
-// ("acme" + "prod-eu" vs "acme-prod" + "eu"): organization names may not
-// contain it, and slugify never produces it.
-func kubeconfigEntryName(orgName, clusterName string, clusterID uuid.UUID) string {
+// entries: "<org>--<cluster>--<host>", e.g.
+// "acme-corp--production--fundament-poc-nl". kubectl, k9s, Lens and Headlamp
+// all show it, and Headlamp puts it in URL paths, so it is reduced to
+// [a-z0-9-]. Organization names already are; cluster names are free-form, so a
+// cluster name that had to change gets a short suffix derived from its id,
+// keeping clusters whose names reduce to the same slug apart. The host (and
+// non-default port) of the installation's root URL keeps the same organization
+// and cluster on two installations apart. The "--" keeps the parts apart in a
+// merged kubeconfig ("acme" + "prod-eu" vs "acme-prod" + "eu"): organization
+// names may not contain it, and slugify never produces it.
+func kubeconfigEntryName(orgName, clusterName string, clusterID uuid.UUID, rootURL string) string {
 	slug := slugify(clusterName)
 	if slug != clusterName {
 		suffix := kubename.HashHex(clusterID[:])[:4]
@@ -203,7 +206,12 @@ func kubeconfigEntryName(orgName, clusterName string, clusterID uuid.UUID) strin
 			slug += "-" + suffix
 		}
 	}
-	return orgName + "--" + slug
+	host := rootURL
+	u, err := url.Parse(rootURL)
+	if err == nil {
+		host = u.Host
+	}
+	return orgName + "--" + slug + "--" + slugify(host)
 }
 
 // slugify lowercases s, keeps [a-z0-9] and turns every other run of characters
@@ -225,7 +233,12 @@ func slugify(s string) string {
 	return strings.TrimSuffix(b.String(), "-")
 }
 
-func buildKubeconfig(name, clusterID, serverURL string) string {
+// buildKubeconfig names the installation in the exec env: kubectl puts it
+// after the shell's environment, so functl uses this installation's context
+// even where the shell sets another FUNCTL_URL. It clears the endpoint
+// variables, which belong to the shell's FUNCTL_URL: this installation's key
+// must not go to them.
+func buildKubeconfig(name, clusterID, serverURL, rootURL string) string {
 	clusterName := name
 	userName := name
 
@@ -251,7 +264,16 @@ users:
       - cluster
       - token
       - %s
+      env:
+      - name: FUNCTL_URL
+        value: %s
+      - name: FUNCTL_API_ENDPOINT
+        value: ""
+      - name: FUNCTL_AUTHN_URL
+        value: ""
+      - name: FUNCTL_REGISTRY_URL
+        value: ""
       interactiveMode: Never
       provideClusterInfo: false
-`, serverURL, clusterName, clusterName, userName, clusterName, clusterName, userName, clusterID)
+`, serverURL, clusterName, clusterName, userName, clusterName, clusterName, userName, clusterID, rootURL)
 }

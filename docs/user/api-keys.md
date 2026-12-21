@@ -31,7 +31,9 @@ Set it in the environment:
 export FUNDAMENT_API_KEY=fun_…
 ```
 
-Both `functl` and the OpenTofu provider read `FUNDAMENT_API_KEY`. `functl` can
+Both `functl` and the OpenTofu provider read `FUNDAMENT_API_KEY`; `functl` also
+needs the installation selected with `--url` or `FUNCTL_URL`, unless that
+installation is the current context. `functl` can
 also store the key on disk with `functl auth login`, which writes it to
 `~/.config/fundament/credentials`.
 

@@ -83,6 +83,9 @@ func Test_GetKubeconfig_Ready(t *testing.T) {
 			Name:   "test-user",
 			OrgIDs: []uuid.UUID{orgID},
 		}),
+		// Written as an operator might; kubeconfigs carry the canonical form
+		// that functl keys its contexts by.
+		WithRootURL("https://Fundament-PoC.nl:443/"),
 		WithKubeAPIProxy("https://k8s-api.example.com"),
 	)
 
@@ -130,10 +133,21 @@ func Test_GetKubeconfig_Ready(t *testing.T) {
 	assert.NotContains(t, kc, "insecure-skip-tls-verify")
 	cfg, err := clientcmd.Load([]byte(kc))
 	require.NoError(t, err, "a loadable kubeconfig")
-	assert.Equal(t, "test-org--ready-cluster", cfg.CurrentContext, "entries named <org>--<cluster>")
-	require.Contains(t, cfg.Contexts, "test-org--ready-cluster")
-	assert.Equal(t, "test-org--ready-cluster", cfg.Contexts["test-org--ready-cluster"].Cluster)
-	assert.Equal(t, "test-org--ready-cluster", cfg.Contexts["test-org--ready-cluster"].AuthInfo)
+	const name = "test-org--ready-cluster--fundament-poc-nl"
+	assert.Equal(t, name, cfg.CurrentContext, "entries named <org>--<cluster>--<host>")
+	require.Contains(t, cfg.Contexts, name)
+	assert.Equal(t, name, cfg.Contexts[name].Cluster)
+	assert.Equal(t, name, cfg.Contexts[name].AuthInfo)
+	require.Contains(t, cfg.AuthInfos, name)
+	exec := cfg.AuthInfos[name].Exec
+	require.NotNil(t, exec)
+	require.Len(t, exec.Env, 4)
+	assert.Equal(t, "FUNCTL_URL", exec.Env[0].Name, "the kubeconfig names its installation")
+	assert.Equal(t, "https://fundament-poc.nl", exec.Env[0].Value)
+	for i, name := range []string{"FUNCTL_API_ENDPOINT", "FUNCTL_AUTHN_URL", "FUNCTL_REGISTRY_URL"} {
+		assert.Equal(t, name, exec.Env[i+1].Name, "the shell's endpoints do not get this installation's key")
+		assert.Empty(t, exec.Env[i+1].Value, name)
+	}
 	assert.NotContains(t, kc, "fundament-"+clusterID, "no uuid-based entry names")
 	assert.Contains(t, kc, "command: functl")
 	assert.Contains(t, kc, "- cluster")

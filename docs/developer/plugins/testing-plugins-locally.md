@@ -65,7 +65,7 @@ just functl auth login <API_KEY>
 just functl org set <organization-id>
 ```
 
-**Plugin in its own project**: point functl at the local installation; without it functl talks to `fundament-poc.nl`. The local installation serves its discovery document through the local gateway, so on a cluster created before that existed run `just setup-gateway` once from the Fundament repository root and redeploy.
+**Plugin in its own project**: point functl at the local installation; functl picks no installation by itself. The local installation serves its discovery document through the local gateway, so on a cluster created before that existed run `just setup-gateway` once from the Fundament repository root and redeploy.
 
 ```shell
 export FUNCTL_URL=https://fundament.localhost:8443

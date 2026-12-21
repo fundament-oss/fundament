@@ -52,9 +52,9 @@ from master only.
 
 Actions → **Publish plugins** publishes one plugin from the latest master build (the rolling
 release `fundament-latest`), as `<metadata.version>-master.<run>`, to the marketplace of the
-environment you pick. An environment is one target: variables `FUNCTL_API_ENDPOINT`,
-`FUNCTL_AUTHN_URL`, `FUNCTL_REGISTRY_URL` and `PUBLISHER_ORGANIZATION_ID`, secret
-`FUNCTL_API_KEY`.
+environment you pick. An environment is one target: variables `FUNCTL_URL` (the
+installation's root URL; functl finds the endpoints in its discovery document) and
+`PUBLISHER_ORGANIZATION_ID`, secret `FUNCTL_API_KEY`.
 
 ## Adding a first-party plugin
 
