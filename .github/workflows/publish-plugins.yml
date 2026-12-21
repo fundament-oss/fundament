@@ -3,7 +3,7 @@ name: Publish plugins
 # Publishes one plugin from the latest master build, as described by the rolling release
 # fundament-latest, to the marketplace of the chosen environment, as version
 # <metadata.version>-master.<Build run number>. The environment holds the target: the
-# FUNCTL_* endpoints, the API key and the publishing organization.
+# installation's root URL (FUNCTL_URL), the API key and the publishing organization.
 
 on:
   workflow_dispatch:
@@ -101,9 +101,7 @@ jobs:
       # submit an existing version; that is done in the developer portal.
       - name: Publish
         env:
-          FUNCTL_API_ENDPOINT: ${{ vars.FUNCTL_API_ENDPOINT }}
-          FUNCTL_AUTHN_URL: ${{ vars.FUNCTL_AUTHN_URL }}
-          FUNCTL_REGISTRY_URL: ${{ vars.FUNCTL_REGISTRY_URL }}
+          FUNCTL_URL: ${{ vars.FUNCTL_URL }}
           FUNCTL_API_KEY: ${{ secrets.FUNCTL_API_KEY }}
           PUBLISHER_ORGANIZATION_ID: ${{ vars.PUBLISHER_ORGANIZATION_ID }}
           RUN: ${{ steps.build.outputs.run }}
@@ -111,9 +109,9 @@ jobs:
           SUBMIT: ${{ inputs.submit && '--submit' || '' }}
           DEFINITION: ${{ steps.definition.outputs.path }}
         run: |
-          # functl falls back to the fundament-poc endpoints when a variable is
-          # empty, so an incomplete environment must stop here.
-          for setting in FUNCTL_API_ENDPOINT FUNCTL_AUTHN_URL FUNCTL_REGISTRY_URL FUNCTL_API_KEY PUBLISHER_ORGANIZATION_ID; do
+          # Name what is missing from the environment. functl finds the
+          # installation's endpoints in its discovery document.
+          for setting in FUNCTL_URL FUNCTL_API_KEY PUBLISHER_ORGANIZATION_ID; do
             if [ -z "${!setting}" ]; then
               echo "::error::$setting is not set on this environment"
               exit 1

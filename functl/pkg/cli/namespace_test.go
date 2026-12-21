@@ -73,7 +73,7 @@ func newFakeAPI(t *testing.T) (orgHeaders func() []string) {
 	t.Cleanup(server.Close)
 
 	t.Setenv("FUNCTL_CONFIG_DIR", t.TempDir())
-	t.Setenv(config.EnvURL, "")
+	t.Setenv(config.EnvURL, server.URL)
 	t.Setenv(config.EnvAPIEndpoint, server.URL)
 	t.Setenv(config.EnvAuthnURL, server.URL)
 	t.Setenv("FUNDAMENT_API_KEY", "fun_test")
@@ -99,7 +99,10 @@ func TestNamespaceCommandsSendTheActiveOrganization(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			orgHeaders := newFakeAPI(t)
 
-			ctx := &Context{Output: OutputJSON, Config: &config.Config{Organization: orgID}}
+			cfg, err := config.Load("")
+			require.NoError(t, err)
+			cfg.Organization = orgID
+			ctx := &Context{Output: OutputJSON, Config: cfg}
 			require.NoError(t, cmd.Run(ctx))
 
 			assert.Equal(t, []string{orgID}, orgHeaders())

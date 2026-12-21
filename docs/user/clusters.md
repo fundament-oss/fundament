@@ -187,24 +187,43 @@ Kubernetes API proxy and delegates authentication to an exec credential plugin:
 
 ```yaml
 users:
-- name: <organization>-<cluster>
+- name: <organization>--<cluster>--<installation>
   user:
     exec:
       apiVersion: client.authentication.k8s.io/v1
       command: functl
       args: [cluster, token, <cluster-id>]
+      env:
+      - name: FUNCTL_URL
+        value: <installation root URL>
+      - name: FUNCTL_API_ENDPOINT
+        value: ""
+      - name: FUNCTL_AUTHN_URL
+        value: ""
+      - name: FUNCTL_REGISTRY_URL
+        value: ""
 ```
 
-The cluster, context and user entries are named after the organization and
-the cluster (for example `acme-corp--production`), which is the name kubectl,
-k9s, Lens and Headlamp show. Cluster names are reduced to lowercase letters,
-digits and dashes; a name that had to be changed gets a short suffix to stay
-unique. Rename the context locally if you prefer another name
-(`kubectl config rename-context`).
+The cluster, context and user entries are named after the organization, the
+cluster and the installation's host (for example
+`acme-corp--production--fundament-poc-nl`), which is the name kubectl, k9s, Lens
+and Headlamp show. So kubeconfigs from two installations can be merged without
+overwriting each other. Cluster names are reduced to lowercase letters, digits
+and dashes; a name that had to be changed gets a short suffix to stay unique.
+Rename the context locally if you prefer another name
+(`kubectl config rename-context`). Kubeconfigs downloaded before the installation
+was added to the name keep their old names, and leave `functl` to pick the
+installation; download them again.
 
-So [`functl`](./functl.md) must be installed, on your `PATH` and logged in
-(`functl auth login`) for the kubeconfig to work, including on machines that
-only ever run `kubectl`. `kubectl` calls `functl cluster token` whenever it
+So [`functl`](./functl.md) must be installed, on your `PATH` and logged in to
+that installation (`functl auth login --url <installation root URL>`) for the
+kubeconfig to work, including on machines that only ever run `kubectl`.
+`FUNCTL_URL` in the kubeconfig makes `functl` use that installation's key,
+whichever installation is current in `functl`. The kubeconfig also clears
+`FUNCTL_API_ENDPOINT`, `FUNCTL_AUTHN_URL` and `FUNCTL_REGISTRY_URL`, so endpoints
+exported in your shell for another installation do not receive its key; a
+`FUNDAMENT_API_KEY` exported in your shell still takes precedence and is sent
+there too. `kubectl` calls `functl cluster token` whenever it
 needs a fresh token; you never handle the token yourself.
 
 ### What the kubeconfig grants

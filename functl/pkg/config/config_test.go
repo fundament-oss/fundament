@@ -129,37 +129,6 @@ func TestConfigDir_Default(t *testing.T) {
 	assert.Equal(t, wantDefaultConfigDir(t), dir)
 }
 
-func TestLoadConfig_EnvOverrides_NoConfigFile(t *testing.T) {
-	t.Setenv("FUNCTL_CONFIG_DIR", t.TempDir())
-	t.Setenv(EnvURL, "https://fundament.env.example")
-	t.Setenv(EnvAPIEndpoint, "https://api.env.example")
-	t.Setenv(EnvAuthnURL, "https://authn.env.example")
-
-	cfg, err := LoadConfig()
-	require.NoError(t, err)
-	assert.Equal(t, "https://fundament.env.example", cfg.URL, "URL should come from the env override")
-	assert.Equal(t, "https://api.env.example", cfg.APIEndpoint, "APIEndpoint should come from the env override")
-	assert.Equal(t, "https://authn.env.example", cfg.AuthnURL, "AuthnURL should come from the env override")
-}
-
-func TestLoadConfig_EnvOverrides_ConfigFile(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("FUNCTL_CONFIG_DIR", dir)
-	content := "api_endpoint: https://api.file.example\nauthn_url: https://authn.file.example\noutput: json\n"
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(content), 0o600))
-
-	// Only the API endpoint is overridden; an empty env var counts as unset.
-	// Both vars are set explicitly because dev shells export them via mise.
-	t.Setenv(EnvAPIEndpoint, "https://api.env.example")
-	t.Setenv(EnvAuthnURL, "")
-
-	cfg, err := LoadConfig()
-	require.NoError(t, err)
-	assert.Equal(t, "https://api.env.example", cfg.APIEndpoint, "APIEndpoint should come from the env override")
-	assert.Equal(t, "https://authn.file.example", cfg.AuthnURL, "AuthnURL should come from the config file")
-	assert.Equal(t, "json", cfg.Output, "Output should come from the config file")
-}
-
 // discoveryServer serves a discovery document naming itself as issuer.
 func discoveryServer(t *testing.T, fields string) *httptest.Server {
 	t.Helper()
@@ -212,13 +181,6 @@ func TestResolve_ExplicitEndpointsNeedNoDiscovery(t *testing.T) {
 	assert.Empty(t, cfg.RegistryURL)
 }
 
-// One explicit endpoint without a URL must not fall back to the default
-// installation: the API key would go to an installation it is not for.
-func TestResolve_PartialEndpointsWithoutURL(t *testing.T) {
-	cfg := &Config{APIEndpoint: "https://organization.example.com"}
-	require.ErrorContains(t, cfg.Resolve(t.Context()), "no installation URL")
-}
-
 func TestResolve_IncompleteDocument(t *testing.T) {
 	server := discoveryServer(t, `, "organization_api": "https://organization.example.com"`)
 
@@ -247,12 +209,12 @@ func TestResolve_DefaultInstallationWithoutDocument(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	t.Cleanup(server.Close)
-	defaultURL = server.URL
-	t.Cleanup(func() { defaultURL = DefaultURL })
+	legacyURL = server.URL
+	t.Cleanup(func() { legacyURL = PoCURL })
 
-	cfg := &Config{}
+	cfg := &Config{URL: legacyURL}
 	require.NoError(t, cfg.Resolve(t.Context()))
-	require.NoError(t, (&Config{}).ResolveRegistry(t.Context()))
+	require.NoError(t, (&Config{URL: legacyURL}).ResolveRegistry(t.Context()))
 	assert.Equal(t, int32(1), requests.Load(), "the legacy fallback is fetched once, too")
 
 	assert.Equal(t, legacyDefaultAPIEndpoint, cfg.APIEndpoint)
@@ -272,10 +234,10 @@ func TestResolve_DefaultInstallationFailingIsNotPaperedOver(t *testing.T) {
 		http.Error(w, "boom", http.StatusBadGateway)
 	}))
 	t.Cleanup(server.Close)
-	defaultURL = server.URL
-	t.Cleanup(func() { defaultURL = DefaultURL })
+	legacyURL = server.URL
+	t.Cleanup(func() { legacyURL = PoCURL })
 
-	cfg := &Config{}
+	cfg := &Config{URL: legacyURL}
 	require.ErrorContains(t, cfg.Resolve(t.Context()), "502")
 	assert.Empty(t, cfg.APIEndpoint, "no fallback to the legacy endpoints")
 }
@@ -297,62 +259,4 @@ func TestResolve_FetchesEachInstallationOnce(t *testing.T) {
 
 	assert.Equal(t, "https://registry.example.com", second.RegistryURL)
 	assert.Equal(t, int32(1), requests.Load())
-}
-
-func TestLoadConfig_DropsEndpointsSavedAsOldDefaults(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("FUNCTL_CONFIG_DIR", dir)
-	t.Setenv(EnvURL, "")
-	t.Setenv(EnvAPIEndpoint, "")
-	t.Setenv(EnvAuthnURL, "")
-	content := "url: https://fundament.file.example\napi_endpoint: " + legacyDefaultAPIEndpoint + "\nauthn_url: " + legacyDefaultAuthnURL + "\n"
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(content), 0o600))
-
-	cfg, err := LoadConfig()
-	require.NoError(t, err)
-	assert.Equal(t, "https://fundament.file.example", cfg.URL)
-	assert.Empty(t, cfg.APIEndpoint, "the old default must not pin the PoC")
-	assert.Empty(t, cfg.AuthnURL)
-}
-
-func TestLoadConfig_KeepsEndpointsSetOnPurpose(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("FUNCTL_CONFIG_DIR", dir)
-	t.Setenv(EnvURL, "")
-	t.Setenv(EnvAPIEndpoint, "")
-	t.Setenv(EnvAuthnURL, "")
-	content := "api_endpoint: https://organization.other.example\nauthn_url: " + legacyDefaultAuthnURL + "\n"
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(content), 0o600))
-
-	cfg, err := LoadConfig()
-	require.NoError(t, err)
-	assert.Equal(t, "https://organization.other.example", cfg.APIEndpoint)
-	assert.Equal(t, legacyDefaultAuthnURL, cfg.AuthnURL)
-}
-
-func TestLoadFileConfig_IgnoresEnvOverrides(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("FUNCTL_CONFIG_DIR", dir)
-	t.Setenv(EnvURL, "https://fundament.env.example")
-	t.Setenv(EnvAPIEndpoint, "https://api.env.example")
-	content := "url: https://fundament.file.example\norganization: org-1\n"
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(content), 0o600))
-
-	cfg, err := LoadFileConfig()
-	require.NoError(t, err)
-	assert.Equal(t, "https://fundament.file.example", cfg.URL)
-	assert.Empty(t, cfg.APIEndpoint)
-	assert.Equal(t, "org-1", cfg.Organization)
-
-	cfg.Organization = "org-2"
-	require.NoError(t, SaveConfig(cfg))
-
-	saved, err := os.ReadFile(filepath.Join(dir, "config.yaml")) //nolint:gosec // a file in the test's own temp dir
-	require.NoError(t, err)
-	assert.NotContains(t, string(saved), "env.example", "environment values must not reach the file")
-}
-
-func TestResolveRegistry_ExplicitEndpointsNameRegistryURL(t *testing.T) {
-	cfg := &Config{APIEndpoint: "https://organization.example.com", AuthnURL: "https://authn.example.com"}
-	require.ErrorContains(t, cfg.ResolveRegistry(t.Context()), "set registry_url")
 }

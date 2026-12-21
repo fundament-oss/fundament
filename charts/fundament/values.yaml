@@ -20,7 +20,7 @@ jwtSecretRef:
 
 # External URLs - must be set for your environment
 externalUrls:
-  root: "" # e.g., https://example.com (serves the discovery document that tells functl and the Terraform provider the URLs below)
+  root: "" # e.g., https://example.com (serves the discovery document that tells functl and the Terraform provider the URLs below; required with kubeApiProxy, since kubeconfigs name the installation by it)
   authn: "" # e.g., https://authn.example.com
   organization: "" # e.g., https://organization.example.com
   kubeApiProxy: "" # e.g., https://k8s-api.example.com

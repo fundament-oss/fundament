@@ -48,8 +48,8 @@ Configuration files are stored in `~/.config/fundament/` by default, following t
 
 | File | Description |
 |------|-------------|
-| `config.yaml` | API endpoints and default settings |
-| `credentials` | Stored API key (created after login) |
+| `config.yaml` | One context per installation (organization, endpoint overrides), the current context and the output format |
+| `credentials` | One API key per installation (created by `functl auth login`) |
 
 The config directory is resolved in this order:
 
@@ -62,38 +62,46 @@ Use `functl config dir` to see the resolved directory, or `functl config path` f
 
 ### Configuration file
 
-functl works without a config file: by default it talks to the
-`https://fundament-poc.nl` installation (falling back to its former endpoints,
-`https://organization-api.fundament-poc.nl` and `https://authn.fundament-poc.nl`,
-while that installation serves no discovery document). An API key only works on the
-installation it was created on, so create `~/.config/fundament/config.yaml` to
-point at another installation or change other settings:
+functl keeps a context per installation, keyed by its root URL. A command uses
+`--url`, else `FUNCTL_URL`, else the current context; with none of them, a
+command that uses an installation stops and names the login command. `functl
+auth login --url <URL>` creates the context and makes it current; `functl
+context list|use|remove` manages them. For `https://fundament-poc.nl`, functl
+falls back to its former endpoints (`https://organization-api.fundament-poc.nl`
+and `https://authn.fundament-poc.nl`) while it serves no discovery document.
+functl writes the files itself, through a symlink if the file is one:
 
 ```yaml
-url: https://my-own-fundament.example
+version: 2
+current: https://my-own-fundament.example
 output: table
+contexts:
+  https://my-own-fundament.example:
+    organization: 0193f6a2-...
+  https://other-fundament.example:
+    api_endpoint: https://organization.other-fundament.example
+    authn_url: https://authn.other-fundament.example
+    registry_url: https://marketplace-registry-api.other-fundament.example
 ```
 
-`url` is the root URL of the installation. functl reads the installation's
-discovery document at `<url>/.well-known/fundament.json` to find its APIs, so
-no other endpoint needs configuring. The document is only accepted over HTTPS
-(or from localhost), from the configured host itself.
+The key is the root URL in canonical form (lower case, no default port, no
+trailing slash); functl canonicalises keys written by hand when it reads them. functl reads the installation's discovery document at
+`<URL>/.well-known/fundament.json` to find its APIs, so a context needs no
+endpoints. The document is only accepted over HTTPS (or from localhost), from
+that host itself. `api_endpoint`, `authn_url` and `registry_url` in a context
+override the discovered values; with the first two set, functl skips discovery,
+for an installation that serves no discovery document. Only
+`functl plugin publish` needs `registry_url`. The endpoint variables only apply
+to the installation `FUNCTL_URL` names; with another installation selected they
+are refused, so they never receive its key. Kubeconfigs clear them.
 
-With `url` set, each endpoint can still be set on its own, which overrides the
-discovered value. Without `url`, `api_endpoint` and `authn_url` must both be set;
-that skips discovery, for an installation that serves no discovery document:
-
-```yaml
-api_endpoint: https://organization.my-own-fundament.example
-authn_url: https://authn.my-own-fundament.example
-registry_url: https://marketplace-registry-api.my-own-fundament.example
-```
-
-Only `functl plugin publish` needs `registry_url`.
+Files without `version: 2` come from a functl before contexts: functl moves them
+to `config.yaml.old` and `credentials.old` (`.old.2` and on if those exist), with a notice on stderr naming the
+login for the installation the old config named.
 
 For local development the repo's `mise.toml` sets `FUNCTL_URL` to the local
-skaffold installation, which overrides the default and the config file. Its
-test data has an API key for Alice in `acme-corp`:
+skaffold installation, which overrides the current context. Its test data has an
+API key for Alice in `acme-corp`:
 `functl auth login fun_LocalDevAliceAcmeCorpKey0000004KyU0e`.
 
 ### Environment variables
@@ -101,12 +109,12 @@ test data has an API key for Alice in `acme-corp`:
 | Variable | Description |
 |----------|-------------|
 | `FUNCTL_CONFIG_DIR` | Override the configuration directory path (must be absolute) |
-| `FUNCTL_URL` | Root URL of the installation, whose discovery document names the endpoints below (takes precedence over config file) |
-| `FUNCTL_API_ENDPOINT` | Override the organization API endpoint (takes precedence over config file) |
-| `FUNCTL_AUTHN_URL` | Override the authn API endpoint (takes precedence over config file) |
-| `FUNCTL_REGISTRY_URL` | Override the marketplace registry API endpoint used by `plugin publish` (takes precedence over config file) |
+| `FUNCTL_URL` | Root URL of the installation to use (takes precedence over the current context) |
+| `FUNCTL_API_ENDPOINT` | Override the organization API endpoint of the `FUNCTL_URL` installation |
+| `FUNCTL_AUTHN_URL` | Override the authn API endpoint of the `FUNCTL_URL` installation |
+| `FUNCTL_REGISTRY_URL` | Override the marketplace registry API endpoint of the `FUNCTL_URL` installation, used by `plugin publish` |
 | `FUNCTL_DEBUG` | Enable debug logging (same as `--debug`) |
-| `FUNDAMENT_API_KEY` | API key for authentication (takes precedence over credentials file) |
+| `FUNDAMENT_API_KEY` | API key for authentication (takes precedence over credentials file, which is then not read) |
 
 ## Authentication
 
@@ -116,11 +124,14 @@ Before using most commands, you need to authenticate with an API key.
 
 ```bash
 # Interactive prompt for API key
-functl auth login
+functl auth login --url https://fundament-poc.nl
 
-# Or provide the API key directly
+# Or provide the API key directly, for the selected installation
 functl auth login <API_KEY>
 ```
+
+The key is stored under that installation's URL, which becomes the current
+context.
 
 ## Commands
 
@@ -135,6 +146,7 @@ flags and `plugin create`.
 |------|-------|-------------|
 | `--debug` | `-d` | Enable debug logging |
 | `--output` | `-o` | Output format: `table` (default) or `json` |
+| `--url` | | Root URL of the installation to use (or a unique part of a stored context's URL) |
 | `--org` | | Organization ID to use instead of the active one set with `functl org set` |
 | `--help` | `-h` | Show help |
 

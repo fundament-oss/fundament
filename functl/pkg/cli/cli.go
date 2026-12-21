@@ -4,8 +4,11 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
+
+	"github.com/alecthomas/kong"
 
 	"github.com/fundament-oss/fundament/functl/pkg/client"
 	"github.com/fundament-oss/fundament/functl/pkg/config"
@@ -27,10 +30,12 @@ type CLI struct {
 	Debug       bool         `help:"Enable debug logging." short:"d" env:"FUNCTL_DEBUG"`
 	Output      OutputFormat `help:"Output format: table or json." short:"o" default:"table" enum:"table,json"`
 	OrgOverride string       `name:"org" help:"Organization ID (overrides the active organization configured via 'functl org set')."`
+	URL         URLFlag      `name:"url" placeholder:"URL" help:"Root URL of the installation to use for this command (overrides FUNCTL_URL and the current context); a unique part of a stored context's URL will do, except for auth login, which takes the URL or its host."`
 
 	Auth      AuthCmd      `cmd:"" help:"Authentication commands."`
 	Cluster   ClusterCmd   `cmd:"" help:"Manage clusters."`
 	Config    ConfigCmd    `cmd:"" help:"Configuration introspection."`
+	Context   ContextCmd   `cmd:"" help:"List and switch the installations functl knows."`
 	Org       OrgCmd       `cmd:"" help:"Manage organization."`
 	Project   ProjectCmd   `cmd:"" help:"Manage projects."`
 	Namespace NamespaceCmd `cmd:"" help:"Manage namespaces."`
@@ -39,12 +44,48 @@ type CLI struct {
 	Version   VersionCmd   `cmd:"" help:"Print the functl version."`
 }
 
+// URLFlag is the --url flag. It refuses an empty value, which would leave
+// FUNCTL_URL or the current context to select the installation unnoticed.
+type URLFlag string
+
+// Decode implements kong.MapperValue.
+func (u *URLFlag) Decode(ctx *kong.DecodeContext) error {
+	var s string
+	err := ctx.Scan.PopValueInto("url", &s)
+	if err != nil {
+		return err //nolint:wrapcheck // kong names the flag
+	}
+	if strings.TrimSpace(s) == "" {
+		return errors.New("must not be empty")
+	}
+	*u = URLFlag(s)
+	return nil
+}
+
+// installationFree are the commands, as kong names them, that do not use the
+// selected installation, so they run when none is selected or the files
+// cannot be read.
+var installationFree = []string{"version", "config", "context", "plugin create"}
+
+// NeedsInstallation reports whether command uses the selected installation.
+func NeedsInstallation(command string) bool {
+	words := strings.Fields(command)
+	for _, free := range installationFree {
+		freeWords := strings.Fields(free)
+		if len(words) >= len(freeWords) && slices.Equal(words[:len(freeWords)], freeWords) {
+			return false
+		}
+	}
+	return true
+}
+
 // Context holds shared dependencies for command execution.
 type Context struct {
 	Debug  bool
 	Output OutputFormat
 	Org    string
 	Logger *slog.Logger
+	// Config is the installation selected for this command.
 	Config *config.Config
 	Client *client.Client
 }
@@ -63,22 +104,18 @@ func WithOrg(id string) ClientOpt {
 	}
 }
 
-// NewClientFromConfig creates a new API client from configuration.
+// NewClientFromConfig creates a new API client for the selected installation.
 // Returns an error if not authenticated.
-func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
+func NewClientFromConfig(ctx *Context, opts ...ClientOpt) (*client.Client, error) {
 	var o clientOpts
 	for _, opt := range opts {
 		opt(&o)
 	}
 
-	cfg, err := config.LoadConfig()
+	cfg := ctx.Config
+	apiKey, err := cfg.RequireAPIKey()
 	if err != nil {
-		return nil, fmt.Errorf("failed to load config: %w", err)
-	}
-
-	creds, err := config.LoadCredentials()
-	if err != nil {
-		return nil, err //nolint:wrapcheck // ErrNotAuthenticated is shown to the user as-is
+		return nil, err //nolint:wrapcheck // names the installation and the login command
 	}
 
 	err = cfg.Resolve(context.Background())
@@ -91,7 +128,7 @@ func NewClientFromConfig(opts ...ClientOpt) (*client.Client, error) {
 		orgID = cfg.Organization
 	}
 
-	return client.New(creds.APIKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
+	return client.New(apiKey, cfg.APIEndpoint, cfg.AuthnURL, orgID), nil
 }
 
 // NewClientFromConfigWithOrg creates a new API client scoped to the active organization.
@@ -105,7 +142,7 @@ func NewClientFromConfigWithOrg(ctx *Context) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewClientFromConfig(WithOrg(orgID))
+	return NewClientFromConfig(ctx, WithOrg(orgID))
 }
 
 // activeOrg resolves the organization ID as NewClientFromConfigWithOrg does.

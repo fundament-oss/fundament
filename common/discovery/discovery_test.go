@@ -242,3 +242,47 @@ func TestFetchRejectsIssuerWithQueryFragmentOrUserinfo(t *testing.T) {
 	_, err := Fetch(t.Context(), nil, server.URL)
 	require.ErrorContains(t, err, "does not match")
 }
+
+func TestCanonicalURL(t *testing.T) {
+	tests := map[string]struct {
+		raw  string
+		want string
+	}{
+		"upper case":          {"https://Fundament-PoC.nl", "https://fundament-poc.nl"},
+		"default port":        {"https://fundament-poc.nl:443", "https://fundament-poc.nl"},
+		"trailing slash":      {"https://fundament-poc.nl/", "https://fundament-poc.nl"},
+		"all of them":         {"HTTPS://Fundament-PoC.nl:443/", "https://fundament-poc.nl"},
+		"other port kept":     {"https://fundament.localhost:8443", "https://fundament.localhost:8443"},
+		"loopback http":       {"http://localhost:8080", "http://localhost:8080"},
+		"loopback http port":  {"http://127.0.0.1:80/", "http://127.0.0.1"},
+		"padded default port": {"https://fundament-poc.nl:0443", "https://fundament-poc.nl"},
+		"padded other port":   {"https://fundament.localhost:08443", "https://fundament.localhost:8443"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := CanonicalURL(tc.raw)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestCanonicalURLRefuses(t *testing.T) {
+	tests := map[string]struct {
+		raw     string
+		wantErr string
+	}{
+		"path":           {"https://fundament-poc.nl/api", "must not have a path"},
+		"http to a host": {"http://fundament-poc.nl", "http is only allowed for localhost"},
+		"no scheme":      {"fundament-poc.nl", "must be an absolute URL"},
+		"query":          {"https://fundament-poc.nl?x=1", "must not have credentials, a query or a fragment"},
+		"credentials":    {"https://user@fundament-poc.nl", "must not have credentials, a query or a fragment"},
+		"other scheme":   {"ftp://fundament-poc.nl", "scheme must be https"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := CanonicalURL(tc.raw)
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
