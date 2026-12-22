@@ -140,7 +140,7 @@ export default class PluginListingEditComponent implements OnInit {
     if (listing.tags.length > MAX_TAGS) {
       errors['tags'] = `Add at most ${MAX_TAGS} tags.`;
     } else {
-      const long = listing.tags.find((tag) => tag.length > MAX_TAG_LENGTH);
+      const long = listing.tags.find((tag) => [...tag].length > MAX_TAG_LENGTH);
       if (long) errors['tags'] = `"${long}" is longer than ${MAX_TAG_LENGTH} characters.`;
     }
     if (listing.image.length > MAX_IMAGE) {

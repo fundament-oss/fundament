@@ -147,7 +147,10 @@ export function createDemoRegistryTransport(): Transport {
       },
       listTags: async () => {
         await delay(80);
-        const tags = new Set(fx.authoredPlugins.flatMap((plugin) => plugin.tags));
+        const tags = new Set([
+          ...fx.plugins.flatMap((plugin) => plugin.tags),
+          ...fx.authoredPlugins.flatMap((plugin) => plugin.tags),
+        ]);
         return create(ListTagsResponseSchema, { tags: [...tags].sort() });
       },
     });
