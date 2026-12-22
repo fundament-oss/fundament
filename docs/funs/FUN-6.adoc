@@ -90,6 +90,16 @@ Because the API is a contract with multiple clients, breaking changes must be:
 * Versioned appropriately (new version or deprecation period)
 * Communicated to API consumers
 
+==== While the API is not yet stable
+
+Fundament has no stable release yet, so a breaking change does not need a new version or a deprecation period. It does have to be deliberate and declared:
+
+* CI runs `buf breaking` on every pull request against its base branch, with the `WIRE_JSON` rules: a change fails the check when a client or server built from an older revision would no longer understand the wire or JSON format.
+* A removed field keeps its number and name `reserved`, so neither is reused with another meaning.
+* A pull request that breaks a contract on purpose carries the `breaking-change` label. The check then reports the findings as warnings and passes; without the label it fails.
+
+Once an API is declared stable, the label stops being enough and the three rules above apply in full.
+
 == Current API Design
 
 This section documents the API specifications in Fundament.

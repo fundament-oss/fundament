@@ -1,0 +1,65 @@
+name: Buf breaking
+
+# Its own workflow, so that adding or removing a label re-runs only this check.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  buf-breaking:
+    # Compares the contracts in the pull request with those on its base branch.
+    # Breaking changes are allowed in this phase (FUN-6), but have to be
+    # declared with the breaking-change label.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The base branch has to be present to compare against.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: just aqua:bufbuild/buf
+
+      - name: Run buf breaking
+        env:
+          BASE_REV: origin/${{ github.base_ref }}
+          DECLARED: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
+        run: |
+          status=0
+          mise exec just aqua:bufbuild/buf -- just buf-breaking "$BASE_REV" > output.txt || status=$?
+          cat output.txt
+
+          # Findings are the lines of the form path:line:column:message.
+          finding='^([^:]+\.proto):([0-9]+):([0-9]+):(.*)$'
+          if ! grep -Eq "$finding" output.txt; then
+            # No findings: passed, or buf itself failed.
+            exit "$status"
+          fi
+
+          level=error
+          if [ "$DECLARED" = "true" ]; then
+            level=warning
+          fi
+          grep -E "$finding" output.txt | sed -E "s/$finding/::$level file=\1,line=\2,col=\3::\4/"
+
+          {
+            echo "### Breaking changes to the protobuf contracts"
+            echo
+            grep -E "$finding" output.txt | sed -E "s/$finding/- \`\1:\2\` \4/"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$DECLARED" = "true" ]; then
+            echo "Declared with the breaking-change label."
+            exit 0
+          fi
+          echo "::error::Breaking changes to the protobuf contracts. If they are intended, add the breaking-change label to this pull request. A deleted field needs its number and name reserved."
+          exit 1
