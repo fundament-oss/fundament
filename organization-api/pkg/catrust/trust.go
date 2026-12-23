@@ -49,7 +49,7 @@ func (t *Trust) TransportFor(shootCAPEM []byte) *http.Transport {
 	// A SystemCertPool-derived pool keeps platform verification on
 	// darwin/windows (crypto/x509 verify.go), so RootCAs can always be set.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}
 	return transport
 }
 

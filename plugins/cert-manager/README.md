@@ -28,6 +28,24 @@ In a ClusterIssuer, such a solver lets everyone who can create a Certificate pas
 
 See [cert-manager: Gateway](https://cert-manager.io/docs/usage/gateway/) and [HTTP01 with Gateway API](https://cert-manager.io/docs/configuration/acme/http01/#configuring-the-http-01-gateway-api-solver).
 
+## Private keys
+
+cert-manager makes an RSA 2048 key when a Certificate does not set `privateKey`.
+[FUN-25](../../docs/funs/FUN-25.adoc) does not allow RSA 2048,
+ECDSA P-256 or Ed25519, so set RSA 3072 or more, or ECDSA P-384:
+
+```yaml
+spec:
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+```
+
+For a Gateway's certificates, set the annotations `cert-manager.io/private-key-algorithm: ECDSA`
+and `cert-manager.io/private-key-size: "384"` on the Gateway. cert-manager cannot make ML-DSA
+keys yet.
+
 ## Flow
 
 After steps 1–3 of [Testing plugins locally](../../docs/developer/plugins/testing-plugins-locally.md), from the repository root:

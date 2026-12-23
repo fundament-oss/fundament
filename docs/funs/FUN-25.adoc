@@ -1,0 +1,98 @@
+:showtitle:
+:toc: left
+:numbered:
+:icons: font
+:sidebar-order: 25
+:state: prediscussion
+
+= FUN-25 Post-quantum cryptography
+
+== Introduction
+
+In December 2026, new security guidance called for an immediate acceleration of the transition to post-quantum cryptography, following recent cryptographic discoveries. The guidance asks for an inventory of every algorithm used for key establishment, signatures and certificates, and does not approve DSA, elliptic curves other than P-384 and P-521, EdDSA, deprecated Diffie-Hellman groups and pairing-based cryptography. It accepts hybrid key exchange and asks for RSA 3072 or P-384 as the base size for roots.
+
+An analysis of the guidance draws three conclusions from it:
+
+* 256-bit elliptic curves (P-256, Curve25519: X25519 and Ed25519) are "likely broken or significantly weaker than we thought";
+* RSA and P-384 "might be fine as an interim solution", but only as a stopgap;
+* ML-KEM and ML-DSA "are doing fine" and should be adopted "much quicker than we had planned".
+
+The analysis reads the guidance as pointing to a classical attack on elliptic curves, not a quantum computer. If that is right, the threat applies today and not at some future date. Neither the guidance nor the analysis mentions symmetric cryptography (AES, ChaCha20, SHA-2, HMAC): even a quantum computer only halves its security level, so 256-bit keys and secrets stay safe.
+
+European guidance already pointed in this direction, on a slower timeline: the NIS Cooperation Group's coordinated implementation roadmap for the transition to post-quantum cryptography (2025) asks member states to start the transition by the end of 2026, and the Dutch PQC Migration Handbook (AIVD, CWI and TNO) describes how. A sovereign platform for government workloads (link:/adr/0017-cloud-sovereignty-certification[ADR-0017]) cannot rely on algorithms that may already be broken, and under link:/adr/0016-compliance-by-design[ADR-0016] the choice of algorithms is a compliance requirement and an input to architecture, not something left to each component's defaults.
+
+This FUN sets the algorithms Fundament uses, the exceptions it accepts until its dependencies catch up, and what changes in each component.
+
+== Where Fundament stands
+
+Fundament's own tokens are HMAC-SHA256 (HS256), and its API keys and digests are SHA-256; none of that is affected. Its exposure is in what it depends on: TLS at the Gateway, the identity provider's ID token signatures, the ServiceAccount token signatures of the shoots (link:/funs/fun-22[FUN-22]), Sigstore signatures in CI, and the keys of certificates that tenants issue with the cert-manager plugin. The link:/docs/developer/fundament/cryptography[cryptography inventory] lists every use with its status.
+
+== Algorithms
+
+Key exchange moves to post-quantum now, because that is where support is already broad: TLS 1.3 with `X25519MLKEM768` in current browsers, Go, OpenSSL 3.5 and OpenSSH 10. Signatures with our own keys move to ML-DSA as soon as they change. Where a dependency cannot produce anything better yet, larger classical keys are the stopgap.
+
+A component that cannot meet the "Required" column uses the "Interim" column and is listed with its reason in the link:/docs/developer/fundament/cryptography[cryptography inventory].
+
+[cols="2,3,3,3"]
+|===
+| Use | Required | Interim | Not allowed
+
+| Key exchange (TLS)
+| TLS 1.3 with `X25519MLKEM768`, `SecP384r1MLKEM1024` or `MLKEM1024`
+| `secp384r1` for clients without ML-KEM
+| TLS 1.2 and lower; `X25519` or `secp256r1` on their own; finite-field Diffie-Hellman
+
+| Signatures with our own keys (tokens, internal PKI, artifact signing)
+| ML-DSA-65 or ML-DSA-87
+| RSA with at least 3072 bits, ECDSA P-384
+| Ed25519, ECDSA P-256, RSA 2048, DSA
+
+| WebPKI server certificates
+| ML-DSA, once browsers accept it
+| RSA with at least 3072 bits, ECDSA P-384
+| ECDSA P-256, Ed25519, RSA 2048
+
+| SSH to machines that Fundament operates
+| `mlkem768x25519-sha256` key exchange (OpenSSH 10); `ssh-mldsa44-ed25519` host and user keys (OpenSSH 10.6)
+| `ecdsa-sha2-nistp384` and RSA host and user keys with at least 3072 bits
+| `ssh-ed25519`, `ecdsa-sha2-nistp256` and RSA below 3072 bits
+
+| Symmetric encryption, MACs and hashes
+| AES-256-GCM, ChaCha20-Poly1305, AES-256-CTR with HMAC-SHA256 (encrypt-then-MAC), HMAC-SHA256 with a secret of at least 256 bits, SHA-256 or stronger
+|
+| MD5, SHA-1, keys or secrets shorter than 256 bits
+|===
+
+A hybrid such as `X25519MLKEM768` or `ssh-mldsa44-ed25519` is allowed even though it contains a curve that is not allowed on its own: it stays secure as long as either half holds.
+
+ML-KEM-768 inside `X25519MLKEM768` is enough for Fundament. The strictest profiles ask for the largest parameter sets, ML-KEM-1024 and ML-DSA-87, but those are written for the most sensitive systems, and the hybrid is what clients support today. The hybrid with that size, `SecP384r1MLKEM1024`, is in Go and OpenSSL 3.5 but not in browsers, so a server can offer it but not require it.
+
+P-521 is not in the table, although the guidance allows it: Chrome does not support it in TLS and Let's Encrypt does not issue certificates for it, so it would add configuration without adding clients.
+
+== Crypto agility
+
+Every key and certificate must be replaceable without a release: algorithm and key size are configuration, and rotating them is a documented operation. Being able to update is the one piece of advice that holds whatever the next weeks bring.
+
+== Consequences
+
+* *Gateway.* The Gateway owner configures TLS as in the table. The chart's README lists it under "Gateway and HTTPS", with commands to check it.
+* *Fundament's tokens.* The asymmetric signing key that link:/funs/fun-17[FUN-17] plans for authn-api is ML-DSA: ES256 and EdDSA are not allowed, and RS256 would only be interim. HS256 stays acceptable until then, provided `JWT_SECRET` has at least 256 bits of entropy. The services do not check that yet, so the inventory lists it as an action.
+* *Tokens we do not sign.* The identity provider's ID tokens, the shoots' ServiceAccount tokens (link:/funs/fun-22[FUN-22]) and Sigstore signatures are exceptions until those projects support ML-DSA. The inventory records the algorithm and key size of each; where the dependency lets us choose, it has to reach the Interim column. Sigstore's P-256 does not, and cannot be changed by us.
+* *Supply chain.* The SLSA provenance that link:/adr/0020-supply-chain-security-certification[ADR-0020] requires is signed with an algorithm from the table.
+* *Tenant certificates.* The cert-manager plugin documents RSA 3072 or ECDSA P-384 as the private key; cert-manager's own default is RSA 2048.
+* *Inventory.* The link:/docs/developer/fundament/cryptography[cryptography inventory] is kept up to date: a change that adds a use of cryptography adds a row.
+* *Review.* This FUN is revisited when NIST, NCSC-NL or other agencies publish follow-up guidance, and when a dependency gains ML-DSA support.
+
+== Alternatives
+
+*Wait for follow-up guidance.* No work now, and NIST, NCSC-NL and other agencies may publish more specific guidance in the coming weeks. Rejected: if the elliptic curves are broken, every TLS session recorded today can be decrypted later and every signature can be forged now. The guidance so far all points the same way, so waiting buys little.
+
+*Post-quantum only, now.* No dependency on any classical algorithm, and it uses the largest parameter sets (ML-KEM-1024, ML-DSA-87). Rejected because it cannot be met: browsers do not yet accept ML-DSA certificates in the WebPKI, pure ML-KEM key exchange has less client support than the hybrid, and Kubernetes, Gardener, Keycloak and Sigstore cannot produce ML-DSA signatures yet.
+
+== Related
+
+* link:/funs/fun-3[FUN-3 Security Principles], whose cryptography principle points here.
+* link:/funs/fun-17[FUN-17 Plugin Authorization], the planned asymmetric signing key.
+* link:/funs/fun-22[FUN-22 Cluster Workload Identity], the shoots' token signatures as an exception.
+* link:/adr/0016-compliance-by-design[ADR-0016 Compliance by design], link:/adr/0017-cloud-sovereignty-certification[ADR-0017 Cloud sovereignty certification] and link:/adr/0020-supply-chain-security-certification[ADR-0020 Supply chain security certification].
+* link:/docs/developer/fundament/cryptography[Cryptography inventory].
