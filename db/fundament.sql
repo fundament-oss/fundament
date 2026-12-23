@@ -69,7 +69,7 @@ CREATE TABLE tenant.organizations (
 	CONSTRAINT organizations_ck_quota_clusters CHECK (quota_clusters >= 0)
 );
 -- ddl-end --
-COMMENT ON COLUMN tenant.organizations.listed_publicly IS E'Whether the public platform overview (FUN-23) names this organization. Not read for now: until the fieldlab is over every organization is listed.';
+COMMENT ON COLUMN tenant.organizations.listed_publicly IS E'Whether the public platform overview (FUN-23) names this organization. Every live organization is counted there; one that is not listed appears without its name and alias.';
 -- ddl-end --
 ALTER TABLE tenant.organizations OWNER TO fun_owner;
 -- ddl-end --
@@ -4097,15 +4097,17 @@ $function$
 -- The public platform page (FUN-23) reads through here only: its role has no
 -- table grants, so names and counts are all it can ever see. Counts follow the
 -- chain organization -> cluster -> project -> namespace with every level live.
--- Every live organization is named, the system organization never. Until the
--- fieldlab is over listed_publicly is not read: everyone is listed by default.
+-- Every live organization is counted, the system organization never. Only an
+-- organization that set listed_publicly is named: for every other one the name
+-- and alias are NULL. The rows are ordered by size, so their order says no
+-- more about who is unnamed than the counts already do.
 -- plpgsql, not sql: a sql body is checked at CREATE, and trek's diff creates
 -- functions before the columns they read, so a sql body here cannot migrate.
 BEGIN
 RETURN QUERY
 SELECT
-    tenant.organizations.name,
-    tenant.organizations.alias,
+    CASE WHEN tenant.organizations.listed_publicly THEN tenant.organizations.name END,
+    CASE WHEN tenant.organizations.listed_publicly THEN tenant.organizations.alias END,
     count(DISTINCT tenant.clusters.id),
     count(DISTINCT tenant.projects.id),
     count(DISTINCT tenant.namespaces.id)
@@ -4121,8 +4123,11 @@ LEFT JOIN tenant.namespaces
     AND tenant.namespaces.deleted IS NULL
 WHERE tenant.organizations.deleted IS NULL
     AND tenant.organizations.id <> tenant.system_organization_id()
-GROUP BY tenant.organizations.id, tenant.organizations.name, tenant.organizations.alias
-ORDER BY tenant.organizations.alias, tenant.organizations.name;
+GROUP BY tenant.organizations.id, tenant.organizations.name, tenant.organizations.alias, tenant.organizations.listed_publicly
+-- By position: the output columns share their names with the OUT parameters.
+-- Unnamed rows with equal counts are indistinguishable, so how they tie
+-- reveals nothing.
+ORDER BY 3 DESC, 4 DESC, 5 DESC, 2 NULLS LAST, 1 NULLS LAST;
 END;
 $function$;
 -- ddl-end --

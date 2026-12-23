@@ -126,6 +126,10 @@ func TestOverviewCountsLiveRowsOnly(t *testing.T) {
 	seed.Cluster(gone, "orphaned")
 	seed.SoftDelete("organizations", gone)
 
+	// Unlisted organizations go out unnamed, so listing the system
+	// organization is what lets the check below see it if it ever leaks in.
+	seed.ListPublicly(testpg.SystemOrganizationID)
+
 	resp, _, _ := getOverview(t, newServer(t, env))
 
 	got := findOrganization(resp, "counted")
@@ -152,30 +156,41 @@ func TestOverviewCountsLiveRowsOnly(t *testing.T) {
 	assert.NotNil(t, resp.GetGeneratedAt())
 }
 
-// Until the fieldlab is over every live organization is listed (FUN-23),
-// whether or not listed_publicly is set, and the totals add up all of them.
-func TestOverviewListsEveryOrganization(t *testing.T) {
+// Every live organization is counted (FUN-23), but only one that set
+// listed_publicly is named: the others go out without name and alias, and the
+// rows are ordered by size, not by anything that would hint at who they are.
+func TestOverviewNamesListedOrganizationsOnly(t *testing.T) {
 	env := testpg.NewEnv(t, testDBPort)
 	seed := env.Seed(t)
+	seed.ClearOrganizations()
 
-	listed := seed.Organization("listed", "Listed Org")
+	listed := seed.Organization("listed-org", "Listed Org")
 	seed.ListPublicly(listed)
 	seed.Cluster(listed, "listed-cluster")
-	unlisted := seed.Organization("unlisted", "Unlisted Org")
-	seed.Cluster(unlisted, "unlisted-cluster")
+	unlisted := seed.Organization("unlisted-org", "Unlisted Org")
+	seed.Cluster(unlisted, "unlisted-cluster-1")
+	seed.Cluster(unlisted, "unlisted-cluster-2")
 
 	resp, _, body := getOverview(t, newServer(t, env))
 
-	require.NotNil(t, findOrganization(resp, "listed"))
-	require.NotNil(t, findOrganization(resp, "unlisted"), "listed_publicly is not read for now")
-	assert.Contains(t, body, "Unlisted Org")
+	organizations := resp.GetOrganizations()
+	require.Len(t, organizations, 2)
 
-	var clusters int32
-	for _, o := range resp.GetOrganizations() {
-		clusters += o.GetClusters()
-	}
-	assert.Len(t, resp.GetOrganizations(), int(resp.GetTotals().GetOrganizations()))
-	assert.Equal(t, clusters, resp.GetTotals().GetClusters())
+	// The unlisted organization runs more clusters, so it comes first.
+	assert.Empty(t, organizations[0].GetName())
+	assert.Empty(t, organizations[0].GetAlias())
+	assert.Equal(t, int32(2), organizations[0].GetClusters())
+
+	assert.Equal(t, "listed-org", organizations[1].GetName())
+	assert.Equal(t, "Listed Org", organizations[1].GetAlias())
+	assert.Equal(t, int32(1), organizations[1].GetClusters())
+
+	assert.NotContains(t, body, "unlisted-org")
+	assert.NotContains(t, body, "Unlisted Org")
+
+	totals := resp.GetTotals()
+	assert.Equal(t, int32(2), totals.GetOrganizations())
+	assert.Equal(t, int32(3), totals.GetClusters())
 }
 
 // The page shows names and counts only: nothing that names a cluster,

@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import PlatformOverviewComponent, { matchesQuery, tilesFor } from './platform-overview.component';
+import PlatformOverviewComponent, {
+  isNamed,
+  matchesQuery,
+  tilesFor,
+} from './platform-overview.component';
 import { PLATFORM_OVERVIEW } from '../../connect/tokens';
 import { TitleService } from '../title.service';
 import { ConfigService } from '../config.service';
@@ -28,6 +32,13 @@ const zwolle = create(OrganizationOverviewSchema, {
   clusters: 1,
   projects: 4,
   namespaces: 9,
+});
+
+// An organization that did not opt in: the backend sends it without a name.
+const anonymous = create(OrganizationOverviewSchema, {
+  clusters: 2,
+  projects: 5,
+  namespaces: 11,
 });
 
 const response = create(GetPlatformOverviewResponseSchema, {
@@ -94,6 +105,20 @@ describe('PlatformOverviewComponent', () => {
     expect(element.textContent).toContain('As of');
   });
 
+  it('shows an organization that did not opt in as anonymous, and offers no filter without names', async () => {
+    const onlyAnonymous = create(GetPlatformOverviewResponseSchema, {
+      organizations: [anonymous],
+      totals: { organizations: 1, clusters: 2, projects: 5, namespaces: 11 },
+    });
+    const fixture = await render({ getPlatformOverview: () => of(onlyAnonymous) });
+    const element: HTMLElement = fixture.nativeElement;
+
+    const cell = element.querySelector('nldd-table-row:not([slot="header"]) nldd-text-cell');
+    expect(cell?.getAttribute('text')).toBe('Anonymous organization');
+    expect(cell?.hasAttribute('supporting-text')).toBe(false);
+    expect(element.querySelector('nldd-search-field')).toBeNull();
+  });
+
   it('filters the table by name or alias', async () => {
     const fixture = await render({ getPlatformOverview: () => of(response) });
 
@@ -117,6 +142,13 @@ describe('PlatformOverviewComponent', () => {
     const banner = fixture.nativeElement.querySelector('nldd-banner');
     expect(banner?.getAttribute('text')).toBe('Overview not loaded');
     expect(fixture.nativeElement.querySelector('nldd-table')).toBeNull();
+  });
+});
+
+describe('isNamed', () => {
+  it('tells a named organization from an anonymous one', () => {
+    expect(isNamed(utrecht)).toBe(true);
+    expect(isNamed(anonymous)).toBe(false);
   });
 });
 

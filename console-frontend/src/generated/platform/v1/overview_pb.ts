@@ -38,7 +38,7 @@ export type GetPlatformOverviewResponse = Message<"platform.v1.GetPlatformOvervi
   totals?: PlatformTotals | undefined;
 
   /**
-   * Ordered by alias, then name.
+   * Largest first: by clusters, then projects, then namespaces.
    *
    * @generated from field: repeated platform.v1.OrganizationOverview organizations = 20;
    */
@@ -99,6 +99,9 @@ export const PlatformTotalsSchema: GenMessage<PlatformTotals> = /*@__PURE__*/
  */
 export type OrganizationOverview = Message<"platform.v1.OrganizationOverview"> & {
   /**
+   * Name and alias are empty unless the organization is listed publicly: every
+   * organization is counted, but only those that opted in are named.
+   *
    * @generated from field: string name = 10;
    */
   name: string;
@@ -133,9 +136,9 @@ export const OrganizationOverviewSchema: GenMessage<OrganizationOverview> = /*@_
 
 /**
  * OverviewService serves the public platform page (FUN-23). It is anonymous
- * and reads only through tenant.platform_overview(), so it returns
- * organization names and live counts and nothing else: no ids, and no cluster,
- * project or namespace names.
+ * and reads only through tenant.platform_overview(), so it returns live counts
+ * and the names of organizations that are listed publicly, and nothing else:
+ * no ids, and no cluster, project or namespace names.
  *
  * @generated from service platform.v1.OverviewService
  */
