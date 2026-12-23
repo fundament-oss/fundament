@@ -279,6 +279,8 @@ organizationApi:
 
 # Kube Proxy (Kubernetes API proxy for frontend)
 kubeApiProxy:
+  # Only hot reload needs this off: it copies edited sources into the container.
+  readOnlyRootFilesystem: true
   enabled: false
   replicas: 1
   resources: {}

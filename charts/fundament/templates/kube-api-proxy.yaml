@@ -60,8 +60,7 @@ spec:
               value: {{ include "fundament.openfga.storeName" $ }}
           securityContext:
             allowPrivilegeEscalation: false
-            # Hot reload copies edited sources into the container.
-            readOnlyRootFilesystem: {{ not $.Values.hotreload.enabled }}
+            readOnlyRootFilesystem: {{ $.Values.kubeApiProxy.readOnlyRootFilesystem }}
             capabilities:
               drop: [ALL]
           volumeMounts:

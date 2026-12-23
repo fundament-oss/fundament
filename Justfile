@@ -290,6 +290,10 @@ dev-hotreload *projects_and_flags:
             | (.profiles[] | select(.name == "hotreload").patches) |= map(select(((.path | capture("^/build/artifacts/(?P<i>[0-9]+)/")
             | $a[.i | to_number].image) // "") as $img | $off | any_c(. == $img) | not))' \
             skaffold.yaml > "$config"
+        if [[ ",$off," == *,kube-api-proxy,* ]]; then
+            # Its production image keeps the read-only filesystem that values-hotreload.yaml turns off
+            yq -i '.deploy.helm.releases[0].setValues["kubeApiProxy.readOnlyRootFilesystem"] = "true"' "$config"
+        fi
     fi
     just dev --filename "$config" --profile hotreload "$@"
 
