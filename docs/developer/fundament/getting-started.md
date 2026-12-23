@@ -7,7 +7,7 @@ sidebar:
 
 ## Prerequisites
 
-- [Mise](https://mise.jdx.dev): installs the pinned `just`, `k3d`, `kubectl`, `helm`, `skaffold`, `mkcert`, `go` and `bun` from `mise.toml`
+- [Mise](https://mise.jdx.dev): installs the pinned `just`, `k3d`, `kubectl`, `helm`, `skaffold`, `yq` (mikefarah v4), `mkcert`, `go` and `bun` from `mise.toml`
 - [Docker](https://www.docker.com) or [Podman](https://podman.io) with at least 16 GiB of memory; 24 GiB recommended when you also run the plugin sandbox
 - `certutil` (NSS tools), which `mkcert` needs to install the local CA:
 
@@ -78,7 +78,7 @@ just dev-hotreload
   - Adding, moving or deleting a file rebuilds the image and redeploys.
 - Every deploy resets the databases to the test data.
 - `Ctrl-C` stops watching; the deployment keeps running.
-- Short on memory? List deployments that should run their production image instead of hot-reloading: on macOS/Linux, `FUNDAMENT_DEV_DISABLED_HOTRELOAD=marketplace-registry-frontend,marketplace-admin-frontend just dev-hotreload`; in PowerShell, `$env:FUNDAMENT_DEV_DISABLED_HOTRELOAD = "marketplace-registry-frontend,marketplace-admin-frontend"; just dev-hotreload`. This saves about 2GB. Their code is then not hot-reloaded, and every edit to it rebuilds the image.
+- Short on memory? Hot-reload only what you work on, see [Hot-reload one project](#hot-reload-one-project).
 - It runs in mock mode: clusters exist only in the database. For real clusters, see [Test environment](./test-env.md).
 
 The cluster runs on the docker network `k3d-fundament`, subnet `172.19.0.0/16`. If another network on your machine uses that range, creating it fails; set `FUNDAMENT_K3D_SUBNET` to a free subnet, e.g. `export FUNDAMENT_K3D_SUBNET=172.29.0.0/16` in your shell profile or `$env:FUNDAMENT_K3D_SUBNET = "172.29.0.0/16"` in `$PROFILE`, and run `just cluster-start` again. It is read whenever the network is created, also after `just cluster-delete`; an existing network keeps the subnet it has.
@@ -88,6 +88,28 @@ A cluster created while its ports were published on every network address keeps 
 A cluster created before the local edge moved to Envoy Gateway cannot run the chart. `cluster-start` detects it and stops; recreate it with `just cluster-delete && just cluster-create`.
 
 To check the production images (the Dockerfiles CI builds), run `just dev` once and stop it with `Ctrl-C`: it rebuilds and redeploys on every file change.
+
+### Hot-reload one project
+
+Hot-reloading every component takes a lot of memory. Name one or more projects to hot-reload only their components:
+
+```shell
+just dev-hotreload                # every component
+just dev-hotreload dcim           # one project
+just dev-hotreload console dcim   # several
+```
+
+| Project | Hot-reloaded components |
+|---|---|
+| `console` | `console-frontend`, `organization-api`, `authn-api`, `dcim-authn-api`, `authz-worker`, `cluster-worker`, `kube-api-proxy`, `plugin-proxy`, `marketplace-catalog-api`, `platform-public-api` |
+| `marketplace` | `marketplace-frontend`, `marketplace-registry-frontend`, `marketplace-admin-frontend`, `marketplace-catalog-api`, `marketplace-registry-api`, `marketplace-admin-api`, `authn-api`, `dcim-authn-api`, `organization-api` |
+| `dcim` | `dcim-frontend`, `dcim-api`, `dcim-authn-api`, `platform-admin-api` |
+
+- The other components still run, from their production image. Edits to them, also through shared code such as `common/`, are ignored until you restart the command.
+- Edits to `db/` and the Helm chart still redeploy.
+- `docs-frontend` is in no project; it hot-reloads only without a project.
+- Skaffold flags go after the projects: `just dev-hotreload dcim --tail`.
+- To leave out single components, with or without a project, list them in `FUNDAMENT_DEV_DISABLED_HOTRELOAD`: on macOS/Linux, `FUNDAMENT_DEV_DISABLED_HOTRELOAD=marketplace-registry-frontend,marketplace-admin-frontend just dev-hotreload`; in PowerShell, `$env:FUNDAMENT_DEV_DISABLED_HOTRELOAD = "marketplace-registry-frontend,marketplace-admin-frontend"; just dev-hotreload`. Without a project, every edit to a component you leave out rebuilds its image and redeploys. With a project, `dcim-authn-api` left out while `authn-api` hot-reloads stays watched, because Skaffold matches image names by substring; the command warns about it.
 
 ## Open the console
 
