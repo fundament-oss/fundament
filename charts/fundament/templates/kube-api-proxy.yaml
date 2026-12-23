@@ -60,7 +60,8 @@ spec:
               value: {{ include "fundament.openfga.storeName" $ }}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Hot reload copies edited sources into the container.
+            readOnlyRootFilesystem: {{ not $.Values.hotreload.enabled }}
             capabilities:
               drop: [ALL]
           volumeMounts:
