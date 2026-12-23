@@ -66,6 +66,9 @@ const (
 	// PublicationServiceListCategoriesProcedure is the fully-qualified name of the PublicationService's
 	// ListCategories RPC.
 	PublicationServiceListCategoriesProcedure = "/registry.v1.PublicationService/ListCategories"
+	// PublicationServiceListTagsProcedure is the fully-qualified name of the PublicationService's
+	// ListTags RPC.
+	PublicationServiceListTagsProcedure = "/registry.v1.PublicationService/ListTags"
 )
 
 // PublicationServiceClient is a client for the registry.v1.PublicationService service.
@@ -92,6 +95,9 @@ type PublicationServiceClient interface {
 	// catalog rather than shared, so publishing does not depend on the
 	// public storefront being reachable.
 	ListCategories(context.Context, *v1.ListCategoriesRequest) (*v1.ListCategoriesResponse, error)
+	// The shared tag vocabulary, so the listing editor can suggest existing tags
+	// before a publisher coins a new one.
+	ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error)
 }
 
 // NewPublicationServiceClient constructs a client for the registry.v1.PublicationService service.
@@ -171,6 +177,12 @@ func NewPublicationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(publicationServiceMethods.ByName("ListCategories")),
 			connect.WithClientOptions(opts...),
 		),
+		listTags: connect.NewClient[v1.ListTagsRequest, v1.ListTagsResponse](
+			httpClient,
+			baseURL+PublicationServiceListTagsProcedure,
+			connect.WithSchema(publicationServiceMethods.ByName("ListTags")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -187,6 +199,7 @@ type publicationServiceClient struct {
 	submitPluginVersion   *connect.Client[v1.SubmitPluginVersionRequest, v1.SubmitPluginVersionResponse]
 	withdrawPluginVersion *connect.Client[v1.WithdrawPluginVersionRequest, v1.WithdrawPluginVersionResponse]
 	listCategories        *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
+	listTags              *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 }
 
 // ListPlugins calls registry.v1.PublicationService.ListPlugins.
@@ -288,6 +301,15 @@ func (c *publicationServiceClient) ListCategories(ctx context.Context, req *v1.L
 	return nil, err
 }
 
+// ListTags calls registry.v1.PublicationService.ListTags.
+func (c *publicationServiceClient) ListTags(ctx context.Context, req *v1.ListTagsRequest) (*v1.ListTagsResponse, error) {
+	response, err := c.listTags.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // PublicationServiceHandler is an implementation of the registry.v1.PublicationService service.
 type PublicationServiceHandler interface {
 	// List the calling organization's plugins.
@@ -312,6 +334,9 @@ type PublicationServiceHandler interface {
 	// catalog rather than shared, so publishing does not depend on the
 	// public storefront being reachable.
 	ListCategories(context.Context, *v1.ListCategoriesRequest) (*v1.ListCategoriesResponse, error)
+	// The shared tag vocabulary, so the listing editor can suggest existing tags
+	// before a publisher coins a new one.
+	ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error)
 }
 
 // NewPublicationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -387,6 +412,12 @@ func NewPublicationServiceHandler(svc PublicationServiceHandler, opts ...connect
 		connect.WithSchema(publicationServiceMethods.ByName("ListCategories")),
 		connect.WithHandlerOptions(opts...),
 	)
+	publicationServiceListTagsHandler := connect.NewUnaryHandlerSimple(
+		PublicationServiceListTagsProcedure,
+		svc.ListTags,
+		connect.WithSchema(publicationServiceMethods.ByName("ListTags")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/registry.v1.PublicationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PublicationServiceListPluginsProcedure:
@@ -411,6 +442,8 @@ func NewPublicationServiceHandler(svc PublicationServiceHandler, opts ...connect
 			publicationServiceWithdrawPluginVersionHandler.ServeHTTP(w, r)
 		case PublicationServiceListCategoriesProcedure:
 			publicationServiceListCategoriesHandler.ServeHTTP(w, r)
+		case PublicationServiceListTagsProcedure:
+			publicationServiceListTagsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -462,4 +495,8 @@ func (UnimplementedPublicationServiceHandler) WithdrawPluginVersion(context.Cont
 
 func (UnimplementedPublicationServiceHandler) ListCategories(context.Context, *v1.ListCategoriesRequest) (*v1.ListCategoriesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("registry.v1.PublicationService.ListCategories is not implemented"))
+}
+
+func (UnimplementedPublicationServiceHandler) ListTags(context.Context, *v1.ListTagsRequest) (*v1.ListTagsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("registry.v1.PublicationService.ListTags is not implemented"))
 }

@@ -138,7 +138,7 @@ describe('SubmissionDetailComponent', () => {
     DetailComponent = (await import('./submission-detail.component')).default;
   });
 
-  it('renders the logo, dark logo and each menu icon of the version as images', async () => {
+  it('renders the listing logo, dark logo and each menu icon of the version as images', async () => {
     const root = await render(submission);
 
     const sources = Array.from(root.querySelectorAll('img')).map((img) => img.getAttribute('src'));
@@ -164,7 +164,7 @@ describe('SubmissionDetailComponent', () => {
     expect(root.textContent).toContain('No dark logo');
   });
 
-  it('shows no logo previews when the version has no logo', async () => {
+  it('shows no logo previews when the listing has no logo', async () => {
     const root = await render({ ...submission, logo: '', logoDark: '' });
 
     expect(logoPreviews(root)).toEqual([]);

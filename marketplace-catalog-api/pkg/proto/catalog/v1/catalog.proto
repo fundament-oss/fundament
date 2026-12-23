@@ -50,7 +50,8 @@ message PluginSummary {
   string description_short = 40;
   // Publishing organization, resolved through ListPublishers.
   string organization_id = 50;
-  // Listing artwork (appstore.plugins.image), not a container image.
+  // Upstream container image the plugin is built around, shown for reference;
+  // the image a version runs is its manifest's.
   string image = 60;
   repeated string category_ids = 70;
   // Free-form labels with no independent identity, unlike categories.
@@ -64,8 +65,8 @@ message PluginSummary {
   // When the listing's metadata last changed (appstore.plugins.updated), not
   // when a version was published.
   google.protobuf.Timestamp updated = 120;
-  // Logo of the newest published version: a data: URI (SVG or PNG), or empty when the
-  // plugin has none. logo_dark is the dark-theme variant, empty when absent.
+  // The listing's logo, uploaded in the marketplace: a data: URI (SVG or PNG), or
+  // empty when the plugin has none. logo_dark is the dark-theme variant, empty when absent.
   // Both are inlined in every ListPlugins entry, adding up to about 44 KB per plugin.
   string logo = 130;
   string logo_dark = 140;
@@ -80,7 +81,8 @@ message PluginDetails {
   string description_short = 40;
   // See PluginSummary.organization_id.
   string organization_id = 50;
-  // Listing artwork (appstore.plugins.image), not a container image.
+  // Upstream container image the plugin is built around, shown for reference;
+  // the image a version runs is its manifest's.
   string image = 60;
   repeated string category_ids = 70;
   repeated string tags = 80;

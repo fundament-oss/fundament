@@ -34,7 +34,7 @@ Because the manifest now lives host-side, the permissions a plugin runs under ar
 
 == Icons
 
-A plugin's logo, dark logo and menu icon files are stored beside the manifest. `functl` replaces each icon path in the manifest with the file's SHA-256 digest before publishing, and the server rejects a file whose bytes don't match its digest, so the manifest hash pins the icon bytes as it pins the image.
+A plugin's menu icon files are stored beside the manifest; its logo is uploaded on the listing instead (link:/funs/fun-20[FUN-20]). `functl` replaces each icon path in the manifest with the file's SHA-256 digest before publishing, and the server rejects a file whose bytes don't match its digest, so the manifest hash pins the icon bytes as it pins the image.
 
 == The definition fetch is a cross-cluster call
 

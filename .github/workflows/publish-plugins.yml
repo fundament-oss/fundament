@@ -66,7 +66,7 @@ jobs:
 
       # The definition comes from the commit the image was built from, so the
       # published RBAC and console surface match the code in the image. The whole
-      # plugin directory is extracted because the definition's logo paths are
+      # plugin directory is extracted because the definition's menu icon paths are
       # relative to it.
       - name: Stamp the definition
         id: definition

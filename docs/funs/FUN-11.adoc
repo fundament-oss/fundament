@@ -39,16 +39,12 @@ metadata:
   version: v1.17.2
   description: Automated TLS certificate management for Kubernetes using cert-manager.
   author: Fundament
+  authorUrl: https://fundament.io
   license: Apache-2.0
-  icon: shield-check-mark
   urls:
     homepage: https://cert-manager.io
     repository: https://github.com/cert-manager/cert-manager
     documentation: https://cert-manager.io/docs
-  tags:
-    - certificates
-    - tls
-    - security
 spec:
   permissions:
     capabilities:
@@ -106,7 +102,7 @@ The definition is validated by `plugin-sdk/pluginruntime/LoadDefinition()` which
 
 === Definition structure
 
-* **metadata** (top-level): Identifying information (name, displayName, version, description, author, license, icon, iconDark, urls, tags). `icon` is a built-in icon name or, once published, the digest of a logo file; `iconDark` is an optional dark-mode logo file.
+* **metadata** (top-level): Identifying information (name, displayName, version, description, author, authorUrl, license, urls). The logo, tags and categories are not declared here: they are edited on the listing (link:/funs/fun-20[FUN-20]), and a definition that sets `icon`, `iconDark`, `tags` or `categories` is refused on push.
 * **spec**: Behavioral configuration of the plugin, containing the fields below.
 * **permissions**: What the plugin needs from the platform.
 ** `capabilities`: Simple string list (e.g. `internet_access`).
@@ -253,7 +249,7 @@ Project lists use a kube-api-proxy filter:
 
 The plugin SDK passes `projectId` in the `fundament:init` context on project pages, and `fundament.k8s.list({..., projectId})` adds `fundamentProjectId` to the request.
 
-Each menu entry can enable list, detail, and create views and can set its own icon; an entry without one shows a placeholder. A plugin without a logo shows a generic icon.
+Each menu entry can enable list, detail, and create views and can set its own icon; an entry without one shows a placeholder. A plugin without an uploaded logo shows a generic icon.
 
 The Plugin Runtime may serve console UI assets at `/console/` (via the `ConsoleProvider` interface), but it does NOT proxy data. Data access goes through the normal Kubernetes API with standard RBAC.
 

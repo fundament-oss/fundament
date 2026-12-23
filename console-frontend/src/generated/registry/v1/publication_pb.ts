@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file registry/v1/publication.proto.
  */
 export const file_registry_v1_publication: GenFile = /*@__PURE__*/
-  fileDesc("Ch1yZWdpc3RyeS92MS9wdWJsaWNhdGlvbi5wcm90bxILcmVnaXN0cnkudjEiFAoSTGlzdFBsdWdpbnNSZXF1ZXN0IjsKE0xpc3RQbHVnaW5zUmVzcG9uc2USJAoHcGx1Z2lucxgKIAMoCzITLnJlZ2lzdHJ5LnYxLlBsdWdpbiIvChBHZXRQbHVnaW5SZXF1ZXN0EhsKCXBsdWdpbl9pZBgKIAEoCUIIukgFcgOwAQEiOAoRR2V0UGx1Z2luUmVzcG9uc2USIwoGcGx1Z2luGAogASgLMhMucmVnaXN0cnkudjEuUGx1Z2luIs8DChNDcmVhdGVQbHVnaW5SZXF1ZXN0EnkKBG5hbWUYCiABKAlCa7pIaLoBYQoMZG5zMTEyM2xhYmVsEh5tdXN0IGJlIGEgdmFsaWQgRE5TLTExMjMgbGFiZWwaMXRoaXMubWF0Y2hlcygnXlthLXpdKFstYS16MC05XXswLDYxfVthLXowLTldKT8kJylyAhg/EiAKDGRpc3BsYXlfbmFtZRgUIAEoCUIKukgHcgUQARj/ARIjChFkZXNjcmlwdGlvbl9zaG9ydBgeIAEoCUIIukgFcgMY/wESHQoLZGVzY3JpcHRpb24YKCABKAlCCLpIBXIDGMA+EiUKDGNhdGVnb3J5X2lkcxgyIAMoCUIPukgMkgEJEAoiBXIDsAEBEhYKBHRhZ3MYPCADKAlCCLpIBZIBAhAUEhoKBWltYWdlGEYgASgJQgu6SAjYAQFyA4gBARIjCg5yZXBvc2l0b3J5X3VybBhQIAEoCUILukgI2AEBcgOIAQESGAoHbGljZW5zZRhaIAEoCUIHukgEcgIYQBI9Cgp2aXNpYmlsaXR5GGQgASgOMh0ucmVnaXN0cnkudjEuUGx1Z2luVmlzaWJpbGl0eUIKukgHggEEEAEgACI7ChRDcmVhdGVQbHVnaW5SZXNwb25zZRIjCgZwbHVnaW4YCiABKAsyEy5yZWdpc3RyeS52MS5QbHVnaW4i7AQKE1VwZGF0ZVBsdWdpblJlcXVlc3QSGwoJcGx1Z2luX2lkGAogASgJQgi6SAVyA7ABARIgCgxkaXNwbGF5X25hbWUYFCABKAlCCrpIB3IFEAEY/wESIwoRZGVzY3JpcHRpb25fc2hvcnQYHiABKAlCCLpIBXIDGP8BEh0KC2Rlc2NyaXB0aW9uGCggASgJQgi6SAVyAxjAPhIlCgxjYXRlZ29yeV9pZHMYMiADKAlCD7pIDJIBCRAKIgVyA7ABARIWCgR0YWdzGDwgAygJQgi6SAWSAQIQFBIaCgVpbWFnZRhGIAEoCUILukgI2AEBcgOIAQESIwoOcmVwb3NpdG9yeV91cmwYUCABKAlCC7pICNgBAXIDiAEBEhgKB2xpY2Vuc2UYWiABKAlCB7pIBHICGEASSAoTZG9jdW1lbnRhdGlvbl9saW5rcxhkIAMoCzIhLm1hcmtldHBsYWNlLnYxLkRvY3VtZW50YXRpb25MaW5rQgi6SAWSAQIQFBI4CghmZWF0dXJlcxhuIAMoCzIcLm1hcmtldHBsYWNlLnYxLkZlYXR1cmVCbG9ja0IIukgFkgECEBQSPQoKdmlzaWJpbGl0eRh4IAEoDjIdLnJlZ2lzdHJ5LnYxLlBsdWdpblZpc2liaWxpdHlCCrpIB4IBBBABIAASMwoYYWxsb3dlZF9vcmdhbml6YXRpb25faWRzGIIBIAMoCUIQukgNkgEKEPQDIgVyA7ABARIeCgthdXRob3JfbmFtZRiMASABKAlCCLpIBXIDGP8BEiAKCmF1dGhvcl91cmwYlgEgASgJQgu6SAjYAQFyA4gBASI7ChRVcGRhdGVQbHVnaW5SZXNwb25zZRIjCgZwbHVnaW4YCiABKAsyEy5yZWdpc3RyeS52MS5QbHVnaW4iMgoTRGVsZXRlUGx1Z2luUmVxdWVzdBIbCglwbHVnaW5faWQYCiABKAlCCLpIBXIDsAEBIhYKFERlbGV0ZVBsdWdpblJlc3BvbnNlIjgKGUxpc3RQbHVnaW5WZXJzaW9uc1JlcXVlc3QSGwoJcGx1Z2luX2lkGAogASgJQgi6SAVyA7ABASJKChpMaXN0UGx1Z2luVmVyc2lvbnNSZXNwb25zZRIsCgh2ZXJzaW9ucxgKIAMoCzIaLnJlZ2lzdHJ5LnYxLlBsdWdpblZlcnNpb24iPgoXR2V0UGx1Z2luVmVyc2lvblJlcXVlc3QSIwoRcGx1Z2luX3ZlcnNpb25faWQYCiABKAlCCLpIBXIDsAEBIkcKGEdldFBsdWdpblZlcnNpb25SZXNwb25zZRIrCgd2ZXJzaW9uGAogASgLMhoucmVnaXN0cnkudjEuUGx1Z2luVmVyc2lvbiL5AwoaQ3JlYXRlUGx1Z2luVmVyc2lvblJlcXVlc3QSGwoJcGx1Z2luX2lkGAogASgJQgi6SAVyA7ABARLkAQoHdmVyc2lvbhgUIAEoCULSAbpIzgG6AcYBCgZzZW12ZXISfG11c3QgYmUgYSBzZW1hbnRpYyB2ZXJzaW9uLCBvcHRpb25hbGx5IHByZWZpeGVkIHdpdGggdjsgYnVpbGQgbWV0YWRhdGEgaXMgbm90IGFjY2VwdGVkIGJlY2F1c2UgaXQgaXMgbm90IHZhbGlkIGluIGFuIE9DSSB0YWcaPnRoaXMubWF0Y2hlcygnXnY/WzAtOV0rXFwuWzAtOV0rXFwuWzAtOV0rKC1bMC05QS1aYS16Li1dKyk/JCcpcgIYQBIdCghtYW5pZmVzdBgeIAEoDEILukgIegYQARiAgEASHwoNcmVsZWFzZV9ub3RlcxgoIAEoCUIIukgFcgMYwD4SDwoHcmVwbGFjZRgyIAEoCBJUCgppY29uX2ZpbGVzGDwgAygLMjYucmVnaXN0cnkudjEuQ3JlYXRlUGx1Z2luVmVyc2lvblJlcXVlc3QuSWNvbkZpbGVzRW50cnlCCLpIBZoBAhBAGjAKDkljb25GaWxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDDoCOAEiSgobQ3JlYXRlUGx1Z2luVmVyc2lvblJlc3BvbnNlEisKB3ZlcnNpb24YCiABKAsyGi5yZWdpc3RyeS52MS5QbHVnaW5WZXJzaW9uIkEKGlN1Ym1pdFBsdWdpblZlcnNpb25SZXF1ZXN0EiMKEXBsdWdpbl92ZXJzaW9uX2lkGAogASgJQgi6SAVyA7ABASJKChtTdWJtaXRQbHVnaW5WZXJzaW9uUmVzcG9uc2USKwoHdmVyc2lvbhgKIAEoCzIaLnJlZ2lzdHJ5LnYxLlBsdWdpblZlcnNpb24iQwocV2l0aGRyYXdQbHVnaW5WZXJzaW9uUmVxdWVzdBIjChFwbHVnaW5fdmVyc2lvbl9pZBgKIAEoCUIIukgFcgOwAQEiTAodV2l0aGRyYXdQbHVnaW5WZXJzaW9uUmVzcG9uc2USKwoHdmVyc2lvbhgKIAEoCzIaLnJlZ2lzdHJ5LnYxLlBsdWdpblZlcnNpb24iFwoVTGlzdENhdGVnb3JpZXNSZXF1ZXN0IkYKFkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USLAoKY2F0ZWdvcmllcxgKIAMoCzIYLm1hcmtldHBsYWNlLnYxLkNhdGVnb3J5MpgIChJQdWJsaWNhdGlvblNlcnZpY2USUAoLTGlzdFBsdWdpbnMSHy5yZWdpc3RyeS52MS5MaXN0UGx1Z2luc1JlcXVlc3QaIC5yZWdpc3RyeS52MS5MaXN0UGx1Z2luc1Jlc3BvbnNlEkoKCUdldFBsdWdpbhIdLnJlZ2lzdHJ5LnYxLkdldFBsdWdpblJlcXVlc3QaHi5yZWdpc3RyeS52MS5HZXRQbHVnaW5SZXNwb25zZRJTCgxDcmVhdGVQbHVnaW4SIC5yZWdpc3RyeS52MS5DcmVhdGVQbHVnaW5SZXF1ZXN0GiEucmVnaXN0cnkudjEuQ3JlYXRlUGx1Z2luUmVzcG9uc2USUwoMVXBkYXRlUGx1Z2luEiAucmVnaXN0cnkudjEuVXBkYXRlUGx1Z2luUmVxdWVzdBohLnJlZ2lzdHJ5LnYxLlVwZGF0ZVBsdWdpblJlc3BvbnNlElMKDERlbGV0ZVBsdWdpbhIgLnJlZ2lzdHJ5LnYxLkRlbGV0ZVBsdWdpblJlcXVlc3QaIS5yZWdpc3RyeS52MS5EZWxldGVQbHVnaW5SZXNwb25zZRJlChJMaXN0UGx1Z2luVmVyc2lvbnMSJi5yZWdpc3RyeS52MS5MaXN0UGx1Z2luVmVyc2lvbnNSZXF1ZXN0GicucmVnaXN0cnkudjEuTGlzdFBsdWdpblZlcnNpb25zUmVzcG9uc2USXwoQR2V0UGx1Z2luVmVyc2lvbhIkLnJlZ2lzdHJ5LnYxLkdldFBsdWdpblZlcnNpb25SZXF1ZXN0GiUucmVnaXN0cnkudjEuR2V0UGx1Z2luVmVyc2lvblJlc3BvbnNlEmgKE0NyZWF0ZVBsdWdpblZlcnNpb24SJy5yZWdpc3RyeS52MS5DcmVhdGVQbHVnaW5WZXJzaW9uUmVxdWVzdBooLnJlZ2lzdHJ5LnYxLkNyZWF0ZVBsdWdpblZlcnNpb25SZXNwb25zZRJoChNTdWJtaXRQbHVnaW5WZXJzaW9uEicucmVnaXN0cnkudjEuU3VibWl0UGx1Z2luVmVyc2lvblJlcXVlc3QaKC5yZWdpc3RyeS52MS5TdWJtaXRQbHVnaW5WZXJzaW9uUmVzcG9uc2USbgoVV2l0aGRyYXdQbHVnaW5WZXJzaW9uEikucmVnaXN0cnkudjEuV2l0aGRyYXdQbHVnaW5WZXJzaW9uUmVxdWVzdBoqLnJlZ2lzdHJ5LnYxLldpdGhkcmF3UGx1Z2luVmVyc2lvblJlc3BvbnNlElkKDkxpc3RDYXRlZ29yaWVzEiIucmVnaXN0cnkudjEuTGlzdENhdGVnb3JpZXNSZXF1ZXN0GiMucmVnaXN0cnkudjEuTGlzdENhdGVnb3JpZXNSZXNwb25zZUJsWmBnaXRodWIuY29tL2Z1bmRhbWVudC1vc3MvZnVuZGFtZW50L21hcmtldHBsYWNlLXJlZ2lzdHJ5LWFwaS9wa2cvcHJvdG8vZ2VuL3JlZ2lzdHJ5L3YxO3JlZ2lzdHJ5djGSAwcIAtI+AhADYghlZGl0aW9uc3DoBw", [file_buf_validate_validate, file_google_protobuf_go_features, file_marketplace_v1_common, file_registry_v1_common]);
+  fileDesc("Ch1yZWdpc3RyeS92MS9wdWJsaWNhdGlvbi5wcm90bxILcmVnaXN0cnkudjEiFAoSTGlzdFBsdWdpbnNSZXF1ZXN0IjsKE0xpc3RQbHVnaW5zUmVzcG9uc2USJAoHcGx1Z2lucxgKIAMoCzITLnJlZ2lzdHJ5LnYxLlBsdWdpbiIvChBHZXRQbHVnaW5SZXF1ZXN0EhsKCXBsdWdpbl9pZBgKIAEoCUIIukgFcgOwAQEiOAoRR2V0UGx1Z2luUmVzcG9uc2USIwoGcGx1Z2luGAogASgLMhMucmVnaXN0cnkudjEuUGx1Z2luIpIEChNDcmVhdGVQbHVnaW5SZXF1ZXN0EnkKBG5hbWUYCiABKAlCa7pIaLoBYQoMZG5zMTEyM2xhYmVsEh5tdXN0IGJlIGEgdmFsaWQgRE5TLTExMjMgbGFiZWwaMXRoaXMubWF0Y2hlcygnXlthLXpdKFstYS16MC05XXswLDYxfVthLXowLTldKT8kJylyAhg/EiAKDGRpc3BsYXlfbmFtZRgUIAEoCUIKukgHcgUQARj/ARIjChFkZXNjcmlwdGlvbl9zaG9ydBgeIAEoCUIIukgFcgMY/wESHQoLZGVzY3JpcHRpb24YKCABKAlCCLpIBXIDGMA+EiUKDGNhdGVnb3J5X2lkcxgyIAMoCUIPukgMkgEJEAoiBXIDsAEBEhwKBHRhZ3MYPCADKAlCDrpIC5IBCBAUIgRyAhhAEhcKBWltYWdlGEYgASgJQgi6SAVyAxiABBIjCg5yZXBvc2l0b3J5X3VybBhQIAEoCUILukgI2AEBcgOIAQESGAoHbGljZW5zZRhaIAEoCUIHukgEcgIYQBI9Cgp2aXNpYmlsaXR5GGQgASgOMh0ucmVnaXN0cnkudjEuUGx1Z2luVmlzaWJpbGl0eUIKukgHggEEEAEgABIdCgthdXRob3JfbmFtZRhuIAEoCUIIukgFcgMY/wESHwoKYXV0aG9yX3VybBh4IAEoCUILukgI2AEBcgOIAQEiOwoUQ3JlYXRlUGx1Z2luUmVzcG9uc2USIwoGcGx1Z2luGAogASgLMhMucmVnaXN0cnkudjEuUGx1Z2luItsEChNVcGRhdGVQbHVnaW5SZXF1ZXN0EhsKCXBsdWdpbl9pZBgKIAEoCUIIukgFcgOwAQESHQoLZGVzY3JpcHRpb24YKCABKAlCCLpIBXIDGMA+EiUKDGNhdGVnb3J5X2lkcxgyIAMoCUIPukgMkgEJEAoiBXIDsAEBEhwKBHRhZ3MYPCADKAlCDrpIC5IBCBAUIgRyAhhAEhcKBWltYWdlGEYgASgJQgi6SAVyAxiABBJIChNkb2N1bWVudGF0aW9uX2xpbmtzGGQgAygLMiEubWFya2V0cGxhY2UudjEuRG9jdW1lbnRhdGlvbkxpbmtCCLpIBZIBAhAUEjgKCGZlYXR1cmVzGG4gAygLMhwubWFya2V0cGxhY2UudjEuRmVhdHVyZUJsb2NrQgi6SAWSAQIQFBI9Cgp2aXNpYmlsaXR5GHggASgOMh0ucmVnaXN0cnkudjEuUGx1Z2luVmlzaWJpbGl0eUIKukgHggEEEAEgABIzChhhbGxvd2VkX29yZ2FuaXphdGlvbl9pZHMYggEgAygJQhC6SA2SAQoQ9AMiBXIDsAEBEhgKBGxvZ28YoAEgASgMQgm6SAZ6BBiAgAESHQoJbG9nb19kYXJrGKoBIAEoDEIJukgGegQYgIABSgQIFBAVSgQIHhAfSgQIUBBRSgQIWhBbSgYIjAEQjQFKBgiWARCXAVIMZGlzcGxheV9uYW1lUhFkZXNjcmlwdGlvbl9zaG9ydFIOcmVwb3NpdG9yeV91cmxSB2xpY2Vuc2VSC2F1dGhvcl9uYW1lUgphdXRob3JfdXJsIjsKFFVwZGF0ZVBsdWdpblJlc3BvbnNlEiMKBnBsdWdpbhgKIAEoCzITLnJlZ2lzdHJ5LnYxLlBsdWdpbiIyChNEZWxldGVQbHVnaW5SZXF1ZXN0EhsKCXBsdWdpbl9pZBgKIAEoCUIIukgFcgOwAQEiFgoURGVsZXRlUGx1Z2luUmVzcG9uc2UiOAoZTGlzdFBsdWdpblZlcnNpb25zUmVxdWVzdBIbCglwbHVnaW5faWQYCiABKAlCCLpIBXIDsAEBIkoKGkxpc3RQbHVnaW5WZXJzaW9uc1Jlc3BvbnNlEiwKCHZlcnNpb25zGAogAygLMhoucmVnaXN0cnkudjEuUGx1Z2luVmVyc2lvbiI+ChdHZXRQbHVnaW5WZXJzaW9uUmVxdWVzdBIjChFwbHVnaW5fdmVyc2lvbl9pZBgKIAEoCUIIukgFcgOwAQEiRwoYR2V0UGx1Z2luVmVyc2lvblJlc3BvbnNlEisKB3ZlcnNpb24YCiABKAsyGi5yZWdpc3RyeS52MS5QbHVnaW5WZXJzaW9uIvkDChpDcmVhdGVQbHVnaW5WZXJzaW9uUmVxdWVzdBIbCglwbHVnaW5faWQYCiABKAlCCLpIBXIDsAEBEuQBCgd2ZXJzaW9uGBQgASgJQtIBukjOAboBxgEKBnNlbXZlchJ8bXVzdCBiZSBhIHNlbWFudGljIHZlcnNpb24sIG9wdGlvbmFsbHkgcHJlZml4ZWQgd2l0aCB2OyBidWlsZCBtZXRhZGF0YSBpcyBub3QgYWNjZXB0ZWQgYmVjYXVzZSBpdCBpcyBub3QgdmFsaWQgaW4gYW4gT0NJIHRhZxo+dGhpcy5tYXRjaGVzKCdedj9bMC05XStcXC5bMC05XStcXC5bMC05XSsoLVswLTlBLVphLXouLV0rKT8kJylyAhhAEh0KCG1hbmlmZXN0GB4gASgMQgu6SAh6BhABGICAQBIfCg1yZWxlYXNlX25vdGVzGCggASgJQgi6SAVyAxjAPhIPCgdyZXBsYWNlGDIgASgIElQKCmljb25fZmlsZXMYPCADKAsyNi5yZWdpc3RyeS52MS5DcmVhdGVQbHVnaW5WZXJzaW9uUmVxdWVzdC5JY29uRmlsZXNFbnRyeUIIukgFmgECEEAaMAoOSWNvbkZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgMOgI4ASJKChtDcmVhdGVQbHVnaW5WZXJzaW9uUmVzcG9uc2USKwoHdmVyc2lvbhgKIAEoCzIaLnJlZ2lzdHJ5LnYxLlBsdWdpblZlcnNpb24iQQoaU3VibWl0UGx1Z2luVmVyc2lvblJlcXVlc3QSIwoRcGx1Z2luX3ZlcnNpb25faWQYCiABKAlCCLpIBXIDsAEBIkoKG1N1Ym1pdFBsdWdpblZlcnNpb25SZXNwb25zZRIrCgd2ZXJzaW9uGAogASgLMhoucmVnaXN0cnkudjEuUGx1Z2luVmVyc2lvbiJDChxXaXRoZHJhd1BsdWdpblZlcnNpb25SZXF1ZXN0EiMKEXBsdWdpbl92ZXJzaW9uX2lkGAogASgJQgi6SAVyA7ABASJMCh1XaXRoZHJhd1BsdWdpblZlcnNpb25SZXNwb25zZRIrCgd2ZXJzaW9uGAogASgLMhoucmVnaXN0cnkudjEuUGx1Z2luVmVyc2lvbiIXChVMaXN0Q2F0ZWdvcmllc1JlcXVlc3QiRgoWTGlzdENhdGVnb3JpZXNSZXNwb25zZRIsCgpjYXRlZ29yaWVzGAogAygLMhgubWFya2V0cGxhY2UudjEuQ2F0ZWdvcnkiEQoPTGlzdFRhZ3NSZXF1ZXN0IiAKEExpc3RUYWdzUmVzcG9uc2USDAoEdGFncxgKIAMoCTLhCAoSUHVibGljYXRpb25TZXJ2aWNlElAKC0xpc3RQbHVnaW5zEh8ucmVnaXN0cnkudjEuTGlzdFBsdWdpbnNSZXF1ZXN0GiAucmVnaXN0cnkudjEuTGlzdFBsdWdpbnNSZXNwb25zZRJKCglHZXRQbHVnaW4SHS5yZWdpc3RyeS52MS5HZXRQbHVnaW5SZXF1ZXN0Gh4ucmVnaXN0cnkudjEuR2V0UGx1Z2luUmVzcG9uc2USUwoMQ3JlYXRlUGx1Z2luEiAucmVnaXN0cnkudjEuQ3JlYXRlUGx1Z2luUmVxdWVzdBohLnJlZ2lzdHJ5LnYxLkNyZWF0ZVBsdWdpblJlc3BvbnNlElMKDFVwZGF0ZVBsdWdpbhIgLnJlZ2lzdHJ5LnYxLlVwZGF0ZVBsdWdpblJlcXVlc3QaIS5yZWdpc3RyeS52MS5VcGRhdGVQbHVnaW5SZXNwb25zZRJTCgxEZWxldGVQbHVnaW4SIC5yZWdpc3RyeS52MS5EZWxldGVQbHVnaW5SZXF1ZXN0GiEucmVnaXN0cnkudjEuRGVsZXRlUGx1Z2luUmVzcG9uc2USZQoSTGlzdFBsdWdpblZlcnNpb25zEiYucmVnaXN0cnkudjEuTGlzdFBsdWdpblZlcnNpb25zUmVxdWVzdBonLnJlZ2lzdHJ5LnYxLkxpc3RQbHVnaW5WZXJzaW9uc1Jlc3BvbnNlEl8KEEdldFBsdWdpblZlcnNpb24SJC5yZWdpc3RyeS52MS5HZXRQbHVnaW5WZXJzaW9uUmVxdWVzdBolLnJlZ2lzdHJ5LnYxLkdldFBsdWdpblZlcnNpb25SZXNwb25zZRJoChNDcmVhdGVQbHVnaW5WZXJzaW9uEicucmVnaXN0cnkudjEuQ3JlYXRlUGx1Z2luVmVyc2lvblJlcXVlc3QaKC5yZWdpc3RyeS52MS5DcmVhdGVQbHVnaW5WZXJzaW9uUmVzcG9uc2USaAoTU3VibWl0UGx1Z2luVmVyc2lvbhInLnJlZ2lzdHJ5LnYxLlN1Ym1pdFBsdWdpblZlcnNpb25SZXF1ZXN0GigucmVnaXN0cnkudjEuU3VibWl0UGx1Z2luVmVyc2lvblJlc3BvbnNlEm4KFVdpdGhkcmF3UGx1Z2luVmVyc2lvbhIpLnJlZ2lzdHJ5LnYxLldpdGhkcmF3UGx1Z2luVmVyc2lvblJlcXVlc3QaKi5yZWdpc3RyeS52MS5XaXRoZHJhd1BsdWdpblZlcnNpb25SZXNwb25zZRJZCg5MaXN0Q2F0ZWdvcmllcxIiLnJlZ2lzdHJ5LnYxLkxpc3RDYXRlZ29yaWVzUmVxdWVzdBojLnJlZ2lzdHJ5LnYxLkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USRwoITGlzdFRhZ3MSHC5yZWdpc3RyeS52MS5MaXN0VGFnc1JlcXVlc3QaHS5yZWdpc3RyeS52MS5MaXN0VGFnc1Jlc3BvbnNlQmxaYGdpdGh1Yi5jb20vZnVuZGFtZW50LW9zcy9mdW5kYW1lbnQvbWFya2V0cGxhY2UtcmVnaXN0cnktYXBpL3BrZy9wcm90by9nZW4vcmVnaXN0cnkvdjE7cmVnaXN0cnl2MZIDBwgC0j4CEANiCGVkaXRpb25zcOgH", [file_buf_validate_validate, file_google_protobuf_go_features, file_marketplace_v1_common, file_registry_v1_common]);
 
 /**
  * @generated from message registry.v1.ListPluginsRequest
@@ -85,7 +85,8 @@ export const GetPluginResponseSchema: GenMessage<GetPluginResponse> = /*@__PURE_
 
 /**
  * Reserves the name within the caller's organization and creates the listing.
- * Only the essentials; UpdatePlugin fills in the rest.
+ * The definition.yaml-owned fields seed the listing until its first approved
+ * version replaces them; UpdatePlugin fills in the rest.
  *
  * @generated from message registry.v1.CreatePluginRequest
  */
@@ -125,7 +126,8 @@ export type CreatePluginRequest = Message<"registry.v1.CreatePluginRequest"> & {
   tags: string[];
 
   /**
-   * Listing artwork, not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 70;
    */
@@ -145,6 +147,16 @@ export type CreatePluginRequest = Message<"registry.v1.CreatePluginRequest"> & {
    * @generated from field: registry.v1.PluginVisibility visibility = 100;
    */
   visibility: PluginVisibility;
+
+  /**
+   * @generated from field: string author_name = 110;
+   */
+  authorName: string;
+
+  /**
+   * @generated from field: string author_url = 120;
+   */
+  authorUrl: string;
 };
 
 /**
@@ -173,7 +185,13 @@ export const CreatePluginResponseSchema: GenMessage<CreatePluginResponse> = /*@_
 
 /**
  * A full replacement: omitted repeated fields are cleared, not preserved.
- * No name — it is immutable once reserved.
+ * No name — it is immutable once reserved. display_name, description_short,
+ * repository_url, license and the author are owned by definition.yaml and
+ * synced from the newest approved version, so they are not editable here.
+ *
+ * visibility and allowed_organization_ids take effect at once. The other
+ * fields are stored as Plugin.pending_listing and go live when a version
+ * submitted after them is approved.
  *
  * @generated from message registry.v1.UpdatePluginRequest
  */
@@ -182,16 +200,6 @@ export type UpdatePluginRequest = Message<"registry.v1.UpdatePluginRequest"> & {
    * @generated from field: string plugin_id = 10;
    */
   pluginId: string;
-
-  /**
-   * @generated from field: string display_name = 20;
-   */
-  displayName: string;
-
-  /**
-   * @generated from field: string description_short = 30;
-   */
-  descriptionShort: string;
 
   /**
    * @generated from field: string description = 40;
@@ -204,32 +212,24 @@ export type UpdatePluginRequest = Message<"registry.v1.UpdatePluginRequest"> & {
   categoryIds: string[];
 
   /**
-   * Tag names, not ids — the server upserts them.
+   * Tag names, not ids: approval upserts them into the shared vocabulary.
    *
    * @generated from field: repeated string tags = 60;
    */
   tags: string[];
 
   /**
-   * Listing artwork, not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 70;
    */
   image: string;
 
   /**
-   * @generated from field: string repository_url = 80;
-   */
-  repositoryUrl: string;
-
-  /**
-   * @generated from field: string license = 90;
-   */
-  license: string;
-
-  /**
    * A link with no id is created; one carrying an id updates that link in
-   * place, keeping its id. Links the request omits are soft-deleted.
+   * place, keeping its id. Links the request omits are soft-deleted. An id
+   * must be one of the listing's live links.
    *
    * @generated from field: repeated marketplace.v1.DocumentationLink documentation_links = 100;
    */
@@ -254,16 +254,17 @@ export type UpdatePluginRequest = Message<"registry.v1.UpdatePluginRequest"> & {
   allowedOrganizationIds: string[];
 
   /**
-   * Original author, which may differ from the publishing organization.
+   * The listing's logos, SVG or PNG files. Empty clears the upload, leaving
+   * the listing without one.
    *
-   * @generated from field: string author_name = 140;
+   * @generated from field: bytes logo = 160;
    */
-  authorName: string;
+  logo: Uint8Array;
 
   /**
-   * @generated from field: string author_url = 150;
+   * @generated from field: bytes logo_dark = 170;
    */
-  authorUrl: string;
+  logoDark: Uint8Array;
 };
 
 /**
@@ -559,6 +560,38 @@ export const ListCategoriesResponseSchema: GenMessage<ListCategoriesResponse> = 
   messageDesc(file_registry_v1_publication, 21);
 
 /**
+ * @generated from message registry.v1.ListTagsRequest
+ */
+export type ListTagsRequest = Message<"registry.v1.ListTagsRequest"> & {
+};
+
+/**
+ * Describes the message registry.v1.ListTagsRequest.
+ * Use `create(ListTagsRequestSchema)` to create a new message.
+ */
+export const ListTagsRequestSchema: GenMessage<ListTagsRequest> = /*@__PURE__*/
+  messageDesc(file_registry_v1_publication, 22);
+
+/**
+ * @generated from message registry.v1.ListTagsResponse
+ */
+export type ListTagsResponse = Message<"registry.v1.ListTagsResponse"> & {
+  /**
+   * Tag names, sorted.
+   *
+   * @generated from field: repeated string tags = 10;
+   */
+  tags: string[];
+};
+
+/**
+ * Describes the message registry.v1.ListTagsResponse.
+ * Use `create(ListTagsResponseSchema)` to create a new message.
+ */
+export const ListTagsResponseSchema: GenMessage<ListTagsResponse> = /*@__PURE__*/
+  messageDesc(file_registry_v1_publication, 23);
+
+/**
  * PublicationService is the plugin developer's API. Every RPC is scoped to
  * plugins owned by the caller's organization. This is what `functl plugins push`
  * talks to.
@@ -671,6 +704,17 @@ export const PublicationService: GenService<{
     methodKind: "unary";
     input: typeof ListCategoriesRequestSchema;
     output: typeof ListCategoriesResponseSchema;
+  },
+  /**
+   * The shared tag vocabulary, so the listing editor can suggest existing tags
+   * before a publisher coins a new one.
+   *
+   * @generated from rpc registry.v1.PublicationService.ListTags
+   */
+  listTags: {
+    methodKind: "unary";
+    input: typeof ListTagsRequestSchema;
+    output: typeof ListTagsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_registry_v1_publication, 0);

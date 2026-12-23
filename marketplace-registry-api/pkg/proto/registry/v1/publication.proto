@@ -39,6 +39,9 @@ service PublicationService {
   // catalog rather than shared, so publishing does not depend on the
   // public storefront being reachable.
   rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+  // The shared tag vocabulary, so the listing editor can suggest existing tags
+  // before a publisher coins a new one.
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
 }
 
 message ListPluginsRequest {}
@@ -56,7 +59,8 @@ message GetPluginResponse {
 }
 
 // Reserves the name within the caller's organization and creates the listing.
-// Only the essentials; UpdatePlugin fills in the rest.
+// The definition.yaml-owned fields seed the listing until its first approved
+// version replaces them; UpdatePlugin fills in the rest.
 message CreatePluginRequest {
   string name = 10 [
     (buf.validate.field).string = {max_len: 63},
@@ -80,12 +84,15 @@ message CreatePluginRequest {
     }
   }];
   // Tag names, not ids — the server upserts them.
-  repeated string tags = 60 [(buf.validate.field).repeated = {max_items: 20}];
-  // Listing artwork, not a container image.
-  string image = 70 [
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
-    (buf.validate.field).string = {uri: true}
-  ];
+  repeated string tags = 60 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {max_len: 64}
+    }
+  }];
+  // Upstream container image the plugin is built around, shown for reference;
+  // the image a version runs is its manifest's.
+  string image = 70 [(buf.validate.field).string = {max_len: 512}];
   string repository_url = 80 [
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
     (buf.validate.field).string = {uri: true}
@@ -95,6 +102,11 @@ message CreatePluginRequest {
     defined_only: true
     not_in: [0]
   }];
+  string author_name = 110 [(buf.validate.field).string = {max_len: 255}];
+  string author_url = 120 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string = {uri: true}
+  ];
 }
 
 message CreatePluginResponse {
@@ -102,14 +114,18 @@ message CreatePluginResponse {
 }
 
 // A full replacement: omitted repeated fields are cleared, not preserved.
-// No name — it is immutable once reserved.
+// No name — it is immutable once reserved. display_name, description_short,
+// repository_url, license and the author are owned by definition.yaml and
+// synced from the newest approved version, so they are not editable here.
+//
+// visibility and allowed_organization_ids take effect at once. The other
+// fields are stored as Plugin.pending_listing and go live when a version
+// submitted after them is approved.
 message UpdatePluginRequest {
+  reserved 20, 30, 80, 90, 140, 150;
+  reserved display_name, description_short, repository_url, license, author_name, author_url;
+
   string plugin_id = 10 [(buf.validate.field).string = {uuid: true}];
-  string display_name = 20 [(buf.validate.field).string = {
-    min_len: 1
-    max_len: 255
-  }];
-  string description_short = 30 [(buf.validate.field).string = {max_len: 255}];
   string description = 40 [(buf.validate.field).string = {max_len: 8000}];
   repeated string category_ids = 50 [(buf.validate.field).repeated = {
     max_items: 10
@@ -117,20 +133,19 @@ message UpdatePluginRequest {
       string: {uuid: true}
     }
   }];
-  // Tag names, not ids — the server upserts them.
-  repeated string tags = 60 [(buf.validate.field).repeated = {max_items: 20}];
-  // Listing artwork, not a container image.
-  string image = 70 [
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
-    (buf.validate.field).string = {uri: true}
-  ];
-  string repository_url = 80 [
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
-    (buf.validate.field).string = {uri: true}
-  ];
-  string license = 90 [(buf.validate.field).string = {max_len: 64}];
+  // Tag names, not ids: approval upserts them into the shared vocabulary.
+  repeated string tags = 60 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {max_len: 64}
+    }
+  }];
+  // Upstream container image the plugin is built around, shown for reference;
+  // the image a version runs is its manifest's.
+  string image = 70 [(buf.validate.field).string = {max_len: 512}];
   // A link with no id is created; one carrying an id updates that link in
-  // place, keeping its id. Links the request omits are soft-deleted.
+  // place, keeping its id. Links the request omits are soft-deleted. An id
+  // must be one of the listing's live links.
   repeated marketplace.v1.DocumentationLink documentation_links = 100 [(buf.validate.field).repeated = {max_items: 20}];
   // Same rule as documentation_links: no id creates, an id updates that block
   // in place, and an omitted block is soft-deleted.
@@ -145,12 +160,10 @@ message UpdatePluginRequest {
       string: {uuid: true}
     }
   }];
-  // Original author, which may differ from the publishing organization.
-  string author_name = 140 [(buf.validate.field).string = {max_len: 255}];
-  string author_url = 150 [
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
-    (buf.validate.field).string = {uri: true}
-  ];
+  // The listing's logos, SVG or PNG files. Empty clears the upload, leaving
+  // the listing without one.
+  bytes logo = 160 [(buf.validate.field).bytes = {max_len: 16384}];
+  bytes logo_dark = 170 [(buf.validate.field).bytes = {max_len: 16384}];
 }
 
 message UpdatePluginResponse {
@@ -231,4 +244,11 @@ message ListCategoriesRequest {}
 
 message ListCategoriesResponse {
   repeated marketplace.v1.Category categories = 10;
+}
+
+message ListTagsRequest {}
+
+message ListTagsResponse {
+  // Tag names, sorted.
+  repeated string tags = 10;
 }

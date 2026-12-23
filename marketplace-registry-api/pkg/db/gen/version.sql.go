@@ -50,7 +50,7 @@ func (q *Queries) CategoryList(ctx context.Context) ([]CategoryListRow, error) {
 const pluginVersionCreate = `-- name: PluginVersionCreate :one
 INSERT INTO appstore.plugin_definitions (
 	plugin_id, plugin_version, manifest, hash, image, release_notes, status,
-	logo, logo_dark, menu_icons
+	menu_icons
 ) VALUES (
 	$1::uuid,
 	$2::text,
@@ -59,9 +59,7 @@ INSERT INTO appstore.plugin_definitions (
 	$5::text,
 	$6::text,
 	'draft',
-	$7::text,
-	$8::text,
-	$9::jsonb
+	$7::jsonb
 )
 RETURNING id, created
 `
@@ -73,8 +71,6 @@ type PluginVersionCreateParams struct {
 	Hash          string
 	Image         string
 	ReleaseNotes  string
-	Logo          string
-	LogoDark      string
 	MenuIcons     []byte
 }
 
@@ -93,8 +89,6 @@ func (q *Queries) PluginVersionCreate(ctx context.Context, arg PluginVersionCrea
 		arg.Hash,
 		arg.Image,
 		arg.ReleaseNotes,
-		arg.Logo,
-		arg.LogoDark,
 		arg.MenuIcons,
 	)
 	var i PluginVersionCreateRow
@@ -390,8 +384,15 @@ func (q *Queries) SubmissionCloseOpenByPluginID(ctx context.Context, arg Submiss
 }
 
 const submissionCreate = `-- name: SubmissionCreate :one
-INSERT INTO appstore.submissions (plugin_definition_id, submitter_user_id)
-VALUES ($1::uuid, $2::uuid)
+INSERT INTO appstore.submissions (plugin_definition_id, submitter_user_id, listing_draft)
+VALUES (
+	$1::uuid,
+	$2::uuid,
+	(SELECT plugins.listing_draft
+	   FROM appstore.plugins
+	   JOIN appstore.plugin_definitions ON plugin_definitions.plugin_id = plugins.id
+	  WHERE plugin_definitions.id = $1::uuid)
+)
 RETURNING id
 `
 
@@ -400,6 +401,8 @@ type SubmissionCreateParams struct {
 	SubmitterUserID    uuid.UUID
 }
 
+// The round carries the listing's pending edits as they stand now: what the
+// reviewer sees and what approval applies (FUN-20).
 func (q *Queries) SubmissionCreate(ctx context.Context, arg SubmissionCreateParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, submissionCreate, arg.PluginDefinitionID, arg.SubmitterUserID)
 	var id uuid.UUID
@@ -475,4 +478,33 @@ func (q *Queries) SubmissionOpenByDefinitionID(ctx context.Context, arg Submissi
 	var i SubmissionOpenByDefinitionIDRow
 	err := row.Scan(&i.ID, &i.Submitted)
 	return i, err
+}
+
+const tagList = `-- name: TagList :many
+SELECT name
+FROM appstore.tags
+WHERE deleted IS NULL
+ORDER BY name ASC
+`
+
+// The whole shared vocabulary. Not joined through plugins_tags: its policy only
+// shows the caller's own listings, which would hide every other publisher's.
+func (q *Queries) TagList(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, tagList)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

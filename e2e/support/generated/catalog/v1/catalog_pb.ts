@@ -59,7 +59,8 @@ export type PluginSummary = Message<"catalog.v1.PluginSummary"> & {
   organizationId: string;
 
   /**
-   * Listing artwork (appstore.plugins.image), not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 60;
    */
@@ -106,8 +107,8 @@ export type PluginSummary = Message<"catalog.v1.PluginSummary"> & {
   updated?: Timestamp | undefined;
 
   /**
-   * Logo of the newest published version: a data: URI (SVG or PNG), or empty when the
-   * plugin has none. logo_dark is the dark-theme variant, empty when absent.
+   * The listing's logo, uploaded in the marketplace: a data: URI (SVG or PNG), or
+   * empty when the plugin has none. logo_dark is the dark-theme variant, empty when absent.
    * Both are inlined in every ListPlugins entry, adding up to about 44 KB per plugin.
    *
    * @generated from field: string logo = 130;
@@ -163,7 +164,8 @@ export type PluginDetails = Message<"catalog.v1.PluginDetails"> & {
   organizationId: string;
 
   /**
-   * Listing artwork (appstore.plugins.image), not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 60;
    */

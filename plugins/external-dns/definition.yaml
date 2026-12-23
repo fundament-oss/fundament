@@ -7,16 +7,10 @@ metadata:
   description: Automatic DNS record management for Kubernetes resources using ExternalDNS.
   author: Fundament
   license: Apache-2.0
-  icon: rectangle-stack
   urls:
     homepage: https://kubernetes-sigs.github.io/external-dns/
     repository: https://github.com/kubernetes-sigs/external-dns
     documentation: https://kubernetes-sigs.github.io/external-dns/latest/
-  tags:
-    - dns
-    - networking
-  categories:
-    - Networking
 spec:
   permissions:
     capabilities:

@@ -7,7 +7,7 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_go_features, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { PluginLabel, PluginPermission, SubmissionStatus } from "../../marketplace/v1/common_pb";
+import type { ListingDraft, PluginLabel, PluginPermission, SubmissionStatus } from "../../marketplace/v1/common_pb";
 import { file_marketplace_v1_common } from "../../marketplace/v1/common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,11 +15,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file admin/v1/common.proto.
  */
 export const file_admin_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChVhZG1pbi92MS9jb21tb24ucHJvdG8SCGFkbWluLnYxIowDCgpTdWJtaXNzaW9uEgoKAmlkGAogASgJEhEKCXBsdWdpbl9pZBgUIAEoCRIZChFwbHVnaW5fdmVyc2lvbl9pZBgeIAEoCRIXCg9vcmdhbml6YXRpb25faWQYKCABKAkSGQoRc3VibWl0dGVyX3VzZXJfaWQYMiABKAkSMAoGc3RhdHVzGDwgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxItCglzdWJtaXR0ZWQYRiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCHJldmlld2VkGFAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZXZpZXdlcl91c2VyX2lkGFogASgJEjMKEHJlamVjdGlvbl9yZWFzb24YZCABKA4yGS5hZG1pbi52MS5SZWplY3Rpb25SZWFzb24SEAoIZmVlZGJhY2sYbiABKAkSDAoEbG9nbxh4IAEoCRISCglsb2dvX2RhcmsYggEgASgJIrsCCgZQbHVnaW4SCgoCaWQYCiABKAkSDAoEbmFtZRgUIAEoCRIUCgxkaXNwbGF5X25hbWUYHiABKAkSGQoRZGVzY3JpcHRpb25fc2hvcnQYKCABKAkSEwoLZGVzY3JpcHRpb24YMiABKAkSFwoPb3JnYW5pemF0aW9uX2lkGDwgASgJEg0KBWltYWdlGEYgASgJEhQKDGNhdGVnb3J5X2lkcxhQIAMoCRIMCgR0YWdzGFogAygJEisKB2NyZWF0ZWQYZCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3VwZGF0ZWQYbiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKBmxhYmVscxh4IAMoDjIbLm1hcmtldHBsYWNlLnYxLlBsdWdpbkxhYmVsIskDCg1QbHVnaW5WZXJzaW9uEgoKAmlkGAogASgJEhEKCXBsdWdpbl9pZBgUIAEoCRIPCgd2ZXJzaW9uGB4gASgJEg0KBWltYWdlGCggASgJEhcKD2RlZmluaXRpb25faGFzaBgyIAEoCRIVCg1yZWxlYXNlX25vdGVzGDwgASgJEjAKBnN0YXR1cxhGIAEoDjIgLm1hcmtldHBsYWNlLnYxLlN1Ym1pc3Npb25TdGF0dXMSFAoMY2FwYWJpbGl0aWVzGFAgAygJEjUKC3Blcm1pc3Npb25zGFogAygLMiAubWFya2V0cGxhY2UudjEuUGx1Z2luUGVybWlzc2lvbhIrCgdjcmVhdGVkGGQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglzdWJtaXR0ZWQYbiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXB1Ymxpc2hlZBh4IAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoObWFuaWZlc3RfZXJyb3IYggEgASgJEhMKCm1lbnVfaWNvbnMYjAEgAygJEhEKCG1hbmlmZXN0GJYBIAEoDCIkCghSZXZpZXdlchIKCgJpZBgKIAEoCRIMCgRuYW1lGBQgASgJIvABCg1JbWFnZUFuYWx5c2lzEhkKEXBsdWdpbl92ZXJzaW9uX2lkGAogASgJEi0KBnN0YXR1cxgUIAEoDjIdLmFkbWluLnYxLkltYWdlQW5hbHlzaXNTdGF0dXMSEwoLc3RhdHVzX2luZm8YHiABKAkSLAoIYW5hbHl6ZWQYKCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGltYWdlX2RpZ2VzdBgyIAEoCRIQCghwbGF0Zm9ybRg8IAEoCRIRCglwbGF0Zm9ybXMYRiADKAkSFwoPZmlsZXNfdHJ1bmNhdGVkGFAgASgIIlMKDUNoYW5nZVN1bW1hcnkSEQoJdW5jaGFuZ2VkGAogASgFEg0KBWFkZGVkGBQgASgFEg8KB3JlbW92ZWQYHiABKAUSDwoHY2hhbmdlZBgoIAEoBSKTAQoMSW1hZ2VQYWNrYWdlEgwKBG5hbWUYCiABKAkSDwoHdmVyc2lvbhgUIAEoCRIMCgR0eXBlGB4gASgJEgwKBHB1cmwYKCABKAkSEAoIbGljZW5zZXMYMiADKAkSIAoGY2hhbmdlGDwgASgOMhAuYWRtaW4udjEuQ2hhbmdlEhQKDGJhc2VfdmVyc2lvbhhGIAEoCSJlCglJbWFnZUZpbGUSDAoEcGF0aBgKIAEoCRIMCgRzaXplGBQgASgDEgwKBG1vZGUYHiABKA0SDAoEbGluaxgoIAEoCRIgCgZjaGFuZ2UYMiABKA4yEC5hZG1pbi52MS5DaGFuZ2UqjAIKD1JlamVjdGlvblJlYXNvbhIgChxSRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKAokUkVKRUNUSU9OX1JFQVNPTl9JTkNPTVBMRVRFX01FVEFEQVRBEAESHgoaUkVKRUNUSU9OX1JFQVNPTl9EVVBMSUNBVEUQAhImCiJSRUpFQ1RJT05fUkVBU09OX1NFQ1VSSVRZX0NPTkNFUk5TEAMSJgoiUkVKRUNUSU9OX1JFQVNPTl9OQU1JTkdfR1VJREVMSU5FUxAEEiEKHVJFSkVDVElPTl9SRUFTT05fT1VUX09GX1NDT1BFEAUSGgoWUkVKRUNUSU9OX1JFQVNPTl9PVEhFUhAGKu0BChNJbWFnZUFuYWx5c2lzU3RhdHVzEiUKIUlNQUdFX0FOQUxZU0lTX1NUQVRVU19VTlNQRUNJRklFRBAAEiEKHUlNQUdFX0FOQUxZU0lTX1NUQVRVU19QRU5ESU5HEAESIQodSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1JVTk5JTkcQAhIiCh5JTUFHRV9BTkFMWVNJU19TVEFUVVNfUkVUUllJTkcQAxIjCh9JTUFHRV9BTkFMWVNJU19TVEFUVVNfQ09NUExFVEVEEAQSIAocSU1BR0VfQU5BTFlTSVNfU1RBVFVTX0ZBSUxFRBAFKnAKBkNoYW5nZRIWChJDSEFOR0VfVU5TUEVDSUZJRUQQABIUChBDSEFOR0VfVU5DSEFOR0VEEAESEAoMQ0hBTkdFX0FEREVEEAISEgoOQ0hBTkdFX1JFTU9WRUQQAxISCg5DSEFOR0VfQ0hBTkdFRBAEQmNaV2dpdGh1Yi5jb20vZnVuZGFtZW50LW9zcy9mdW5kYW1lbnQvbWFya2V0cGxhY2UtYWRtaW4tYXBpL3BrZy9wcm90by9nZW4vYWRtaW4vdjE7YWRtaW52MZIDBwgC0j4CEANiCGVkaXRpb25zcOgH", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
+  fileDesc("ChVhZG1pbi92MS9jb21tb24ucHJvdG8SCGFkbWluLnYxIsQDCgpTdWJtaXNzaW9uEgoKAmlkGAogASgJEhEKCXBsdWdpbl9pZBgUIAEoCRIZChFwbHVnaW5fdmVyc2lvbl9pZBgeIAEoCRIXCg9vcmdhbml6YXRpb25faWQYKCABKAkSGQoRc3VibWl0dGVyX3VzZXJfaWQYMiABKAkSMAoGc3RhdHVzGDwgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxItCglzdWJtaXR0ZWQYRiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCHJldmlld2VkGFAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZXZpZXdlcl91c2VyX2lkGFogASgJEjMKEHJlamVjdGlvbl9yZWFzb24YZCABKA4yGS5hZG1pbi52MS5SZWplY3Rpb25SZWFzb24SEAoIZmVlZGJhY2sYbiABKAkSDAoEbG9nbxh4IAEoCRISCglsb2dvX2RhcmsYggEgASgJEjYKD2xpc3RpbmdfY2hhbmdlcxiMASABKAsyHC5tYXJrZXRwbGFjZS52MS5MaXN0aW5nRHJhZnQiuwIKBlBsdWdpbhIKCgJpZBgKIAEoCRIMCgRuYW1lGBQgASgJEhQKDGRpc3BsYXlfbmFtZRgeIAEoCRIZChFkZXNjcmlwdGlvbl9zaG9ydBgoIAEoCRITCgtkZXNjcmlwdGlvbhgyIAEoCRIXCg9vcmdhbml6YXRpb25faWQYPCABKAkSDQoFaW1hZ2UYRiABKAkSFAoMY2F0ZWdvcnlfaWRzGFAgAygJEgwKBHRhZ3MYWiADKAkSKwoHY3JlYXRlZBhkIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHdXBkYXRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoGbGFiZWxzGHggAygOMhsubWFya2V0cGxhY2UudjEuUGx1Z2luTGFiZWwigwQKDVBsdWdpblZlcnNpb24SCgoCaWQYCiABKAkSEQoJcGx1Z2luX2lkGBQgASgJEg8KB3ZlcnNpb24YHiABKAkSDQoFaW1hZ2UYKCABKAkSFwoPZGVmaW5pdGlvbl9oYXNoGDIgASgJEhUKDXJlbGVhc2Vfbm90ZXMYPCABKAkSMAoGc3RhdHVzGEYgASgOMiAubWFya2V0cGxhY2UudjEuU3VibWlzc2lvblN0YXR1cxIUCgxjYXBhYmlsaXRpZXMYUCADKAkSNQoLcGVybWlzc2lvbnMYWiADKAsyIC5tYXJrZXRwbGFjZS52MS5QbHVnaW5QZXJtaXNzaW9uEisKB2NyZWF0ZWQYZCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXN1Ym1pdHRlZBhuIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcHVibGlzaGVkGHggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg5tYW5pZmVzdF9lcnJvchiCASABKAkSEwoKbWVudV9pY29ucxiMASADKAkSEQoIbWFuaWZlc3QYlgEgASgMEjgKEmRlZmluaXRpb25fbGlzdGluZxigASABKAsyGy5hZG1pbi52MS5EZWZpbml0aW9uTGlzdGluZyKiAQoRRGVmaW5pdGlvbkxpc3RpbmcSFAoMZGlzcGxheV9uYW1lGAogASgJEhkKEWRlc2NyaXB0aW9uX3Nob3J0GBQgASgJEhYKDnJlcG9zaXRvcnlfdXJsGCggASgJEg8KB2xpY2Vuc2UYMiABKAkSEwoLYXV0aG9yX25hbWUYPCABKAkSEgoKYXV0aG9yX3VybBhGIAEoCUoECB4QH1IEdGFncyIkCghSZXZpZXdlchIKCgJpZBgKIAEoCRIMCgRuYW1lGBQgASgJIvABCg1JbWFnZUFuYWx5c2lzEhkKEXBsdWdpbl92ZXJzaW9uX2lkGAogASgJEi0KBnN0YXR1cxgUIAEoDjIdLmFkbWluLnYxLkltYWdlQW5hbHlzaXNTdGF0dXMSEwoLc3RhdHVzX2luZm8YHiABKAkSLAoIYW5hbHl6ZWQYKCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGltYWdlX2RpZ2VzdBgyIAEoCRIQCghwbGF0Zm9ybRg8IAEoCRIRCglwbGF0Zm9ybXMYRiADKAkSFwoPZmlsZXNfdHJ1bmNhdGVkGFAgASgIIlMKDUNoYW5nZVN1bW1hcnkSEQoJdW5jaGFuZ2VkGAogASgFEg0KBWFkZGVkGBQgASgFEg8KB3JlbW92ZWQYHiABKAUSDwoHY2hhbmdlZBgoIAEoBSKTAQoMSW1hZ2VQYWNrYWdlEgwKBG5hbWUYCiABKAkSDwoHdmVyc2lvbhgUIAEoCRIMCgR0eXBlGB4gASgJEgwKBHB1cmwYKCABKAkSEAoIbGljZW5zZXMYMiADKAkSIAoGY2hhbmdlGDwgASgOMhAuYWRtaW4udjEuQ2hhbmdlEhQKDGJhc2VfdmVyc2lvbhhGIAEoCSJlCglJbWFnZUZpbGUSDAoEcGF0aBgKIAEoCRIMCgRzaXplGBQgASgDEgwKBG1vZGUYHiABKA0SDAoEbGluaxgoIAEoCRIgCgZjaGFuZ2UYMiABKA4yEC5hZG1pbi52MS5DaGFuZ2UqjAIKD1JlamVjdGlvblJlYXNvbhIgChxSRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKAokUkVKRUNUSU9OX1JFQVNPTl9JTkNPTVBMRVRFX01FVEFEQVRBEAESHgoaUkVKRUNUSU9OX1JFQVNPTl9EVVBMSUNBVEUQAhImCiJSRUpFQ1RJT05fUkVBU09OX1NFQ1VSSVRZX0NPTkNFUk5TEAMSJgoiUkVKRUNUSU9OX1JFQVNPTl9OQU1JTkdfR1VJREVMSU5FUxAEEiEKHVJFSkVDVElPTl9SRUFTT05fT1VUX09GX1NDT1BFEAUSGgoWUkVKRUNUSU9OX1JFQVNPTl9PVEhFUhAGKu0BChNJbWFnZUFuYWx5c2lzU3RhdHVzEiUKIUlNQUdFX0FOQUxZU0lTX1NUQVRVU19VTlNQRUNJRklFRBAAEiEKHUlNQUdFX0FOQUxZU0lTX1NUQVRVU19QRU5ESU5HEAESIQodSU1BR0VfQU5BTFlTSVNfU1RBVFVTX1JVTk5JTkcQAhIiCh5JTUFHRV9BTkFMWVNJU19TVEFUVVNfUkVUUllJTkcQAxIjCh9JTUFHRV9BTkFMWVNJU19TVEFUVVNfQ09NUExFVEVEEAQSIAocSU1BR0VfQU5BTFlTSVNfU1RBVFVTX0ZBSUxFRBAFKnAKBkNoYW5nZRIWChJDSEFOR0VfVU5TUEVDSUZJRUQQABIUChBDSEFOR0VfVU5DSEFOR0VEEAESEAoMQ0hBTkdFX0FEREVEEAISEgoOQ0hBTkdFX1JFTU9WRUQQAxISCg5DSEFOR0VfQ0hBTkdFRBAEQmNaV2dpdGh1Yi5jb20vZnVuZGFtZW50LW9zcy9mdW5kYW1lbnQvbWFya2V0cGxhY2UtYWRtaW4tYXBpL3BrZy9wcm90by9nZW4vYWRtaW4vdjE7YWRtaW52MZIDBwgC0j4CEANiCGVkaXRpb25zcOgH", [file_google_protobuf_go_features, file_google_protobuf_timestamp, file_marketplace_v1_common]);
 
 /**
  * A plugin version awaiting or having gone through review. Identity, decision
- * and the version's logos: everything else is resolved through this service's
+ * and the listing's logos: everything else is resolved through this service's
  * read RPCs. The logos are inlined so a review list can show them, which adds
  * up to about 44 KB per row.
  * There is no listing snapshot — a reviewer sees the listing as it stands, so
@@ -97,7 +97,8 @@ export type Submission = Message<"admin.v1.Submission"> & {
   feedback: string;
 
   /**
-   * Logo of the submitted version, a data: URI; empty when it declares none.
+   * The listing's live logo, a data: URI; empty when none is uploaded. A new
+   * upload waiting for review is in listing_changes.
    *
    * @generated from field: string logo = 120;
    */
@@ -107,6 +108,14 @@ export type Submission = Message<"admin.v1.Submission"> & {
    * @generated from field: string logo_dark = 130;
    */
   logoDark: string;
+
+  /**
+   * The listing edits submitted with this round, which approving applies.
+   * Absent when the round carries none.
+   *
+   * @generated from field: marketplace.v1.ListingDraft listing_changes = 140;
+   */
+  listingChanges?: ListingDraft | undefined;
 };
 
 /**
@@ -159,7 +168,8 @@ export type Plugin = Message<"admin.v1.Plugin"> & {
   organizationId: string;
 
   /**
-   * Listing artwork, not a container image.
+   * Upstream container image the plugin is built around, shown for reference;
+   * the image a version runs is its manifest's.
    *
    * @generated from field: string image = 70;
    */
@@ -298,6 +308,15 @@ export type PluginVersion = Message<"admin.v1.PluginVersion"> & {
    * @generated from field: bytes manifest = 150;
    */
   manifest: Uint8Array;
+
+  /**
+   * The listing fields approving copies from this definition.yaml, when the
+   * version is the newest published one. Absent when the manifest failed to
+   * parse.
+   *
+   * @generated from field: admin.v1.DefinitionListing definition_listing = 160;
+   */
+  definitionListing?: DefinitionListing | undefined;
 };
 
 /**
@@ -306,6 +325,50 @@ export type PluginVersion = Message<"admin.v1.PluginVersion"> & {
  */
 export const PluginVersionSchema: GenMessage<PluginVersion> = /*@__PURE__*/
   messageDesc(file_admin_v1_common, 2);
+
+/**
+ * The listing fields a plugin's definition.yaml owns.
+ *
+ * @generated from message admin.v1.DefinitionListing
+ */
+export type DefinitionListing = Message<"admin.v1.DefinitionListing"> & {
+  /**
+   * @generated from field: string display_name = 10;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string description_short = 20;
+   */
+  descriptionShort: string;
+
+  /**
+   * @generated from field: string repository_url = 40;
+   */
+  repositoryUrl: string;
+
+  /**
+   * @generated from field: string license = 50;
+   */
+  license: string;
+
+  /**
+   * @generated from field: string author_name = 60;
+   */
+  authorName: string;
+
+  /**
+   * @generated from field: string author_url = 70;
+   */
+  authorUrl: string;
+};
+
+/**
+ * Describes the message admin.v1.DefinitionListing.
+ * Use `create(DefinitionListingSchema)` to create a new message.
+ */
+export const DefinitionListingSchema: GenMessage<DefinitionListing> = /*@__PURE__*/
+  messageDesc(file_admin_v1_common, 3);
 
 /**
  * A Fundament staff member who decided a submission (dcim.users). Name only:
@@ -330,7 +393,7 @@ export type Reviewer = Message<"admin.v1.Reviewer"> & {
  * Use `create(ReviewerSchema)` to create a new message.
  */
 export const ReviewerSchema: GenMessage<Reviewer> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 3);
+  messageDesc(file_admin_v1_common, 4);
 
 /**
  * One version's image analysis, without its lists.
@@ -391,7 +454,7 @@ export type ImageAnalysis = Message<"admin.v1.ImageAnalysis"> & {
  * Use `create(ImageAnalysisSchema)` to create a new message.
  */
 export const ImageAnalysisSchema: GenMessage<ImageAnalysis> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 4);
+  messageDesc(file_admin_v1_common, 5);
 
 /**
  * @generated from message admin.v1.ChangeSummary
@@ -423,7 +486,7 @@ export type ChangeSummary = Message<"admin.v1.ChangeSummary"> & {
  * Use `create(ChangeSummarySchema)` to create a new message.
  */
 export const ChangeSummarySchema: GenMessage<ChangeSummary> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 5);
+  messageDesc(file_admin_v1_common, 6);
 
 /**
  * @generated from message admin.v1.ImagePackage
@@ -476,7 +539,7 @@ export type ImagePackage = Message<"admin.v1.ImagePackage"> & {
  * Use `create(ImagePackageSchema)` to create a new message.
  */
 export const ImagePackageSchema: GenMessage<ImagePackage> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 6);
+  messageDesc(file_admin_v1_common, 7);
 
 /**
  * @generated from message admin.v1.ImageFile
@@ -517,7 +580,7 @@ export type ImageFile = Message<"admin.v1.ImageFile"> & {
  * Use `create(ImageFileSchema)` to create a new message.
  */
 export const ImageFileSchema: GenMessage<ImageFile> = /*@__PURE__*/
-  messageDesc(file_admin_v1_common, 7);
+  messageDesc(file_admin_v1_common, 8);
 
 /**
  * Fixed set offered in the reject dialog. Backoffice reporting only: the
