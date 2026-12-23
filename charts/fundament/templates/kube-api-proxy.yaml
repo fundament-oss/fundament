@@ -60,7 +60,7 @@ spec:
               value: {{ include "fundament.openfga.storeName" $ }}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: {{ $.Values.kubeApiProxy.readOnlyRootFilesystem }}
+            readOnlyRootFilesystem: {{ dig "readOnlyRootFilesystem" true $.Values.kubeApiProxy }}
             capabilities:
               drop: [ALL]
           volumeMounts:
