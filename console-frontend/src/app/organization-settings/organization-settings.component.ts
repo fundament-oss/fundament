@@ -18,6 +18,8 @@ import { TitleService } from '../title.service';
 import { OrganizationDataService, type OrganizationData } from '../organization-data.service';
 import { formatDate as formatDateUtil } from '../utils/date-format';
 import OrganizationContextService from '../organization-context.service';
+import PermissionService from '../permission.service';
+import ViewOnlyNoteComponent from '../view-only-note/view-only-note.component';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/banner';
@@ -46,12 +48,14 @@ import '@nldd/design-system/validation-list';
 
 @Component({
   selector: 'app-organization-settings',
-  imports: [AutofocusDirective, SheetSyncDirective],
+  imports: [ViewOnlyNoteComponent, AutofocusDirective, SheetSyncDirective],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-settings.component.html',
 })
 export default class OrganizationComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private titleService = inject(TitleService);
 
   protected pageNav = inject(PageNavService);

@@ -21,7 +21,7 @@
     <nldd-spacer size="12"></nldd-spacer>
     <!-- Only once there is a list to act on: with none, the empty state below
          makes the same offer. -->
-    @if (projects().length > 0) {
+    @if (projects().length > 0 && clusterPerm().canCreateProject) {
       <nldd-toolbar accessible-label="Project actions">
         <nldd-toolbar-item slot="start">
           <nldd-button
@@ -67,14 +67,16 @@
         text="No projects on this cluster yet"
         supporting-text="A project groups the namespaces a team works in, and who has access to them."
       >
-        <nldd-button
-          slot="actions"
-          [attr.href]="pageNav.path('/projects/new')"
-          (click)="newProject($event)"
-          text="New project…"
-          start-icon="plus-small"
-          appearance="primary"
-        ></nldd-button>
+        @if (clusterPerm().canCreateProject) {
+          <nldd-button
+            slot="actions"
+            [attr.href]="pageNav.path('/projects/new')"
+            (click)="newProject($event)"
+            text="New project…"
+            start-icon="plus-small"
+            appearance="primary"
+          ></nldd-button>
+        }
       </nldd-inline-dialog>
     } @else {
       <nldd-list
@@ -83,28 +85,53 @@
       >
         @for (project of projects(); track project.id) {
           <!-- The whole row goes into the project: a real link, so it can be
-               shared and opened in a new tab, and the chevron says so. -->
-          <nldd-list-item
-            [attr.href]="pageNav.path(project.path)"
-            (click)="pageNav.navigate($event, project.path)"
-          >
-            <nldd-icon-cell
-              icon="folder"
-              size="20"
-            ></nldd-icon-cell>
-            <nldd-spacer-cell size="12"></nldd-spacer-cell>
-            <nldd-text-cell
-              width="full"
-              [attr.text]="project.name"
-              [attr.supporting-text]="project.summary"
-            ></nldd-text-cell>
-            <nldd-spacer-cell size="8"></nldd-spacer-cell>
-            <nldd-icon-cell
-              icon="chevron-right"
-              size="20"
-              color="secondary"
-            ></nldd-icon-cell>
-          </nldd-list-item>
+               shared and opened in a new tab, and the chevron says so. A
+               project the user is not in stays in the list, since a viewer may
+               know it exists, but is no link: it would only open on a refusal. -->
+          @if (perm.isClosedProject(project.id)) {
+            <nldd-list-item>
+              <nldd-icon-cell
+                icon="folder"
+                size="20"
+                color="secondary"
+              ></nldd-icon-cell>
+              <nldd-spacer-cell size="12"></nldd-spacer-cell>
+              <nldd-text-cell
+                width="full"
+                [attr.text]="project.name"
+                [attr.supporting-text]="project.summary"
+              ></nldd-text-cell>
+              <nldd-spacer-cell size="8"></nldd-spacer-cell>
+              <nldd-text-cell
+                width="fit-content"
+                horizontal-alignment="right"
+                color="secondary"
+                text="Not a member"
+              ></nldd-text-cell>
+            </nldd-list-item>
+          } @else {
+            <nldd-list-item
+              [attr.href]="pageNav.path(project.path)"
+              (click)="pageNav.navigate($event, project.path)"
+            >
+              <nldd-icon-cell
+                icon="folder"
+                size="20"
+              ></nldd-icon-cell>
+              <nldd-spacer-cell size="12"></nldd-spacer-cell>
+              <nldd-text-cell
+                width="full"
+                [attr.text]="project.name"
+                [attr.supporting-text]="project.summary"
+              ></nldd-text-cell>
+              <nldd-spacer-cell size="8"></nldd-spacer-cell>
+              <nldd-icon-cell
+                icon="chevron-right"
+                size="20"
+                color="secondary"
+              ></nldd-icon-cell>
+            </nldd-list-item>
+          }
         }
       </nldd-list>
     }

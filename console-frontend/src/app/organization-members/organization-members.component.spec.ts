@@ -12,6 +12,7 @@ import AuthnApiService from '../authn-api.service';
 import PageNavService from '../page-nav.service';
 import { TitleService } from '../title.service';
 import { MemberSchema, type Member } from '../../generated/v1/member_pb';
+import provideAllPermissions from '../permission.testing';
 
 const ALICE = create(MemberSchema, {
   id: 'membership-alice',
@@ -49,6 +50,7 @@ async function build(members: Member[] = [ALICE, BOB_INVITED, ME]) {
   TestBed.configureTestingModule({
     imports: [OrganizationMembersComponent],
     providers: [
+      provideAllPermissions(),
       provideRouter([]),
       { provide: MEMBER, useValue: {} },
       { provide: INVITE, useValue: {} },

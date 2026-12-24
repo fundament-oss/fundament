@@ -121,7 +121,15 @@
           <p>Discover and install plugins to expand this cluster.</p>
         }
       </nldd-rich-text>
-      @if (isLoading()) {
+      @if (noPluginAccess()) {
+        <nldd-spacer size="24"></nldd-spacer>
+        <nldd-inline-dialog
+          icon="plugin"
+          icon-color="secondary"
+          text="Plugins are for organization admins"
+          supporting-text="Only organization admins can see and install plugins on a cluster. Members of a project work with the resources plugins add in the project's namespaces."
+        ></nldd-inline-dialog>
+      } @else if (isLoading()) {
         <nldd-spacer size="24"></nldd-spacer>
         <nldd-activity-indicator
           show-text

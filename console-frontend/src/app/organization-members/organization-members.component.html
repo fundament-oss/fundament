@@ -19,21 +19,23 @@
          actions slot: a toolbar takes a second and a third action without the
          title growing a row of controls. -->
     <nldd-toolbar accessible-label="Member actions">
-      <nldd-toolbar-item slot="start">
-        <nldd-button
-          type="button"
-          (click)="overlays.inviteMember.set(true)"
-          text="Invite member…"
-          start-icon="plus-small"
-          appearance="primary"
-        ></nldd-button>
-        <nldd-menu-item
-          slot="overflow"
-          icon="plus-small"
-          text="Invite member…"
-          (select)="overlays.inviteMember.set(true)"
-        ></nldd-menu-item>
-      </nldd-toolbar-item>
+      @if (perm.organization().canInviteMember) {
+        <nldd-toolbar-item slot="start">
+          <nldd-button
+            type="button"
+            (click)="overlays.inviteMember.set(true)"
+            text="Invite member…"
+            start-icon="plus-small"
+            appearance="primary"
+          ></nldd-button>
+          <nldd-menu-item
+            slot="overflow"
+            icon="plus-small"
+            text="Invite member…"
+            (select)="overlays.inviteMember.set(true)"
+          ></nldd-menu-item>
+        </nldd-toolbar-item>
+      }
       <nldd-toolbar-item slot="start">
         <!-- Carries a real href: the sheet has its own URL, so this can be
              opened in a new tab and closed with the back button. In a toolbar it
@@ -55,6 +57,9 @@
       </nldd-toolbar-item>
     </nldd-toolbar>
     <nldd-spacer size="16"></nldd-spacer>
+    <app-view-only-note
+      text="You can see who is in the organization; an organization admin invites and manages members."
+    ></app-view-only-note>
     <!-- Standing explanation, not a notice: a banner would claim this is
          something that just happened and can be dismissed. The detail sits in a
          sheet, so the page opens with the part everyone needs. -->
@@ -385,71 +390,71 @@
                 (select)="copyEmail(member)"
               ></nldd-menu-item>
             }
+            <!-- Changing someone takes an admin: a viewer's menu stops at
+                 looking and copying. -->
             @if (member.status === 'pending') {
-              <nldd-menu-divider></nldd-menu-divider>
+              @if (perm.organization().canEditMember || (member.email && perm.organization().canInviteMember)) {
+                <nldd-menu-divider></nldd-menu-divider>
+              }
               <!-- The role is part of the invitation, so it can still be
                    corrected: without this a wrong one costs a cancel, a second
                    invite and a second mail to the same person. -->
-              <!-- The organization viewer role is temporarily disabled: an
-                   admin cannot be made viewer, so the item stays visible but
-                   switched off. Remove the disabled and details bindings to
-                   bring it back. -->
-              <nldd-menu-item
-                icon="user-admin"
-                [attr.text]="
-                  member.permission === 'admin'
-                    ? 'Switch to organization viewer'
-                    : 'Switch to organization admin'
-                "
-                [attr.disabled]="member.permission === 'admin' ? '' : null"
-                [attr.details]="member.permission === 'admin' ? 'Temporarily unavailable' : null"
-                (select)="setPermission(member)"
-              ></nldd-menu-item>
+              @if (perm.organization().canEditMember) {
+                <nldd-menu-item
+                  icon="user-admin"
+                  [attr.text]="
+                    member.permission === 'admin'
+                      ? 'Switch to organization viewer'
+                      : 'Switch to organization admin'
+                  "
+                  (select)="setPermission(member)"
+                ></nldd-menu-item>
+              }
               <!-- Nothing was ever sent, so this is not a resend: it is the
                    message the admin still has to deliver by hand, for an
                    invitation made last week or made by functl. Guarded on the
                    address, because without one the message would name nobody
                    to send it to. -->
-              @if (member.email) {
+              @if (member.email && perm.organization().canInviteMember) {
                 <nldd-menu-item
                   text="Send invitation email…"
                   icon="envelope"
                   (select)="openInvitationEmail(member)"
                 ></nldd-menu-item>
               }
-              <nldd-menu-divider></nldd-menu-divider>
-              <nldd-menu-item
-                text="Cancel invitation"
-                icon="delete"
-                destructive
-                (select)="cancelInvitation(member.id)"
-              ></nldd-menu-item>
+              @if (perm.organization().canDeleteMember) {
+                <nldd-menu-divider></nldd-menu-divider>
+                <nldd-menu-item
+                  text="Cancel invitation"
+                  icon="delete"
+                  destructive
+                  (select)="cancelInvitation(member.id)"
+                ></nldd-menu-item>
+              }
             } @else if (!member.isCurrentUser) {
-              <nldd-menu-divider></nldd-menu-divider>
-              <!-- Names the result, not the form: one click instead of a sheet
-                   holding a single radio group. -->
-              <!-- The organization viewer role is temporarily disabled: an
-                   admin cannot be made viewer, so the item stays visible but
-                   switched off. Remove the disabled and details bindings to
-                   bring it back. -->
-              <nldd-menu-item
-                icon="user-admin"
-                [attr.text]="
-                  member.permission === 'admin'
-                    ? 'Make organization viewer'
-                    : 'Make organization admin'
-                "
-                [attr.disabled]="member.permission === 'admin' ? '' : null"
-                [attr.details]="member.permission === 'admin' ? 'Temporarily unavailable' : null"
-                (select)="setPermission(member)"
-              ></nldd-menu-item>
-              <nldd-menu-divider></nldd-menu-divider>
-              <nldd-menu-item
-                text="Remove"
-                icon="delete"
-                destructive
-                (select)="openDeleteModal(member)"
-              ></nldd-menu-item>
+              @if (perm.organization().canEditMember) {
+                <nldd-menu-divider></nldd-menu-divider>
+                <!-- Names the result, not the form: one click instead of a
+                     sheet holding a single radio group. -->
+                <nldd-menu-item
+                  icon="user-admin"
+                  [attr.text]="
+                    member.permission === 'admin'
+                      ? 'Make organization viewer'
+                      : 'Make organization admin'
+                  "
+                  (select)="setPermission(member)"
+                ></nldd-menu-item>
+              }
+              @if (perm.organization().canDeleteMember) {
+                <nldd-menu-divider></nldd-menu-divider>
+                <nldd-menu-item
+                  text="Remove"
+                  icon="delete"
+                  destructive
+                  (select)="openDeleteModal(member)"
+                ></nldd-menu-item>
+              }
             }
           </nldd-menu>
         }

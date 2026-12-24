@@ -134,7 +134,7 @@
             ></nldd-text-cell>
             <!-- An inherited role has no action here; the paragraph below
                  says why, so the row does not repeat it. -->
-            @if (!isLocked(view)) {
+            @if (!isLocked(view) && projectPerm().canManageMembers) {
               <nldd-spacer-cell size="8"></nldd-spacer-cell>
               <nldd-cell width="fit-content">
                 <nldd-icon-button
@@ -185,7 +185,7 @@
             </p>
           </nldd-rich-text>
         }
-        @if (!isLocked(view)) {
+        @if (!isLocked(view) && projectPerm().canManageMembers) {
           <nldd-spacer size="24"></nldd-spacer>
           <nldd-box background="critical">
             <nldd-container padding="16">

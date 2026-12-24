@@ -18,6 +18,7 @@ import PluginStatusBannerComponent from '../plugin-status-banner.component';
 import ResourceDeleteModalComponent from '../resource-delete-modal/resource-delete-modal.component';
 import PluginRegistryService from '../plugin-registry.service';
 import pluginRouteScope from '../plugin-route-scope';
+import PermissionService from '../../permission.service';
 import { deleteErrorMessage } from '../kube-api-error';
 import KubeClusterContextService from '../kube-cluster-context.service';
 import KubePluginLoaderService from '../kube-plugin-loader.service';
@@ -446,7 +447,23 @@ export default class ResourceDetailComponent implements OnInit {
 
   // Only offer delete in the native detail view — custom-UI plugins manage their
   // own resources through their iframe.
-  canDelete = computed(() => !this.customUIUrl() && this.resource() !== undefined);
+  private perm = inject(PermissionService);
+
+  private projectPerm = this.perm.watchProject(() => this.scope().projectId);
+
+  private clusterPerm = this.perm.watchCluster(() => this.scope().clusterId);
+
+  /** Deleting takes a project admin in a project's namespaces, and
+   *  cluster-wide access for the cluster's own resources. */
+  private mayChange = computed(() =>
+    this.scope().projectId !== null
+      ? this.projectPerm().canEdit
+      : this.clusterPerm().canManagePlugins,
+  );
+
+  canDelete = computed(
+    () => this.mayChange() && !this.customUIUrl() && this.resource() !== undefined,
+  );
 
   openDeleteModal(): void {
     this.deleteError.set(null);

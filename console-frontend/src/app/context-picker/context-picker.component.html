@@ -93,23 +93,42 @@
             </nldd-cell>
           </nldd-list-item-segment>
           @for (project of cluster.projects; track project.id) {
-            <nldd-list-item
-              slot="children"
-              [attr.href]="pageNav.path(project.path)"
-              [attr.current]="currentPath() === project.path ? '' : null"
-              (click)="go($event, project.path)"
-            >
-              <!-- Under the cluster's name: 72, which the spacer has no size
-                   for. -->
-              <nldd-spacer-cell size="64"></nldd-spacer-cell>
-              <nldd-spacer-cell size="8"></nldd-spacer-cell>
-              <nldd-icon-cell
-                icon="folder"
-                size="20"
-              ></nldd-icon-cell>
-              <nldd-spacer-cell size="8"></nldd-spacer-cell>
-              <nldd-text-cell [attr.text]="project.name"></nldd-text-cell>
-            </nldd-list-item>
+            <!-- A project the user is not in is listed, since a viewer may
+                 know it exists, but is no link: it would open on a refusal. -->
+            @if (perm.isClosedProject(project.id)) {
+              <nldd-list-item slot="children">
+                <nldd-spacer-cell size="64"></nldd-spacer-cell>
+                <nldd-spacer-cell size="8"></nldd-spacer-cell>
+                <nldd-icon-cell
+                  icon="folder"
+                  size="20"
+                  color="secondary"
+                ></nldd-icon-cell>
+                <nldd-spacer-cell size="8"></nldd-spacer-cell>
+                <nldd-text-cell
+                  [attr.text]="project.name"
+                  supporting-text="Not a member"
+                ></nldd-text-cell>
+              </nldd-list-item>
+            } @else {
+              <nldd-list-item
+                slot="children"
+                [attr.href]="pageNav.path(project.path)"
+                [attr.current]="currentPath() === project.path ? '' : null"
+                (click)="go($event, project.path)"
+              >
+                <!-- Under the cluster's name: 72, which the spacer has no size
+                     for. -->
+                <nldd-spacer-cell size="64"></nldd-spacer-cell>
+                <nldd-spacer-cell size="8"></nldd-spacer-cell>
+                <nldd-icon-cell
+                  icon="folder"
+                  size="20"
+                ></nldd-icon-cell>
+                <nldd-spacer-cell size="8"></nldd-spacer-cell>
+                <nldd-text-cell [attr.text]="project.name"></nldd-text-cell>
+              </nldd-list-item>
+            }
           }
         </nldd-list-item>
       }

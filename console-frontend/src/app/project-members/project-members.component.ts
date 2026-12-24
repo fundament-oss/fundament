@@ -27,6 +27,7 @@ import { ProjectMemberRole } from '../../generated/v1/project_pb';
 import opensElsewhere from '../opens-elsewhere';
 import copyWithNotice from '../utils/copy-with-notice';
 import emailsByUserId from '../utils/emails-by-user-id';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/avatar';
@@ -113,6 +114,8 @@ const byPermissionThenAdded = (a: ProjectMemberView, b: ProjectMemberView): numb
   templateUrl: './project-members.component.html',
 })
 export default class ProjectMembersComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   private titleService = inject(TitleService);
 
   protected pageNav = inject(PageNavService);
@@ -134,6 +137,9 @@ export default class ProjectMembersComponent implements OnInit {
   private notificationService = inject(NotificationService);
 
   projectId = signal<string>('');
+
+  /** Adding someone takes a project admin. */
+  protected projectPerm = this.perm.watchProject(() => this.projectId());
 
   memberViews = signal<ProjectMemberView[]>([]);
 

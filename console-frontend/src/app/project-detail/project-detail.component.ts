@@ -35,6 +35,7 @@ import {
 import { formatDate as formatDateUtil } from '../utils/date-format';
 import PageNavService from '../page-nav.service';
 import ProjectDefaultsBlockComponent from '../container-defaults/project-defaults-block.component';
+import PermissionService from '../permission.service';
 
 import '@nldd/design-system/activity-indicator';
 import '@nldd/design-system/banner';
@@ -75,11 +76,16 @@ import '@nldd/design-system/validation-list';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ProjectDetailComponent implements OnInit {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   private titleService = inject(TitleService);
 
   private route = inject(ActivatedRoute);
+
+  /** What the user may do in this project: a project viewer only looks. */
+  protected projectPerm = this.perm.watchProject(() => this.route.snapshot.params['id']);
 
   private router = inject(Router);
 

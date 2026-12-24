@@ -31,6 +31,7 @@ import { OverlayService } from '../overlay.service';
 import PageNavService from '../page-nav.service';
 import { TitleService } from '../title.service';
 import opensElsewhere from '../opens-elsewhere';
+import PermissionService from '../permission.service';
 
 /** What is in a project, as the row's second line. */
 function summarize(namespaceCount: number, memberCount: number): string {
@@ -54,6 +55,8 @@ function summarize(namespaceCount: number, memberCount: number): string {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class ClusterProjectsComponent {
+  protected perm = inject(PermissionService);
+
   protected pageNav = inject(PageNavService);
 
   private organizationData = inject(OrganizationDataService);
@@ -69,6 +72,9 @@ export default class ClusterProjectsComponent {
   protected id = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
     initialValue: this.route.snapshot.paramMap.get('id') ?? '',
   });
+
+  /** What the user may do on this cluster: a new project takes an admin. */
+  protected clusterPerm = this.perm.watchCluster(() => this.id());
 
   protected cluster = computed(() => this.organizationData.getClusterById(this.id())?.cluster);
 

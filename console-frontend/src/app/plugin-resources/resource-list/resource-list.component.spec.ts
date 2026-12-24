@@ -12,6 +12,7 @@ import ProjectNamespacesService from '../project-namespaces.service';
 import { TitleService } from '../../title.service';
 import PageNavService from '../../page-nav.service';
 import { ConfigService } from '../../config.service';
+import provideAllPermissions from '../../permission.testing';
 
 async function settle(fixture: ComponentFixture<unknown>) {
   // Each round lets an async step finish and the effect it feeds run.
@@ -59,6 +60,7 @@ function setup(queryParams: Record<string, string> = {}, opts: SetupOptions = {}
   );
   TestBed.configureTestingModule({
     providers: [
+      provideAllPermissions(),
       {
         provide: ActivatedRoute,
         useValue: {
