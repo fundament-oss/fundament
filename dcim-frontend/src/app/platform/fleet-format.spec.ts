@@ -1,12 +1,23 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { ClusterStatus, DriftKind, WorkerHeartbeatSchema } from '../../generated/fleet/v1/fleet_pb';
 import {
+  ClusterSnapshotSchema,
+  ClusterStatus,
+  DriftKind,
+  WorkerHeartbeatSchema,
+} from '../../generated/fleet/v1/fleet_pb';
+import {
+  autoscalingText,
   clusterTag,
+  countedColor,
+  countedText,
+  countingNote,
   driftKindTag,
   formatCores,
   formatMemory,
+  isCounted,
   lastPass,
+  nodesText,
   observed,
   poolFlag,
   timeAgo,
@@ -72,6 +83,61 @@ describe('lastPass', () => {
     expect(lastPass(create(WorkerHeartbeatSchema, { intervalSeconds: 300 }), now)).toBeUndefined();
     expect(lastPass(heartbeat(4 * 60_000), now)).toBe('4 min ago');
     expect(lastPass(heartbeat(3 * 3_600_000), now)).toBe('3 h ago (overdue)');
+  });
+});
+
+describe('node counts', () => {
+  it('says what each number is', () => {
+    expect(nodesText({ nodes: 4, nodesReady: 3 })).toBe('4 (3 ready)');
+    expect(autoscalingText(2, 6)).toBe('2–6');
+    expect(autoscalingText(3, 3)).toBe('3 (fixed)');
+  });
+});
+
+describe('counted', () => {
+  const snapshot = create(ClusterSnapshotSchema, {
+    observed: timestampFromDate(ago(8 * 60_000)),
+    nodes: 2,
+  });
+
+  it('counts the clusters whose shoot is ready, whatever their health', () => {
+    [
+      ClusterStatus.RUNNING,
+      ClusterStatus.STARTING,
+      ClusterStatus.UPGRADING,
+      ClusterStatus.UNHEALTHY,
+    ].forEach((status) => expect(isCounted(status)).toBe(true));
+    [
+      ClusterStatus.PROVISIONING,
+      ClusterStatus.ERROR,
+      ClusterStatus.LOST,
+      ClusterStatus.DELETING,
+      ClusterStatus.STOPPED,
+    ].forEach((status) => expect(isCounted(status)).toBe(false));
+  });
+
+  it('tells current numbers from the last ones seen', () => {
+    expect(countedText({ status: ClusterStatus.RUNNING, snapshot }, now)).toBe('counted 8 min ago');
+    expect(countedText({ status: ClusterStatus.LOST, snapshot }, now)).toBe('last seen 8 min ago');
+    expect(countedColor({ status: ClusterStatus.RUNNING, stale: false })).toBeNull();
+    expect(countedColor({ status: ClusterStatus.RUNNING, stale: true })).toBe('warning');
+    expect(countedColor({ status: ClusterStatus.LOST, stale: false })).toBe('secondary');
+  });
+
+  it('expects a count only of a cluster that is counted', () => {
+    const never = { snapshot: undefined };
+    expect(countedText({ ...never, status: ClusterStatus.STARTING }, now)).toBe('not counted yet');
+    expect(countedText({ ...never, status: ClusterStatus.PROVISIONING }, now)).toBe('');
+  });
+
+  it('names the interval the inventory recorded', () => {
+    const every = (intervalSeconds: number) =>
+      countingNote(create(WorkerHeartbeatSchema, { intervalSeconds }));
+    expect(every(900)).toContain('are counted every 15 minutes, on ready clusters only.');
+    expect(every(60)).toContain('are counted every minute, on');
+    expect(every(30)).toContain('are counted every 30 seconds, on');
+    expect(every(90)).toContain('are counted every 90 seconds, on');
+    expect(countingNote(undefined)).toContain('are counted, on');
   });
 });
 

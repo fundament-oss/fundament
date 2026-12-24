@@ -121,6 +121,10 @@ Each of cluster-worker's periodic loops records in `tenant.worker_heartbeats` wh
 
 A snapshot is stale once it is older than three inventory intervals, as the collector last recorded its interval. A cluster that turned ready less than that ago gets time for its first collection. Before the collector has ever run, nothing is called stale. Staleness is a filter on the cluster list and a count in the summary, not a drift finding: it is about the collector, not a disagreement between the database and Gardener.
 
+The page mixes two clocks: status, cluster counts and node pool bounds come straight from the database, while node, pod and capacity counts are as old as the last collection. So the DCIM pages say how often the counts are taken and show their age next to them. A cluster without a ready shoot is no longer counted: its last numbers stay visible, in grey and marked "last seen", because the totals leave them out.
+
+The pages also show _available nodes_: the machines metal-stack can still hand out, per machine type, from the same metrics as DCIM's Bare metal section. They are matched on the machine type's name, which is a metal-stack size, and added up over all partitions, as a region names no partition. Where metal-stack's metrics are not configured they are left out.
+
 == Status
 
 Staff and the tenant see the same status for a cluster. Both organization-api and `platform-admin-api` derive it with `common/clusterstatus` from the cluster row, the cluster's own latest sync (`cluster_sync_state`) and whether a sync of it ever completed. Each maps the result onto its own API; `fleet.v1.ClusterStatus` mirrors the console's values, starting, upgrading, unhealthy and lost included. Clusters that are unhealthy, in error or lost are what the staff view counts and filters as needing attention.

@@ -2,7 +2,6 @@ import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import {
   ClusterStatus,
   DriftKind,
-  type ClusterSnapshot,
   type ClusterSummary,
   type NodePool,
   type WorkerHeartbeat,
@@ -130,20 +129,73 @@ export function formatDate(at: Timestamp | undefined): string {
   return at ? timestampDate(at).toISOString().slice(0, 10) : '';
 }
 
-/** "3 / 4 of 2–6": ready of present, against the node pools' bounds. */
-export function nodesText(
-  cluster: Pick<ClusterSummary, 'snapshot' | 'nodesMin' | 'nodesMax'>,
-): string {
-  const bounds = `${cluster.nodesMin}–${cluster.nodesMax}`;
-  const { snapshot } = cluster;
-  if (!snapshot?.observed) return `of ${bounds}`;
-  return `${snapshot.nodesReady} / ${snapshot.nodes} of ${bounds}`;
+/** "4 (3 ready)": the nodes present, and how many of them are ready. */
+export function nodesText(counts: { nodes: number; nodesReady: number }): string {
+  return `${counts.nodes} (${counts.nodesReady} ready)`;
 }
 
-/** Allocatable CPU and memory, once observed. */
-export function capacityText(snapshot: ClusterSnapshot | undefined): string {
-  if (!snapshot?.observed) return '';
-  return `${formatCores(snapshot.cpuAllocatableM)}, ${formatMemory(snapshot.memoryAllocatableMi)}`;
+/** "2–6": what the autoscaler may make of the node pools, or their fixed size. */
+export function autoscalingText(min: number, max: number): string {
+  return min === max ? `${min} (fixed)` : `${min}–${max}`;
+}
+
+/** Whether a cluster in this status is still being counted. The inventory reads
+ *  ready shoots only, and the API's totals leave the rest out: what is stored
+ *  about any other cluster is the last that was seen of it. These are the
+ *  statuses common/clusterstatus derives from a ready shoot. */
+export function isCounted(status: ClusterStatus): boolean {
+  switch (status) {
+    case ClusterStatus.RUNNING:
+    case ClusterStatus.STARTING:
+    case ClusterStatus.UPGRADING:
+    case ClusterStatus.UNHEALTHY:
+      return true;
+    case ClusterStatus.PROVISIONING:
+    case ClusterStatus.ERROR:
+    case ClusterStatus.LOST:
+    case ClusterStatus.DELETING:
+    case ClusterStatus.STOPPED:
+    case ClusterStatus.UNSPECIFIED:
+      return false;
+    default:
+      throw new Error(`unhandled cluster status ${status satisfies never}`);
+  }
+}
+
+/** How old a cluster's numbers are: "counted 4 min ago", or "last seen 8 min
+ *  ago" for a cluster nobody counts anymore. */
+export function countedText(
+  cluster: Pick<ClusterSummary, 'status' | 'snapshot'>,
+  now: Date,
+): string {
+  const counted = isCounted(cluster.status);
+  const at = cluster.snapshot?.observed;
+  if (!at) return counted ? 'not counted yet' : '';
+  return `${counted ? 'counted' : 'last seen'} ${timeAgo(timestampDate(at), now)}`;
+}
+
+/** The colour of a cluster's numbers: grey once they are only the last that was
+ *  seen, a warning when a cluster that should be counted has not been. */
+export function countedColor(
+  cluster: Pick<ClusterSummary, 'status' | 'stale'>,
+): 'secondary' | 'warning' | null {
+  if (!isCounted(cluster.status)) return 'secondary';
+  return cluster.stale ? 'warning' : null;
+}
+
+/** " every 15 minutes", or in seconds for an interval that is no whole number of
+ *  minutes. Empty when the interval is not known. */
+function everyText(seconds: number): string {
+  if (seconds <= 0) return '';
+  const [count, unit] = seconds % 60 === 0 ? [seconds / 60, 'minute'] : [seconds, 'second'];
+  return count === 1 ? ` every ${unit}` : ` every ${count} ${unit}s`;
+}
+
+/** What the numbers cover and how often they move: they lag behind the rest of
+ *  the page, which follows the database. */
+export function countingNote(inventory: WorkerHeartbeat | undefined): string {
+  const every = everyText(inventory?.intervalSeconds ?? 0);
+  return `Nodes, pods and capacity are counted${every}, on ready clusters only. Status and autoscaling show changes within a minute.`;
 }
 
 /** Where a node pool stands against its own bounds. A fixed-size pool
