@@ -215,37 +215,87 @@ _wait-helm-deployments namespace +deployments:
 dev *flags:
     skaffold dev --kube-context k3d-fundament --profile env-local --default-repo=localhost:5111 --cleanup=false {{ flags }}
 
-# Like dev, but hot-reloads; FUNDAMENT_DEV_DISABLED_HOTRELOAD=<deployments> runs those from their production image
-dev-hotreload *flags:
+# Like dev, but hot-reloads everything, or only the given projects: console, marketplace, dcim (FUNDAMENT_DEV_DISABLED_HOTRELOAD=<deployments> excludes some)
+[positional-arguments]
+dev-hotreload *projects_and_flags:
     #!/usr/bin/env bash
     set -euo pipefail
-    config=skaffold.yaml
-    if [ -n "${FUNDAMENT_DEV_DISABLED_HOTRELOAD:-}" ]; then
-        # The images the hotreload profile patches, named by the artifact index in each patch path
-        images=$(yq '.build.artifacts as $a | [.profiles[] | select(.name == "hotreload").patches[].path
-            | select(test("^/build/artifacts/")) | sub("^/build/artifacts/([0-9]+)/.*"; "${1}") | to_number]
-            | unique | .[] as $i | $a[$i].image' skaffold.yaml)
-        # Split on commas and whitespace, so "a, b" and a trailing comma work too;
-        # set -f keeps a "*" from expanding to file names
-        disabled=""
-        set -f
-        for name in ${FUNDAMENT_DEV_DISABLED_HOTRELOAD//,/ }; do
-            if ! grep -qxF "$name" <<< "$images"; then
-                printf 'FUNDAMENT_DEV_DISABLED_HOTRELOAD: %s is not hot-reloaded; use one of:\n%s\n' "$name" "$images" >&2
-                exit 1
-            fi
-            disabled="${disabled:+$disabled,}$name"
+
+    # Projects come first; everything from the first flag on goes to skaffold
+    selected=""
+    while [ $# -gt 0 ] && [[ "$1" != -* ]]; do
+        case "$1" in
+            # dcim-authn-api: --watch-image matches substrings, so authn-api watches it too, and
+            # without hot reload an edit to common/ would redeploy and reset the databases
+            console) selected+=" console-frontend organization-api authn-api dcim-authn-api authz-worker cluster-worker
+                kube-api-proxy plugin-proxy marketplace-catalog-api platform-public-api" ;;
+            marketplace) selected+=" marketplace-frontend marketplace-registry-frontend marketplace-admin-frontend
+                marketplace-catalog-api marketplace-registry-api marketplace-admin-api
+                authn-api dcim-authn-api organization-api" ;;
+            dcim) selected+=" dcim-frontend dcim-api dcim-authn-api platform-admin-api" ;;
+            *) echo "dev-hotreload: unknown project '$1'; use console, marketplace or dcim" >&2; exit 1 ;;
+        esac
+        shift
+    done
+
+    # The images the hotreload profile patches, named by the artifact index in each patch path
+    images=$(yq '.build.artifacts as $a | [.profiles[] | select(.name == "hotreload").patches[].path
+        | select(test("^/build/artifacts/")) | sub("^/build/artifacts/([0-9]+)/.*"; "${1}") | to_number]
+        | unique | .[] as $i | $a[$i].image' skaffold.yaml)
+
+    # Split on commas and whitespace, so "a, b" and a trailing comma work too;
+    # set -f keeps a "*" from expanding to file names
+    set -f
+    disabled=" "
+    disabled_list=${FUNDAMENT_DEV_DISABLED_HOTRELOAD:-}
+    for name in ${disabled_list//,/ }; do
+        disabled+="$name "
+    done
+    for name in $selected $disabled; do
+        if ! grep -qxF -- "$name" <<< "$images"; then
+            printf 'dev-hotreload: %s is not hot-reloaded; use one of:\n%s\n' "$name" "$images" >&2
+            exit 1
+        fi
+    done
+
+    selected=" $(echo $selected) "
+    on="" off=""
+    for name in $images; do
+        if [[ "$disabled" == *" $name "* ]] || [[ "$selected" != "  " && "$selected" != *" $name "* ]]; then
+            off="${off:+$off,}$name"
+        else
+            on="${on:+$on,}$name"
+        fi
+    done
+
+    if [ "$selected" != "  " ]; then
+        # Ignore edits to the other images: each would redeploy, which resets the databases
+        set -- --watch-image "db-migrations${on:+,$on}" "$@"
+        # --watch-image matches substrings, so authn-api also watches dcim-authn-api
+        for o in ${off//,/ }; do
+            for w in db-migrations ${on//,/ }; do
+                if [[ "$o" == *"$w"* ]]; then
+                    echo "dev-hotreload: warning: $o stays watched through $w; its edits redeploy and reset the databases" >&2
+                    break
+                fi
+            done
         done
-        if [ -n "$disabled" ]; then
-            # Drop the hotreload patches of the listed images
-            config=skaffold.dev-hotreload.yaml
-            DISABLED="$disabled" yq '.build.artifacts as $a | (strenv(DISABLED) | split(",")) as $off
-                | (.profiles[] | select(.name == "hotreload").patches) |= map(select(((.path | capture("^/build/artifacts/(?P<i>[0-9]+)/")
-                | $a[.i | to_number].image) // "") as $img | $off | any_c(. == $img) | not))' \
-                skaffold.yaml > "$config"
+    fi
+
+    config=skaffold.yaml
+    if [ -n "$off" ]; then
+        # Drop the hotreload patches of the images that are off
+        config=skaffold.dev-hotreload.yaml
+        OFF="$off" yq '.build.artifacts as $a | (strenv(OFF) | split(",")) as $off
+            | (.profiles[] | select(.name == "hotreload").patches) |= map(select(((.path | capture("^/build/artifacts/(?P<i>[0-9]+)/")
+            | $a[.i | to_number].image) // "") as $img | $off | any_c(. == $img) | not))' \
+            skaffold.yaml > "$config"
+        if [[ ",$off," == *,kube-api-proxy,* ]]; then
+            # Its production image keeps the read-only filesystem that values-hotreload.yaml turns off
+            yq -i '.deploy.helm.releases[0].setValues["kubeApiProxy.readOnlyRootFilesystem"] = "true"' "$config"
         fi
     fi
-    just dev --filename "$config" --profile hotreload {{ flags }}
+    just dev --filename "$config" --profile hotreload "$@"
 
 # Deploy with hot-reload and kube-api-proxy debugger (dlv on localhost:2345)
 dev-debug:

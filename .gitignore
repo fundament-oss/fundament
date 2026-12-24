@@ -38,5 +38,5 @@ charts/fundament/values-gardener-local.yaml
 # nobody reads and that drifts from the one that counts.
 package-lock.json
 
-# Written by `just dev-hotreload` when FUNDAMENT_DEV_DISABLED_HOTRELOAD is set.
+# Written by `just dev-hotreload` when only some components hot-reload.
 skaffold.dev-hotreload.yaml

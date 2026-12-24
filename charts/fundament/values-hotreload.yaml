@@ -3,3 +3,7 @@
 # build doesn't trip the liveness probe and put us in a rebuild loop.
 hotreload:
   enabled: true
+
+# `just dev-hotreload` turns this back on when kube-api-proxy is not hot-reloaded.
+kubeApiProxy:
+  readOnlyRootFilesystem: false
