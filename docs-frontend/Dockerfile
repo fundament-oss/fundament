@@ -31,6 +31,11 @@ RUN bun run build
 # uses the already-installed package and fails the build loudly.
 RUN bun x pagefind --site dist
 
+# Fail the build when the pages need something the Content-Security-Policy in
+# nginx.conf does not allow.
+COPY docs-frontend/nginx.conf ./
+RUN bun scripts/check-csp.mjs
+
 # Production stage
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
