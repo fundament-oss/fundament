@@ -11,3 +11,4 @@
 <!-- What you ran, and what it said. -->
 
 <!-- Optional, delete if not applicable: ## Breaking change, ## Testing this -->
+<!-- A breaking change to a protobuf contract also needs the `breaking-change` label, or the buf-breaking check fails. -->

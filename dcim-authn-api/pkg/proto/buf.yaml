@@ -5,5 +5,8 @@ lint:
   use:
     - STANDARD
 breaking:
+  # Wire and JSON compatibility: what a client or server built from an older
+  # revision still depends on. Source-level breaks show up at compile time,
+  # as all generated code is regenerated in this repository.
   use:
-    - FILE
+    - WIRE_JSON

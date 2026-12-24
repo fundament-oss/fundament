@@ -474,7 +474,8 @@ buf-lint:
     done
     exit $status
 
-# Check the protobuf contracts for breaking changes against a git revision
+# Check the protobuf contracts for breaking changes against a git revision.
+# Findings carry paths relative to the repository root.
 buf-breaking against="origin/master":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -489,7 +490,7 @@ buf-breaking against="origin/master":
             continue
         fi
         echo "buf breaking: $dir"
-        (cd "$dir" && buf breaking --against "$base/$dir") || status=1
+        buf breaking "$dir" --against "$base/$dir" || status=1
     done
     exit $status
 
