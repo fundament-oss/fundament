@@ -23,6 +23,7 @@ import OverlayService from '../../shell/overlay.service';
 import { RackSlotType } from '../../../generated/v1/common_pb';
 import parseValidationError from '../../../connect/validation';
 import connectErrorMessage from '../../../connect/error';
+import LoadFailuresService from '../../load-failures.service';
 
 interface NativeElementRef {
   nativeElement: { value: string; show?: () => void; hide?: () => void };
@@ -44,6 +45,8 @@ interface NativeElementRef {
   templateUrl: './asset-sheet.html',
 })
 export default class AssetSheetComponent {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly inventoryApi = inject(InventoryApiService);
 
   private readonly catalogApi = inject(CatalogApiService);

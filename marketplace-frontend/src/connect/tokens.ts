@@ -1,4 +1,5 @@
-import { InjectionToken, inject } from '@angular/core';
+import { InjectionToken, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
 import { Transport } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { DescService } from '@bufbuild/protobuf';
@@ -9,6 +10,13 @@ import { CatalogService } from '../generated/catalog/v1/catalog_pb';
 import { PublicationService } from '../generated/registry/v1/publication_pb';
 import OrganizationContextService from '../app/organization-context.service';
 import { credentialedFetch } from './credentialed-fetch';
+import { READ_TIMEOUT_MS, answerInTime } from './answer-in-time';
+import { readableErrors } from './readable-errors';
+
+/** How long a server render waits for the catalog. The visitor sees nothing at
+ *  all until the render is done, where a browser would show it is loading, and
+ *  the browser asks again once the page is there. */
+const SERVER_READ_TIMEOUT_MS = 4_000;
 
 // One transport per deployable (FUN-20): the storefront, the developer's
 // publishing API and the backoffice are three services behind three hosts.
@@ -21,7 +29,17 @@ import { credentialedFetch } from './credentialed-fetch';
 export const CATALOG_TRANSPORT = new InjectionToken<Transport>('catalog-transport', {
   providedIn: 'root',
   factory: () =>
-    createConnectTransport({ baseUrl: inject(ConfigService).getConfig().catalogApiUrl }),
+    createConnectTransport({
+      baseUrl: inject(ConfigService).getConfig().catalogApiUrl,
+      interceptors: [
+        readableErrors,
+        answerInTime({
+          readTimeoutMs: isPlatformServer(inject(PLATFORM_ID))
+            ? SERVER_READ_TIMEOUT_MS
+            : READ_TIMEOUT_MS,
+        }),
+      ],
+    }),
 });
 
 // Every registry.v1 RPC is organization-scoped through the Fun-Organization
@@ -46,6 +64,7 @@ export const REGISTRY_TRANSPORT = new InjectionToken<Transport>('registry-transp
     createConnectTransport({
       baseUrl: inject(ConfigService).getConfig().registryApiUrl,
       fetch: registryFetch(),
+      interceptors: [readableErrors, answerInTime()],
     }),
 });
 

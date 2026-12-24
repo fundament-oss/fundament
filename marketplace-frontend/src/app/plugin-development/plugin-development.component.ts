@@ -23,6 +23,7 @@ import {
   statusBadgeClass,
 } from '../status/submission-status';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 
 interface StatusSummary {
   status: SubmissionStatus;
@@ -43,7 +44,7 @@ const SUMMARY_STATUSES: { status: SubmissionStatus; dotColorVar: string }[] = [
 
 @Component({
   selector: 'app-plugin-development',
-  imports: [RouterLink, PluginIconComponent],
+  imports: [RouterLink, PluginIconComponent, LoadErrorComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plugin-development.component.html',

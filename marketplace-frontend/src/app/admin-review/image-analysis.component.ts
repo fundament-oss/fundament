@@ -24,6 +24,7 @@ import {
 } from './image-analysis';
 import { ToastService } from '../toast.service';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 
 // How often an analysis still on its way is checked again.
 const POLL_INTERVAL_MS = 10_000;
@@ -36,6 +37,7 @@ const QUERY_DEBOUNCE_MS = 300;
 // version the manifest is compared with.
 @Component({
   selector: 'app-image-analysis',
+  imports: [LoadErrorComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './image-analysis.component.html',

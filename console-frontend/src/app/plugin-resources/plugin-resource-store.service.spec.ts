@@ -20,10 +20,10 @@ describe('PluginResourceStoreService.loadResources', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ items: [{ metadata: { name: 'a' } }] }),
-    });
+    // A new answer for every call: a body can be read only once.
+    fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ items: [{ metadata: { name: 'a' } }] })),
+    );
     vi.stubGlobal('fetch', fetchMock);
     TestBed.configureTestingModule({});
     store = TestBed.inject(PluginResourceStoreService);
@@ -62,10 +62,9 @@ describe('PluginResourceStoreService.loadResources', () => {
   });
 
   it('keeps project and namespace listings apart in the cache', async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ items: [{ metadata: { name: 'x' } }] }),
-    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [{ metadata: { name: 'x' } }] })),
+    );
     await store.loadResources(crd('Namespaced'), 'c1', base, 'p', { projectId: 'pr1' });
     await store.loadResources(crd('Namespaced'), 'c1', base, 'p', {
       projectId: 'pr1',
@@ -85,10 +84,12 @@ describe('PluginResourceStoreService.loadResource', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ items: [{ metadata: { name: 'a' } }, { metadata: { name: 'b' } }] }),
-    });
+    fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ items: [{ metadata: { name: 'a' } }, { metadata: { name: 'b' } }] }),
+        ),
+    );
     vi.stubGlobal('fetch', fetchMock);
     TestBed.configureTestingModule({});
     store = TestBed.inject(PluginResourceStoreService);

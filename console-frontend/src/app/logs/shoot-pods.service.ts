@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { ConfigService } from '../config.service';
+import kubeRead from '../utils/kube-read';
 
 export interface ShootPod {
   name: string;
@@ -27,7 +28,7 @@ export class ShootPodsService {
   async listPods(clusterId: string, namespace: string): Promise<ShootPod[]> {
     const { kubeApiProxyUrl } = this.configService.getConfig();
     const url = `${kubeApiProxyUrl}/clusters/${clusterId}/api/v1/namespaces/${namespace}/pods`;
-    const res = await fetch(url, { credentials: 'include' });
+    const res = await kubeRead(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body: PodListResponse = await res.json();
     return (body.items ?? [])

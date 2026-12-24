@@ -3,7 +3,11 @@ import { Transport } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { DescService } from '@bufbuild/protobuf';
 import { createObservableClient, ObservableClient } from './observable-client';
+import { answerInTime } from './answer-in-time';
+import reportLoadFailures from './load-failures';
+import { readableErrors } from './readable-errors';
 import { ConfigService } from '../app/config.service';
+import LoadFailuresService from '../app/load-failures.service';
 import { AssetService } from '../generated/v1/asset_pb';
 import { CatalogService } from '../generated/v1/catalog_pb';
 import { PhysicalConnectionService } from '../generated/v1/connection_pb';
@@ -30,6 +34,13 @@ export const DCIM_TRANSPORT = new InjectionToken<Transport>('dcim-transport', {
     return createConnectTransport({
       baseUrl: config.apiUrl,
       fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
+      interceptors: [
+        // First, so what it reports is the readable text.
+        reportLoadFailures(inject(LoadFailuresService)),
+        readableErrors,
+        // The metal snapshot is a set of queries on a metrics store.
+        answerInTime({ slow: [MetalService.typeName] }),
+      ],
     });
   },
 });
@@ -43,6 +54,7 @@ export const AUTHN_TRANSPORT = new InjectionToken<Transport>('dcim-authn-transpo
     return createConnectTransport({
       baseUrl: config.authnApiUrl,
       fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
+      interceptors: [readableErrors, answerInTime()],
     });
   },
 });
@@ -80,6 +92,7 @@ export const PLATFORM_TRANSPORT = new InjectionToken<Transport>('platform-transp
     return createConnectTransport({
       baseUrl: config.platformApiUrl ?? '',
       fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
+      interceptors: [readableErrors, answerInTime()],
     });
   },
 });

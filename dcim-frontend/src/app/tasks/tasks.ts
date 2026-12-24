@@ -51,6 +51,7 @@ import { Round, taskDatacenter } from '../rounds/round';
 import RoundsService from '../rounds/rounds.service';
 import TaskManagementTechnicianComponent from '../task-management-technician/task-management-technician';
 import opensElsewhere from '../shared/opens-elsewhere';
+import LoadFailuresService from '../load-failures.service';
 
 interface StatusStyle {
   /** The dot beside a column heading. */
@@ -111,6 +112,8 @@ const BULK_CONCURRENCY = 6;
   },
 })
 export default class TasksComponent implements OnInit, OnDestroy, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** This section's menu, handed to the shell for as long as the page is open. */

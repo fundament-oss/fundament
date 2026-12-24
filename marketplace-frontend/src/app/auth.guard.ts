@@ -1,6 +1,6 @@
 import { PLATFORM_ID, inject } from '@angular/core';
 import { Location, isPlatformBrowser } from '@angular/common';
-import { CanActivateChildFn } from '@angular/router';
+import { CanActivateChildFn, RedirectCommand, Router } from '@angular/router';
 import SessionService from './session.service';
 
 /**
@@ -19,6 +19,7 @@ import SessionService from './session.service';
 const authGuard: CanActivateChildFn = async (_route, state) => {
   const session = inject(SessionService);
   const location = inject(Location);
+  const router = inject(Router);
 
   // Nothing to sign in against: the demo bundle answers the portal from
   // in-memory fixtures, and a deployment may not have an authn URL wired up
@@ -37,6 +38,14 @@ const authGuard: CanActivateChildFn = async (_route, state) => {
 
   if (await session.ensureUser()) {
     return true;
+  }
+
+  // Nobody knows whether there is a session, and the login needs the same
+  // authn-api: going there would leave the visitor on the browser's own error
+  // page, outside the portal. The address stays the one that was asked for, so
+  // trying again, or reloading, goes on to that page.
+  if (session.unavailable()) {
+    return new RedirectCommand(router.parseUrl('/unavailable'), { browserUrl: state.url });
   }
 
   // Already been round the login once this tab and come back with no session,

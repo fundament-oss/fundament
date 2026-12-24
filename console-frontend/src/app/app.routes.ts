@@ -96,6 +96,11 @@ const routes: Routes = [
     loadComponent: () => import('./login/login.component').then((m) => m.default),
   },
   {
+    // Where the guard sends a visitor when the session cannot be checked.
+    path: 'unavailable',
+    loadComponent: () => import('./unavailable/unavailable.component').then((m) => m.default),
+  },
+  {
     // The public platform overview (FUN-23). Anyone may read it, signed in or
     // not, so there is no guard; it sits above the organization's addresses and
     // the catch-all, both of which send an anonymous visitor to the login page.

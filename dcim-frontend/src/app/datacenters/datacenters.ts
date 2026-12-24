@@ -33,6 +33,7 @@ import SecondaryNavService from '../shell/secondary-nav.service';
 import { viewSlug } from '../shared/section-views';
 import openOnCreateRequest from '../shell/create-request';
 import OverlayService from '../shell/overlay.service';
+import LoadFailuresService from '../load-failures.service';
 
 interface NativeElementRef {
   nativeElement: { value: string; show?: () => void; hide?: () => void };
@@ -60,6 +61,8 @@ interface DcStats {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class DatacentersComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** This section's menu, handed to the shell for as long as the page is open. */

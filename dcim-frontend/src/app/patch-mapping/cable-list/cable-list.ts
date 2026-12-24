@@ -29,6 +29,7 @@ import {
 import { PATCH_MAPPING_PATH } from '../patch-mapping-views';
 import SecondaryNavService from '../../shell/secondary-nav.service';
 import opensElsewhere from '../../shared/opens-elsewhere';
+import LoadFailuresService from '../../load-failures.service';
 
 interface DeviceOption {
   id: string;
@@ -48,6 +49,8 @@ interface SiteOption {
   templateUrl: './cable-list.html',
 })
 export default class CableListComponent implements AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** This section's menu, handed to the shell for as long as the page is open. */

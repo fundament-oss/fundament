@@ -9,9 +9,7 @@
     <nldd-icon icon="arrow-left" class="h-3.5 w-3.5"></nldd-icon>
     Back to review queue
   </a>
-  <div class="bg-danger-50 dark:bg-danger-950 rounded-md p-4">
-    <p class="text-danger-800 dark:text-danger-200">{{ error }}</p>
-  </div>
+  <app-load-error [message]="error" />
 } @else if (submission(); as submission) {
   <a
     routerLink="/admin"
@@ -550,9 +548,7 @@
         version that was sent back and resubmitted has a row for each round.
       </p>
       @if (historyError(); as error) {
-        <div class="bg-danger-50 dark:bg-danger-950 rounded-md p-4">
-          <p class="text-danger-800 dark:text-danger-200">{{ error }}</p>
-        </div>
+        <app-load-error [message]="error" />
       } @else if (history() === null) {
         <p class="text-gray-600 dark:text-gray-300">Loading history...</p>
       } @else {

@@ -280,11 +280,13 @@
            its message where the rows would have been puts it under the toolbar and
            against the top of the page. Nothing to show is a fact about the whole
            view, so it stands in the middle of it. -->
-      @if (filteredTasks().length === 0) {
+      @if (filteredTasks().length === 0 && !loadError()) {
         <nldd-simple-section width="full" height="40dvh" vertical-alignment="center">
           <nldd-inline-dialog
-            text="No tasks found"
-            supporting-text="Try adjusting your search or filter criteria."
+            [attr.text]="failures.emptyText('No tasks found')"
+            [attr.supporting-text]="
+              failures.unsure() ? null : 'Try adjusting your search or filter criteria.'
+            "
           ></nldd-inline-dialog>
         </nldd-simple-section>
       }

@@ -36,6 +36,7 @@ import parseValidationError from '../../connect/validation';
 import { categoryToDeviceType, parseRackHeight } from './catalog-helpers';
 import openOnCreateRequest from '../shell/create-request';
 import OverlayService from '../shell/overlay.service';
+import LoadFailuresService from '../load-failures.service';
 
 interface AssetOption {
   id: string;
@@ -168,6 +169,8 @@ interface RackRowItem {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export default class RacksComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** The rack list, handed to the shell for as long as this page is open. */

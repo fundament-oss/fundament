@@ -18,6 +18,9 @@ import {
   PLATFORM_TRANSPORT,
 } from '../connect/connect.module';
 import { readableErrors } from '../connect/readable-errors';
+import { answerInTime } from '../connect/answer-in-time';
+import { LogsService } from '../generated/v1/logs_pb';
+import { MetricsService } from '../generated/v1/metrics_pb';
 import EXPECTED_API_VERSION from '../proto-version.gen';
 import routes from './app.routes';
 import provideStaleChunkReload from './reload-on-stale-chunk';
@@ -66,7 +69,8 @@ export const appConfig: ApplicationConfig = {
       return configService.loadConfig();
     }),
     // Every transport below runs readableErrors, so a failed call reaches a
-    // page as a line it can show as it is.
+    // page as a line it can show as it is, and answerInTime, so an API that
+    // hangs is a failed call too.
     // Provide the Authn transport
     {
       provide: AUTHN_TRANSPORT,
@@ -80,7 +84,7 @@ export const appConfig: ApplicationConfig = {
               ...init,
               credentials: 'include', // Include the HTTP-only authentication cookie with requests, also below
             }),
-          interceptors: [readableErrors],
+          interceptors: [readableErrors, answerInTime()],
         });
       },
     },
@@ -92,7 +96,7 @@ export const appConfig: ApplicationConfig = {
         const configService = inject(ConfigService);
         return createConnectTransport({
           baseUrl: configService.getConfig().marketplaceApiUrl,
-          interceptors: [readableErrors],
+          interceptors: [readableErrors, answerInTime()],
         });
       },
     },
@@ -107,7 +111,7 @@ export const appConfig: ApplicationConfig = {
         return createConnectTransport({
           baseUrl: configService.getConfig().platformApiUrl ?? '',
           useHttpGet: true,
-          interceptors: [readableErrors],
+          interceptors: [readableErrors, answerInTime()],
         });
       },
     },
@@ -122,13 +126,14 @@ export const appConfig: ApplicationConfig = {
         return createConnectTransport({
           baseUrl: configService.getConfig().marketplaceApiUrl,
           fetch: organizationFetch(injector),
-          interceptors: [readableErrors],
+          interceptors: [readableErrors, answerInTime()],
         });
       },
       deps: [Injector],
     },
     // Provide the Organization transport, which also checks the API version
-    // the server reports against the protos this console was built with.
+    // the server reports against the protos this console was built with. Logs
+    // and metrics are queries over a lot of data, so they may take longer.
     {
       provide: ORGANIZATION_TRANSPORT,
       useFactory: (injector: Injector) => {
@@ -141,7 +146,10 @@ export const appConfig: ApplicationConfig = {
               handleVersionMismatch(serverVersion);
             }
           }),
-          interceptors: [readableErrors],
+          interceptors: [
+            readableErrors,
+            answerInTime({ slow: [LogsService.typeName, MetricsService.typeName] }),
+          ],
         });
       },
       deps: [Injector],

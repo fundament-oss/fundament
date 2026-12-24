@@ -4,6 +4,8 @@ import { createConnectTransport } from '@connectrpc/connect-web';
 import { createObservableClient, ObservableClient } from './observable-client';
 import createTransferCacheInterceptor from './transfer-cache';
 import { credentialedFetch } from './credentialed-fetch';
+import { answerInTime } from './answer-in-time';
+import { readableErrors } from './readable-errors';
 import { ConfigService } from '../app/config.service';
 import { AuthnService } from '../generated/authn/v1/authn_pb';
 
@@ -18,6 +20,7 @@ export const AUTHN_TRANSPORT = new InjectionToken<Transport>('authn-transport', 
     createConnectTransport({
       baseUrl: inject(ConfigService).getConfig().authnApiUrl ?? '',
       fetch: credentialedFetch(),
+      interceptors: [readableErrors, answerInTime()],
     }),
 });
 

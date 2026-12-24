@@ -38,6 +38,7 @@ import openOnCreateRequest from '../shell/create-request';
 import OverlayService from '../shell/overlay.service';
 import InventoryStatsService from './inventory-stats.service';
 import opensElsewhere from '../shared/opens-elsewhere';
+import LoadFailuresService from '../load-failures.service';
 
 export type { AssetCategory };
 
@@ -147,6 +148,8 @@ type MenuKind = 'all' | 'status' | 'category';
   // contents) so it cannot come between the pane and the page.
 })
 export default class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly failures = inject(LoadFailuresService);
+
   private readonly secondaryNav = inject(SecondaryNavService);
 
   /** This section's menu, handed to the shell for as long as the page is open. */

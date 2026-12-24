@@ -98,6 +98,25 @@
           </nldd-toolbar-item>
         </nldd-toolbar>
       </nldd-container>
+      <!-- Above every page rather than on each: whichever read failed, what is
+           below may be incomplete. Reloads, because only that asks for
+           everything again, the counts in the sidebar included. -->
+      @if (failures.message(); as message) {
+        <nldd-container padding-inline="8" padding-bottom="8">
+          <nldd-banner
+            variant="critical"
+            text="Not everything on this page could be loaded"
+            [attr.supporting-text]="message"
+          >
+            <nldd-button
+              slot="actions"
+              appearance="secondary"
+              text="Try again"
+              (click)="reload()"
+            ></nldd-button>
+          </nldd-banner>
+        </nldd-container>
+      }
     </nldd-split-view-pane>
     <nldd-split-view-pane slot="main" sm-order="2" md-order="2" lg-order="2">
       <!-- No sidebar-as-sheet: collapsed to one column the split view drops

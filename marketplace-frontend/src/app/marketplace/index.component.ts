@@ -21,6 +21,7 @@ import PluginCardComponent from './plugin-card.component';
 import PluginLabelsComponent from './plugin-labels.component';
 import { PluginIconComponent } from '../icons';
 import connectErrorMessage from '../../connect/error';
+import LoadErrorComponent from '../load-error.component';
 import DeveloperLinkComponent from '../developer-link.component';
 
 /** The "Other" sidebar entry: the plugins filed under no category. Not a
@@ -55,6 +56,7 @@ export function browseCategories(
     PluginIconComponent,
     RouterLink,
     DeveloperLinkComponent,
+    LoadErrorComponent,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,

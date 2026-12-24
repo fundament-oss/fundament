@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { DcimUser } from '../auth.service';
+import type { DcimUser, SessionCheck } from '../auth.service';
 import { currentUser } from './fixtures';
 
 /** Already signed in, as whoever the fixtures say you are: the demo is there to
@@ -24,8 +24,9 @@ export default class DemoAuthService {
   }
 
   /** Nothing to initialize and no token to refresh, but the guard calls both. */
-  async initializeAuth(): Promise<void> {
+  async initializeAuth(): Promise<SessionCheck> {
     this.signedIn.set({ id: currentUser.id, name: currentUser.name });
+    return 'signed-in';
   }
 
   async refreshToken(): Promise<void> {
