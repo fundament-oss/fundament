@@ -1,0 +1,115 @@
+:showtitle:
+:toc: left
+:numbered:
+:icons: font
+:sidebar-order: 27
+:state: prediscussion
+
+= FUN-27 Continuous assurance for security and sovereignty
+
+== Introduction
+
+link:/adr/0016-compliance-by-design[ADR-0016] makes compliance an input to design. That is a promise made at design time. Once an ADR is merged, nothing in the platform checks whether the running system still keeps it.
+
+To be able to check compliance in the Fundament platform, a way of monitoring is needed. link:/adr/0021-operational-security-certification[ADR-0021] looks at implementing C5 Type 2. For Type 2 we need a way of monitoring how controls do over time. With this FUN I want to propose a way to collect evidence for cybersecurity and sovereignty.
+
+The Fundament layer of the infrastructure should produce its own evidence, all the time, for two questions:
+
+* Is the platform *secure*, measured against ISO 27001 (link:/adr/0018-information-security-certification[ADR-0018]), C5 Type 2 and BIO2, the Dutch government baseline?
+* Is the platform *sovereign*, measured against the EU Cloud Sovereignty Framework (link:/adr/0017-cloud-sovereignty-certification[ADR-0017])?
+
+Some parts are already running like this. `govulncheck` checks every push and once a day, and `gomod-age` holds back new Go dependencies for seven days. Trivy scans third-party and base images every week and on every pull request. For each submitted plugin version Fundament makes its own SBOM (link:/funs/fun-24[FUN-24]).
+
+== Our own controls
+
+The standards overlap a lot. All four want to know which components your software is made of, for example. If we test per standard, we build the same test four times.
+
+So I propose our own set: the Fundament Controls (FC). A control says in our own words what we want to achieve, without naming a standard. Each control has one or more checks that run against the platform. A separate file per standard says which requirements a check contributes to.
+
+Take FC-01: for every platform artifact we know which components it is made of. It has two checks. Does every image build deliver an SBOM? And are the components in that SBOM also in our component register? We run those once and use the result for all four standards:
+
+[cols="2,2,2,3,2", options="header"]
+|===
+|Our control |ISO 27001 |BIO2 |C5:2026 |EU framework
+
+|FC-01 SBOM
+|A.5.9, A.5.21
+|5.09.01, 5.21, 5.21.04
+|AM-02, AM-04, DEV-13, DEV-14, PSS-02
+|SOV-5.5, SOV-6.3
+
+|FC-14 Firmware
+|A.8.8, A.8.9, A.8.20
+|8.08.01, 8.9, 8.20
+|OPS-28
+|SOV-5.2, SOV-7.4
+
+|FC-19 Data location
+|A.5.31, A.8.13
+|5.31, 8.13.03
+|OPS-09, PSS-12, GC-01
+|SOV-2.2, SOV-3.3
+|===
+
+The EU framework does not number its factors, so SOV-5.5 and the like are our own numbers.
+
+When a new standard comes along, we add two files: its requirements and the mapping. The checks stay as they are.
+
+== What a check tells you
+
+A check has three possible results:
+
+* *Fail*: we found something that is wrong.
+* *Not assessed*: we could not check everything, for example because a source did not answer.
+* *Pass*: we checked everything and found nothing wrong.
+
+A pass does not mean we comply. A check contributes to a requirement, it rarely covers all of it. Whether it is enough is up to an independent assessor, not to the team that builds the platform.
+
+Some evidence stays human work, like a penetration test or an exit plan. There we only check that it exists and is still valid.
+
+For sovereignty we also give a score from 0 to 100 per objective of the EU framework. The weakest components are listed next to it, so they do not disappear in the average.
+
+== Open standards
+
+I want to use open standards for this, so we are not tied to one tool and an auditor can read the results.
+
+[cols="1,3", options="header"]
+|===
+|Standard |What we use it for
+
+|OSCAL
+|Exchanging controls, mappings and results with an auditor
+
+|Rego (Open Policy Agent)
+|The rule behind each check, as code with tests
+
+|CycloneDX
+|The SBOM (link:/adr/0020-supply-chain-security-certification[ADR-0020]), and later the same for hardware
+
+|Package URL
+|One name per component, to match the SBOM with our register
+
+|SLSA and in-toto
+|Showing how and from which source an image was built
+
+|Sigstore
+|Signing images. Self-hosted, because the public instance runs in the US
+
+|PolicyReport
+|Findings from running Kubernetes clusters
+|===
+
+== Where to start
+
+There is a first version, `fundament-assurance`, with 22 controls and 53 checks. It can measure the source code of Fundament. The checks for metal-stack, hardware and Gardener have only run on demo data so far.
+
+. Go through the controls and the mapping with the team.
+. Add SBOMs, provenance and signing to our own image builds. ADR-0020 asks for SBOMs and provenance, but `build-image.yml` does not ask for them yet.
+. Run the checks in CI. Existing findings do not block anybody, a pull request only fails when things get worse.
+. Run the infrastructure checks on a real environment.
+
+== Open questions
+
+* Who is the independent assessor during the PoC, before there is a C5 auditor?
+* Who maintains the component register? It only holds example data now, and nobody has reviewed it.
+* Where do CI and the image registry run? Now that is GitHub and ghcr.io, both under US law.
